@@ -419,18 +419,25 @@ def materialize_xml_collection_scaled(
     max_source_records: int = 10000, max_child_rows_per_source: int = 50000,
     max_total_rows: int = 2_000_000, max_child_rows: int = 1_000_000,
     progress: ProgressCallback | None = None,
+    artifact_project_root: str | Path | None = None,
 ) -> dict[str, Any]:
     """Run one output at a time with a local advisory process lock."""
     if not confirm:
         raise XmlCollectionExportError('Explicit confirmation is required')
     target, _, _ = _paths(output)
     with _output_lock(target):
-        return _materialize_xml_collection_scaled_unlocked(
+        manifest = _materialize_xml_collection_scaled_unlocked(
             recipe, target, confirm=True, resume=resume, max_files=max_files,
             max_source_bytes=max_source_bytes, max_source_records=max_source_records,
             max_child_rows_per_source=max_child_rows_per_source,
             max_total_rows=max_total_rows, max_child_rows=max_child_rows, progress=progress,
         )
+    if artifact_project_root is not None:
+        # Publication, C6 event and checkpoint cleanup have already committed.
+        from ml_lab.artifacts import publication_receipt_after_commit
+        return {**manifest, "artifact_publication": publication_receipt_after_commit(
+            artifact_project_root, target)}
+    return manifest
 
 
 def regenerate_xml_collection_scaled(
@@ -494,6 +501,7 @@ def main(argv: list[str] | None = None) -> int:
     export.add_argument('--output', required=True)
     export.add_argument('--confirm', action='store_true')
     export.add_argument('--resume', action='store_true')
+    export.add_argument('--artifact-project-root', help='Optional project root for read-only publication receipt')
     export.add_argument('--progress-json', action='store_true',
                         help='Write bounded job events as local stderr JSON lines')
     export.add_argument('--max-files', type=int, default=None,
@@ -508,6 +516,7 @@ def main(argv: list[str] | None = None) -> int:
     regen.add_argument('--provenance', required=True)
     regen.add_argument('--output', required=True)
     regen.add_argument('--confirm', action='store_true')
+    regen.add_argument('--artifact-project-root', help='Optional project root for read-only publication receipt')
     handoff = sub.add_parser('sqlite-handoff', help='Describe a verified logical SQLite handoff, without writing a DB')
     handoff.add_argument('--manifest', required=True)
     args = parser.parse_args(argv)
@@ -517,7 +526,8 @@ def main(argv: list[str] | None = None) -> int:
         data = json.loads(Path(args.manifest).expanduser().read_text(encoding='utf-8'))
         result = describe_sqlite_handoff(data)
     elif args.command == 'regenerate':
-        result = regenerate_xml_collection_scaled(args.provenance, args.output, confirm=args.confirm)
+        result = regenerate_xml_collection_scaled(args.provenance, args.output, confirm=args.confirm,
+                                                  artifact_project_root=args.artifact_project_root)
     else:
         recipe = json.loads(Path(args.recipe).expanduser().read_text(encoding='utf-8'))
         progress = (lambda event: print(json.dumps(event, sort_keys=True), file=sys.stderr, flush=True)) if args.progress_json else None
@@ -526,6 +536,7 @@ def main(argv: list[str] | None = None) -> int:
             max_files=args.max_files, max_source_bytes=args.max_source_bytes,
             max_source_records=args.max_source_records, max_total_rows=args.max_total_rows,
             max_child_rows=args.max_child_rows, progress=progress,
+            artifact_project_root=args.artifact_project_root,
         )
     print(json.dumps(result, indent=2, sort_keys=True, ensure_ascii=False))
     return 0 if result.get('status') not in {'different_output', 'interrupted'} else 2

@@ -21,3 +21,12 @@ __all__ += [
     "ArtifactDiscoveryError", "ArtifactDiscoveryReport", "ArtifactUnsupportedError", "DiscoveredArtifact",
     "DiscoveryIssue", "discover_internal_artifacts", "resolve_internal_artifact",
 ]
+
+from .publication import (
+    PUBLICATION_SCHEMA, inspect_xml_collection_publication, publication_receipt_after_commit,
+)
+
+__all__ += [
+    "PUBLICATION_SCHEMA", "inspect_xml_collection_publication",
+    "publication_receipt_after_commit",
+]

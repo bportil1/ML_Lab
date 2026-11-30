@@ -45,6 +45,17 @@
   <h2>Consolidated dataset generated</h2>
   <p>{{ result.main_dataset.row_count }} rows written to <code>{{ result.main_dataset.path }}</code></p>
   <p class="muted">{{ result.child_datasets|length }} child tables · source and output checksums recorded in the manifest and <code>{{ result.provenance.path }}</code>.</p>
+  {% if result.artifact_publication %}
+    {% set publication = result.artifact_publication %}
+    <div class="status-card" role="status">
+      <strong>Internal artifact: {{ publication.status|replace('_', ' ') }}</strong>
+      {% if publication.artifact_id %}<p><code>{{ publication.artifact_id }}</code></p>{% endif %}
+      {% if publication.primary_path %}<p>Manifest: <code>{{ publication.primary_path }}</code></p>{% endif %}
+      {% if publication.verification_status %}<p>File verification: {{ publication.verification_status }} · Original source lineage verified: {{ 'yes' if publication.authoritative_lineage_verified else 'not currently verified' }}</p>{% endif %}
+      {% for problem in publication.problems %}<p>{{ problem }}</p>{% endfor %}
+      <p class="muted">This is a read-only publication receipt, not a second manifest or database entry.</p>
+    </div>
+  {% endif %}
   <p><a href="{{ collection_provenance_url }}">Verify provenance / inspect recovery / regenerate</a></p>
   {% if workbench_activated %}
   <div class="tip" role="status"><strong>Active dataset updated.</strong> This consolidated table is now selected throughout Feature Profiling, Representation, Comparison, and General ML Tools.</div>

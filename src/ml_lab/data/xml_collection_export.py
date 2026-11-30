@@ -286,7 +286,8 @@ def materialize_xml_collection(recipe: Mapping[str, Any], output: str | Path, *,
                                max_source_records: int = 10000,
                                max_total_rows: int = 100000,
                                max_child_rows: int = 50000,
-                               _resume_checkpoint: bool = False) -> dict[str, Any]:
+                               _resume_checkpoint: bool = False,
+                               artifact_project_root: str | Path | None = None) -> dict[str, Any]:
     """Write reviewed sources as one CSV/TSV, optional children, and a C5 manifest.
 
     All tables are staged first. Existing targets are backed up for rollback when
@@ -398,6 +399,12 @@ def materialize_xml_collection(recipe: Mapping[str, Any], output: str | Path, *,
         # The manifest is committed last. Only then retire the non-authoritative
         # replay intent; an interrupted run retains a recoverable checkpoint.
         journal.unlink(missing_ok=True)
+        if artifact_project_root is not None:
+            # Transient receipt only. Do not change the authoritative manifest
+            # or C6 event (and hence their checksums) after publication.
+            from ml_lab.artifacts import publication_receipt_after_commit
+            return {**manifest, "artifact_publication": publication_receipt_after_commit(
+                artifact_project_root, target)}
         return manifest
 
 
@@ -408,13 +415,15 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument('--preview', action='store_true', help='Inspect sampled rows; do not write files')
     parser.add_argument('--confirm', action='store_true', help='Explicitly approve writing the combined output')
     parser.add_argument('--overwrite', action='store_true')
+    parser.add_argument('--artifact-project-root', help='Optional project root for read-only publication receipt')
     args = parser.parse_args(argv)
     recipe = json.loads(Path(args.recipe).expanduser().read_text(encoding='utf-8'))
     if args.preview:
         print(json.dumps(preview_xml_collection_export(recipe), indent=2, ensure_ascii=False))
     else:
         print(json.dumps(materialize_xml_collection(recipe, args.output, confirm=args.confirm,
-                                                    overwrite=args.overwrite), indent=2, ensure_ascii=False))
+                                                    overwrite=args.overwrite,
+                                                    artifact_project_root=args.artifact_project_root), indent=2, ensure_ascii=False))
     return 0
 
 

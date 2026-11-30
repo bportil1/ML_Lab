@@ -883,6 +883,7 @@ def create_ui_blueprint(
                     result = materialize_xml_collection(
                         recipe, output, confirm=True,
                         overwrite=request.form.get("overwrite", "") == "1",
+                        artifact_project_root=project_root,
                     )
                     activated, activation_error = _activate_materialized_dataset(
                         result["main_dataset"]["path"], starting_generation,
@@ -938,11 +939,14 @@ def create_ui_blueprint(
                     if action == "resume":
                         if not output:
                             raise ValueError("Select the checkpoint output path")
-                        result = resume_xml_collection_export(output, confirm=True)
+                        result = resume_xml_collection_export(
+                            output, confirm=True, artifact_project_root=project_root)
                     else:
                         if not event_path or not output:
                             raise ValueError("Provide the provenance file and a new output path")
-                        result = regenerate_xml_collection(event_path, output, confirm=True)
+                        result = regenerate_xml_collection(
+                            event_path, output, confirm=True,
+                            artifact_project_root=project_root)
                     if isinstance(result, dict):
                         manifest = result.get("new_manifest", result)
                         if isinstance(manifest, dict) and isinstance(manifest.get("main_dataset"), dict):

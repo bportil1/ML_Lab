@@ -32,6 +32,16 @@
 <section class="panel">
   <h2>Operation result</h2>
   {% if result.status %}<p><strong>Status:</strong> {{ result.status }}</p>{% endif %}
+  {% set publication = (result.new_manifest.artifact_publication if result.new_manifest is defined and result.new_manifest.artifact_publication is defined else result.artifact_publication if result.artifact_publication is defined else none) %}
+  {% if publication %}
+  <div class="status-card" role="status">
+    <strong>Recovered artifact: {{ publication.status|replace('_', ' ') }}</strong>
+    {% if publication.artifact_id %}<p><code>{{ publication.artifact_id }}</code></p>{% endif %}
+    {% if publication.primary_path %}<p><code>{{ publication.primary_path }}</code></p>{% endif %}
+    {% for problem in publication.problems %}<p>{{ problem }}</p>{% endfor %}
+    <p class="muted">Publication identity is read-only; checkpoints are not completed artifacts.</p>
+  </div>
+  {% endif %}
   <pre>{{ result|tojson(indent=2) }}</pre>
 </section>
 {% endif %}

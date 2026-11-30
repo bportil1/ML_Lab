@@ -243,7 +243,8 @@ def inspect_collection_recovery(output: str | Path) -> dict[str, Any]:
     return result
 
 
-def resume_xml_collection_export(output: str | Path, *, confirm: bool = False) -> dict[str, Any]:
+def resume_xml_collection_export(output: str | Path, *, confirm: bool = False,
+                                 artifact_project_root: str | Path | None = None) -> dict[str, Any]:
     """Replay checkpoint from the beginning; never adopt partially written files."""
     if not confirm:
         raise XmlCollectionProvenanceError('Explicit recovery confirmation required')
@@ -252,11 +253,14 @@ def resume_xml_collection_export(output: str | Path, *, confirm: bool = False) -
         raise XmlCollectionProvenanceError(f'Recovery blocked: {report}')
     checkpoint = _read_json(checkpoint_path(output))
     from .xml_collection_export import materialize_xml_collection
-    return materialize_xml_collection(checkpoint['recipe'], output, confirm=True, _resume_checkpoint=True)
+    return materialize_xml_collection(
+        checkpoint['recipe'], output, confirm=True, _resume_checkpoint=True,
+        artifact_project_root=artifact_project_root)
 
 
 def regenerate_xml_collection(provenance: str | Path, output: str | Path, *,
-                              confirm: bool = False, overwrite: bool = False) -> dict[str, Any]:
+                              confirm: bool = False, overwrite: bool = False,
+                              artifact_project_root: str | Path | None = None) -> dict[str, Any]:
     """Re-extract strictly from a recorded recipe; reject changed source content.
 
     Regeneration does not copy derived CSV rows. If output hashes differ, the
@@ -269,8 +273,9 @@ def regenerate_xml_collection(provenance: str | Path, output: str | Path, *,
     if audit['status'] != 'verified':
         raise XmlCollectionProvenanceError('Cannot regenerate from changed source files: ' + '; '.join(audit['problems']))
     from .xml_collection_export import materialize_xml_collection
-    new_manifest = materialize_xml_collection(event['recipe']['snapshot'], output,
-                                               confirm=True, overwrite=overwrite)
+    new_manifest = materialize_xml_collection(
+        event['recipe']['snapshot'], output, confirm=True, overwrite=overwrite,
+        artifact_project_root=artifact_project_root)
     expected = [(p['role'], p['sha256']) for p in event['outputs']]
     actual = [('consolidated_main', new_manifest['main_dataset']['sha256'])] + [
         ('supplemental_child', p['sha256']) for p in new_manifest['child_datasets']]
