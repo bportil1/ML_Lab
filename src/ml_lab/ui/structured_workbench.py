@@ -12,7 +12,7 @@ import math
 import os
 from pathlib import Path
 
-from .structured_source_intake import project_source, delimited_to_structured
+from .structured_source_intake import project_source, delimited_to_structured, xml_collection_manifest_to_structured
 
 from ml_lab.structured import (
     StructuredObject, StructuredContractError, TransformationPlan, transform,
@@ -22,7 +22,7 @@ from ml_lab.structured import (
 )
 from ml_lab.structured.adapters import cross_module_adapters
 
-KINDS = ('structured', 'json', 'node_edge', 'xml_structure',
+KINDS = ('structured', 'json', 'xml_collection', 'node_edge', 'xml_structure',
          'hierarchy_handoff', 'pypique_graph', 'pypique_graph_directed',
          'pypique_graph_undirected', 'pypique_backing', 'shared_graph')
 LOCAL_FILE_KINDS = ('auto', 'xml_file', 'tabular') + KINDS
@@ -87,6 +87,7 @@ def read_source(root, path, kind, sha256=None):
             schema = parsed.get('schema') if isinstance(parsed, dict) else None
             adapter = {
                 'ml-lab.structured-object@1': 'structured',
+                'ml-lab.xml-collection-materialization@1': 'xml_collection',
                 'ml-lab.xml-structure@2': 'xml_structure',
                 'ml-lab.node-edge@1': 'node_edge',
                 'pah-shared.graph@1': 'shared_graph',
@@ -129,8 +130,16 @@ def read_source(root, path, kind, sha256=None):
         if adapter == 'structured':
             obj = StructuredObject.from_json(text)
             warnings, losses = [], []
+        elif adapter == 'xml_collection':
+            obj, warnings, losses = xml_collection_manifest_to_structured(
+                root, selected, relative, _strict_json(text),
+                manifest_sha256=fingerprint, max_source_bytes=max_source_bytes,
+            )
         else:
-            outcome = cross_module_adapters().adapt(adapter, _strict_json(text))
+            payload = _strict_json(text)
+            if isinstance(payload, dict) and payload.get('schema') == 'ml-lab.xml-collection-materialization@1':
+                raise StructuredContractError('This is an XML collection manifest: select Auto or XML collection manifest format.')
+            outcome = cross_module_adapters().adapt(adapter, payload)
             obj, warnings, losses = outcome.object, list(outcome.warnings), list(outcome.losses)
     meta = {'path': relative, 'kind': kind, 'detected_adapter': adapter, 'sha256': fingerprint,
             'object_id': obj.object_id, 'topology': obj.topology['kind'],

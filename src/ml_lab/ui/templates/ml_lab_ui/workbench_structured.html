@@ -1,15 +1,15 @@
 {% extends 'ml_lab_ui/base.html' %}
-{% block title %}Structured uncertainty · ML Lab{% endblock %}
+{% block title %}Structural Uncertainty · ML Lab{% endblock %}
 {% block styles %}
 {% if shared_graph_available %}<link rel="stylesheet" href="{{ url_for(request.blueprint + '.pah_shared_asset', asset='interactive_graph_view.css', v=shared_graph_revision) }}"><link rel="stylesheet" href="{{ url_for(request.blueprint + '.static', filename='ml_lab_structured_sandbox.css') }}">{% endif %}
 <link rel="stylesheet" href="{{ url_for(request.blueprint + '.static', filename='ml_lab_structured_network.css') }}">
 <link rel="stylesheet" href="{{ url_for(request.blueprint + '.static', filename='ml_lab_hia_visuals.css', v=graph_controller_revision) }}">
 {% endblock %}
 {% block content %}
-<section class="workspace-head"><div><p class="eyebrow">Validated abstract structured objects</p><h1>Structured uncertainty — {{ dict(sections)[section] }}</h1><p class="lede">Source topology, statistical associations, and explicit probabilistic model edges remain different things. Existing XML, tabular, and model workflows are unchanged.</p></div></section>
+<section class="workspace-head"><div><p class="eyebrow">Validated abstract structured objects</p><h1>Structural Uncertainty — {{ dict(sections)[section] }}</h1><p class="lede">Source topology, statistical associations, and explicit probabilistic model edges remain different things. Existing XML, tabular, and model workflows are unchanged.</p></div></section>
 <nav class="mlwb-structured-tabs" aria-label="Structured data workflow">{% for key, label in sections %}<a href="{{ url_for(request.blueprint + '.workbench_structured', section=key) }}"{% if section == key %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}</nav>
-<section class="panel"><h2>Open a local file for Structured Uncertainty</h2>
-<p class="tiny muted">Choose one existing file inside this ML_Lab project (.xml, .csv, .tsv or .json). Auto identifies the format and uses the already installed scientific adapter. There is no network upload, database access, or automatic training. Raw XML produces a structure profile, not fabricated observation samples; CSV/TSV rows are aligned records with string values. Only explicitly typed or binned variables are suitable for numeric/information estimators.</p>
+<section class="panel"><h2>Open a local file for Structural Uncertainty</h2>
+<p class="tiny muted">Choose one existing file inside this ML_Lab project (.xml, .csv, .tsv or .json). Auto recognizes XML collection manifests and verifies their sibling CSV/TSV records, including XML null/empty encoding. It also recognizes other supported formats. There is no network upload, database access, or automatic training. Raw XML produces a structure profile, not fabricated observation samples; CSV/TSV rows are aligned records with string values. Only explicitly typed or binned variables are suitable for numeric/information estimators.</p>
 <form method="post" class="mlwb-structured-form">
   <input type="hidden" name="section" value="{{ section }}">
   <label>Local project file (relative path or absolute path within this project)
@@ -17,7 +17,7 @@
   </label>
   <label>Import format
     <select name="kind">
-    {% for id, label in [('auto','Auto — XML / CSV / TSV / JSON (recommended)'),('structured','Validated StructuredObject JSON'),('json','Nested JSON instance'),('xml_file','Raw XML file — canonical structure'),('tabular','CSV / TSV — aligned rows'),('node_edge','Typed node/edge JSON'),('xml_structure','Canonical XML structure JSON'),('hierarchy_handoff','Tree / AST hierarchy handoff JSON'),('pypique_graph','pyPIQUE concluded main graph'),('pypique_graph_directed','pyPIQUE main graph · directed only'),('pypique_graph_undirected','pyPIQUE main graph · undirected only'),('pypique_backing','pyPIQUE learned backing graph'),('shared_graph','PAH_Shared display graph@1')] %}
+    {% for id, label in [('auto','Auto — XML / CSV / TSV / JSON / collection manifest (recommended)'),('xml_collection','XML collection manifest — verified table'),('structured','Validated StructuredObject JSON'),('json','Nested JSON instance'),('xml_file','Raw XML file — canonical structure'),('tabular','CSV / TSV — aligned rows'),('node_edge','Typed node/edge JSON'),('xml_structure','Canonical XML structure JSON'),('hierarchy_handoff','Tree / AST hierarchy handoff JSON'),('pypique_graph','pyPIQUE concluded main graph'),('pypique_graph_directed','pyPIQUE main graph · directed only'),('pypique_graph_undirected','pyPIQUE main graph · undirected only'),('pypique_backing','pyPIQUE learned backing graph'),('shared_graph','PAH_Shared display graph@1')] %}
       <option value="{{ id }}" {% if id == values.get('kind', selection.kind if selection else 'auto') %}selected{% endif %}>{{ label }}</option>
     {% endfor %}
     </select>

@@ -33,10 +33,10 @@ DATA_SUBSECTIONS = (
 # All links point to already-existing, working routes or the new read-only
 # landing pages. A planned capability never receives an executable link.
 SECTION_LINKS = {
-    "data": (("Structured data", "workbench_structured", {"section": "data"}),),
+    "data": (("Structural Uncertainty", "workbench_structured", {"section": "data"}),),
     "profiling": (
         ("Feature Profiling", "workbench_feature_profiling", {}),
-        ("Structured uncertainty", "workbench_structured", {"section": "profiling"}),
+        ("Structural Uncertainty", "workbench_structured", {"section": "profiling"}),
         ("Run tabular profiles", "data_lab", {}),
     ),
     "representation": (
