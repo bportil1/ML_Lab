@@ -30,3 +30,13 @@ __all__ += [
     "PUBLICATION_SCHEMA", "inspect_xml_collection_publication",
     "publication_receipt_after_commit",
 ]
+
+from .xml_collection_bundle import (
+    BUNDLE_SCHEMA, UNION_SCHEMA, XMLCollectionAnalysisBundle,
+    XMLCollectionBundleError, resolve_xml_collection_analysis_bundle,
+)
+
+__all__ += [
+    "BUNDLE_SCHEMA", "UNION_SCHEMA", "XMLCollectionAnalysisBundle",
+    "XMLCollectionBundleError", "resolve_xml_collection_analysis_bundle",
+]
