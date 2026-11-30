@@ -13,6 +13,7 @@ from ml_lab import __version__
 from ml_lab.structured import StructuredContractError
 from .structured_workbench import LOCAL_FILE_KINDS, read_source, analyze, _strict_json
 from .structured_source_intake import browse_project_files
+from .internal_artifact_selection import INTERNAL_XML_KIND, read_internal_xml, enforce_verified_mappings, enforce_verified_binding_plan
 from .structured_graph_view import make_shared_graph_payload
 from .structured_hia_view import hierarchy_overview, inspect_workspace_scope
 from .structured_sandbox import analyze_sandbox
@@ -88,7 +89,7 @@ def install_structured_routes(blueprint: Blueprint, *, name: str, project_root: 
             selection = json.loads(raw)
             if not isinstance(selection, dict) or set(selection) != {'path', 'kind', 'sha256'}:
                 raise StructuredContractError('invalid selection: select the artifact again')
-            source, _ = read_source(project_root, selection['path'], selection['kind'], selection['sha256'])
+            source, metadata = read_source(project_root, selection['path'], selection['kind'], selection['sha256'])
             payload = make_shared_graph_payload(source, fingerprint=selection['sha256'])
             payload['binding_contract'] = {
                 'schema': 'ml-lab.observation-binding-plan@1',
@@ -96,6 +97,8 @@ def install_structured_routes(blueprint: Blueprint, *, name: str, project_root: 
                 'observation_unit': source.observation_unit,
                 'observed_columns': sorted(source.observations[0]['values']) if source.observations else [],
             }
+            if metadata.get('kind') == INTERNAL_XML_KIND:
+                payload['binding_contract']['verified_mappings'] = metadata['verified_mappings']
             return jsonify(payload)
         except (StructuredContractError, ValueError, TypeError, OSError, RecursionError) as exc:
             return jsonify({'error': str(exc)}), 409
@@ -158,7 +161,8 @@ def install_structured_routes(blueprint: Blueprint, *, name: str, project_root: 
             revision = 'sha256:' + selection['sha256']
             if data['source_revision'] != revision:
                 raise StructuredContractError('HIA source revision mismatch: reopen the source')
-            source, _ = read_source(project_root, selection['path'], selection['kind'], selection['sha256'])
+            source, metadata = read_source(project_root, selection['path'], selection['kind'], selection['sha256'])
+            enforce_verified_mappings(metadata, data)
             output = atomic_node_statistics(source, node_id=data['node_id'],
                         variable_id=data['variable_id'], occurrence_policy=data['occurrence_policy'],
                         bins=data['bins'], min_samples=data['min_samples'])
@@ -188,7 +192,8 @@ def install_structured_routes(blueprint: Blueprint, *, name: str, project_root: 
             revision = 'sha256:' + selection['sha256']
             if data['source_revision'] != revision:
                 raise StructuredContractError('HIA source revision mismatch: reopen the source')
-            source, _ = read_source(project_root, selection['path'], selection['kind'], selection['sha256'])
+            source, metadata = read_source(project_root, selection['path'], selection['kind'], selection['sha256'])
+            enforce_verified_mappings(metadata, data)
             output = analyze_neighbor_relationships(
                 source, node_id=data['node_id'], variable_id=data['variable_id'],
                 neighbors=data['neighbors'], conditioning=data['conditioning'],
@@ -220,7 +225,8 @@ def install_structured_routes(blueprint: Blueprint, *, name: str, project_root: 
             revision = 'sha256:' + selection['sha256']
             if data['source_revision'] != revision:
                 raise StructuredContractError('HIA source revision mismatch: reopen the source')
-            source, _ = read_source(project_root, selection['path'], selection['kind'], selection['sha256'])
+            source, metadata = read_source(project_root, selection['path'], selection['kind'], selection['sha256'])
+            enforce_verified_mappings(metadata, data)
             report = analyze_hierarchical_branch(
                 source, branch_root_id=data['branch_root_id'], mappings=data['mappings'],
                 context=data['context'], occurrence_policy=data['occurrence_policy'],
@@ -252,7 +258,8 @@ def install_structured_routes(blueprint: Blueprint, *, name: str, project_root: 
             revision = 'sha256:' + selection['sha256']
             if data['source_revision'] != revision:
                 raise StructuredContractError('HIA source revision mismatch: reopen the source')
-            source, _ = read_source(project_root, selection['path'], selection['kind'], selection['sha256'])
+            source, metadata = read_source(project_root, selection['path'], selection['kind'], selection['sha256'])
+            enforce_verified_mappings(metadata, data)
             report = analyze_hierarchical_level(
                 source, level=data['level'], mappings=data['mappings'],
                 occurrence_policy=data['occurrence_policy'], bins=data['bins'],
@@ -284,7 +291,8 @@ def install_structured_routes(blueprint: Blueprint, *, name: str, project_root: 
             revision = 'sha256:' + selection['sha256']
             if data['source_revision'] != revision:
                 raise StructuredContractError('HIA source revision mismatch: reopen the source')
-            source, _ = read_source(project_root, selection['path'], selection['kind'], selection['sha256'])
+            source, metadata = read_source(project_root, selection['path'], selection['kind'], selection['sha256'])
+            enforce_verified_mappings(metadata, data)
             report = analyze_hierarchical_conditional_level(
                 source, level=data['level'], mappings=data['mappings'],
                 preceding_mappings=data['preceding_mappings'], target=data['target'],
@@ -318,7 +326,8 @@ def install_structured_routes(blueprint: Blueprint, *, name: str, project_root: 
             revision = 'sha256:' + selection['sha256']
             if data['source_revision'] != revision:
                 raise StructuredContractError('HIA source revision mismatch: reopen the source')
-            source, _ = read_source(project_root, selection['path'], selection['kind'], selection['sha256'])
+            source, metadata = read_source(project_root, selection['path'], selection['kind'], selection['sha256'])
+            enforce_verified_mappings(metadata, data)
             report = analyze_hierarchical_factorized_level(
                 source, level=data['level'], mappings=data['mappings'],
                 preceding_mappings=data['preceding_mappings'], target=data['target'],
@@ -352,7 +361,8 @@ def install_structured_routes(blueprint: Blueprint, *, name: str, project_root: 
             revision = 'sha256:' + selection['sha256']
             if data['source_revision'] != revision:
                 raise StructuredContractError('HIA source revision mismatch: reopen the source')
-            source, _ = read_source(project_root, selection['path'], selection['kind'], selection['sha256'])
+            source, metadata = read_source(project_root, selection['path'], selection['kind'], selection['sha256'])
+            enforce_verified_mappings(metadata, data)
             report = analyze_hierarchical_network_accounting(
                 source, mappings=data['mappings'], target=data['target'],
                 occurrence_policy=data['occurrence_policy'], bins=data['bins'],
@@ -377,10 +387,11 @@ def install_structured_routes(blueprint: Blueprint, *, name: str, project_root: 
             selection = _strict_json(raw)
             if not isinstance(selection, dict) or set(selection) != {'path', 'kind', 'sha256'}:
                 raise StructuredContractError('invalid selection: select the artifact again')
-            source, _ = read_source(project_root, selection['path'], selection['kind'], selection['sha256'])
+            source, metadata = read_source(project_root, selection['path'], selection['kind'], selection['sha256'])
             payload = _strict_json(request.get_data(as_text=True))
             if not isinstance(payload, dict):
                 raise StructuredContractError('sandbox request must be a JSON object')
+            enforce_verified_binding_plan(metadata, payload.get('binding_plan'))
             return jsonify(analyze_sandbox(source, source_revision='sha256:' + selection['sha256'],
                                            request_data=payload))
         except (StructuredContractError, ValueError, TypeError, OSError, RecursionError) as exc:
@@ -444,7 +455,16 @@ def install_structured_routes(blueprint: Blueprint, *, name: str, project_root: 
             if action == 'clear':
                 g.ml_lab_structured_selection = False
             else:
-                if action == 'select':
+                if action == 'select_internal':
+                    identity = request.form.get('artifact_id')
+                    if not identity:
+                        raise StructuredContractError('Select an identified publication from the artifact browser.')
+                    source, metadata = read_internal_xml(project_root, request.form.get('path', ''), artifact_id=identity)
+                    selection = {key: metadata[key] for key in ('path', 'kind', 'sha256')}
+                    g.ml_lab_structured_selection = selection
+                elif action == 'select':
+                    if request.form.get('kind') == INTERNAL_XML_KIND:
+                        raise StructuredContractError('Use the internal artifact browser to open a verified publication.')
                     source, metadata = read_source(project_root, request.form.get('path', ''),
                                                    request.form.get('kind', 'auto'))
                     selection = {key: metadata[key] for key in ('path', 'kind', 'sha256')}
@@ -458,7 +478,7 @@ def install_structured_routes(blueprint: Blueprint, *, name: str, project_root: 
                             raise StructuredContractError('invalid selection: clear it and select again')
                         source, metadata = read_source(project_root, selection['path'],
                                                        selection['kind'], selection['sha256'])
-                if action not in ('', 'select', 'browse', 'clear'):
+                if action not in ('', 'select', 'select_internal', 'browse', 'clear'):
                     if source is None:
                         raise StructuredContractError('select a verified local structured artifact first')
                     report, artifact = analyze(source, section, action, request.form)
@@ -471,6 +491,8 @@ def install_structured_routes(blueprint: Blueprint, *, name: str, project_root: 
                         model_text = json.dumps(artifact, indent=2, ensure_ascii=False)
         except (StructuredContractError, ValueError, TypeError, OSError, RecursionError) as exc:
             error, status = str(exc), 400
+            if action == 'select_internal':
+                g.ml_lab_structured_selection = False
             if 'changed' in error or 'invalid selection' in error:
                 source, metadata = None, None
         if not model_text and request.method == 'POST':

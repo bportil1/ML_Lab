@@ -50,8 +50,18 @@
     if (d?.kind !== 'node' || !graph || d.source_revision !== graph.view.source_revision) return;
     selectedNode = d.id; nodeOutput.textContent = selectedNode;
     // Never reuse a previous node's mapping or cached statistics on a new node.
-    column.value = ''; invalidate();
-    say('Original node selected. Explicitly identify its aligned observation column before computing.');
+    column.value = '';
+    const verified = graph.binding_contract?.verified_mappings;
+    if (Array.isArray(verified)) {
+      const allowed = new Set(verified.filter(m => m.node_id === selectedNode).map(m => m.variable_id));
+      for (const option of column.options) option.disabled = Boolean(option.value && !allowed.has(option.value));
+      if (allowed.size === 1) column.value = [...allowed][0];
+      say(allowed.size ? 'Producer-verified column binding available. Compute only on explicit request.'
+        : 'This original node has no eligible verified observation binding.');
+    } else {
+      say('Original node selected. Explicitly identify its aligned observation column before computing.');
+    }
+    invalidate();
   });
   for (const element of [column, $('occurrences'), $('bin-mode'), $('bin-count'), $('min-samples')]) {
     element.addEventListener('change', invalidate);

@@ -61,6 +61,9 @@ def _strict_json(text):
 
 def read_source(root, path, kind, sha256=None):
     """Explicit project-relative artifact, no symlinks, no DB, SHA-pinned."""
+    from .internal_artifact_selection import INTERNAL_XML_KIND, read_internal_xml
+    if kind == INTERNAL_XML_KIND:
+        return read_internal_xml(root, path, sha256)
     if kind not in LOCAL_FILE_KINDS:
         raise StructuredContractError('Choose a supported source adapter.')
     selected, relative = project_source(root, path)
