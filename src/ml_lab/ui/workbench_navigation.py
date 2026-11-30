@@ -33,7 +33,7 @@ DATA_SUBSECTIONS = (
 # All links point to already-existing, working routes or the new read-only
 # landing pages. A planned capability never receives an executable link.
 SECTION_LINKS = {
-    "data": (("Structural Uncertainty", "workbench_structured", {"section": "data"}),),
+    "data": (("Internal Artifacts", "workbench_artifacts", {}), ("Structural Uncertainty", "workbench_structured", {"section": "data"}),),
     "profiling": (
         ("Feature Profiling", "workbench_feature_profiling", {}),
         ("Structural Uncertainty", "workbench_structured", {"section": "profiling"}),
@@ -111,9 +111,11 @@ def section_for_request(endpoint: str | None, view_args: dict | None, family: st
     return "data"
 
 
-def data_subsection_for_request(endpoint: str | None) -> str:
+def data_subsection_for_request(endpoint: str | None) -> str | None:
     """Choose the Data child link for legacy and new routes without URL guessing."""
     name = (endpoint or "").rsplit(".", 1)[-1]
+    if name == "workbench_artifacts":
+        return None  # contextual Data option, not a fourth intake subsection
     if name.startswith("xml_"):
         return "xml"
     if name in {"workbench_postcollection", "data_transform", "data_provenance",
