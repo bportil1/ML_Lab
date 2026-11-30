@@ -50,3 +50,13 @@ __all__ += [
     "MAPPING_SCHEMA", "XMLCollectionColumnMappingReport", "XMLCollectionMappingError",
     "resolve_xml_collection_column_mappings",
 ]
+
+from .xml_hia_bridge import (
+    BRIDGE_SCHEMA, XMLCollectionHIABridge, XMLCollectionHIABridgeError,
+    resolve_xml_collection_hia_bridge,
+)
+
+__all__ += [
+    "BRIDGE_SCHEMA", "XMLCollectionHIABridge", "XMLCollectionHIABridgeError",
+    "resolve_xml_collection_hia_bridge",
+]
