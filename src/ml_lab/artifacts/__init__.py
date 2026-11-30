@@ -11,3 +11,13 @@ __all__ = [
     "ARTIFACT_SCHEMA", "ArtifactContractError", "ArtifactFile",
     "ArtifactVerification", "InternalArtifactDescriptor",
 ]
+
+from .discovery import (
+    ArtifactDiscoveryError, ArtifactDiscoveryReport, ArtifactUnsupportedError, DiscoveredArtifact,
+    DiscoveryIssue, discover_internal_artifacts, resolve_internal_artifact,
+)
+
+__all__ += [
+    "ArtifactDiscoveryError", "ArtifactDiscoveryReport", "ArtifactUnsupportedError", "DiscoveredArtifact",
+    "DiscoveryIssue", "discover_internal_artifacts", "resolve_internal_artifact",
+]
