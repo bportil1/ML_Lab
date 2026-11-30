@@ -28,6 +28,7 @@ from .xml_null_export import (COMMENTS, encode_value, encoding_manifest,
                               collect_record_null_reasons, explain_row_nulls)
 from .xml_preview import preview_xml_tabularization
 from .xml_collection_columns import register_collection_columns, align_collection_row
+from .xml_collection_column_lineage import build_xml_collection_column_lineage
 from .xml_similarity import compare_xml_collection
 from .xml_collection_provenance import (
     checkpoint_path, make_collection_event, provenance_path, start_checkpoint,
@@ -244,6 +245,8 @@ def _extract(recipe: Mapping[str, Any], *, preview: bool, max_files: int | None,
         'null_alignment': current.get('null_alignment'),
         'null_encoding': encoding_manifest(),
         'null_observations_by_source': null_observations,
+        'column_lineage': build_xml_collection_column_lineage(
+            headers, {name: section['headers'] for name, section in child.items()}),
         'main_columns': ['__source_file', '__source_row', *headers, COMMENTS],
         'main_rows': main_rows,
         'children': {name: {'columns': ['__source_file', *part['headers'], COMMENTS], 'rows': part['rows']}
@@ -353,6 +356,7 @@ def materialize_xml_collection(recipe: Mapping[str, Any], output: str | Path, *,
             'created_at': datetime.now(timezone.utc).isoformat(),
             'root_path': result['root_path'],
             'recipe': result['recipe'],
+            'column_lineage': result['column_lineage'],
             'main_dataset': {'path': str(target), 'sha256': _sha(staged[target]),
                              'columns': result['main_columns'], 'row_count': len(result['main_rows']),
                              'null_encoding': result['null_encoding']},

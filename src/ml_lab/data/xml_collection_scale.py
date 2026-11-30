@@ -35,6 +35,7 @@ from .xml_collection_provenance import (
 from .xml_ingest import inspect_xml_structure
 from .xml_preview import preview_xml_tabularization
 from .xml_collection_columns import register_collection_columns, align_collection_row
+from .xml_collection_column_lineage import build_xml_collection_column_lineage
 
 STATE_SCHEMA = 'ml-lab.xml-collection-scaled-state@1'
 HANDOFF_SCHEMA = 'ml-lab.xml-collection-sqlite-handoff@1'
@@ -371,6 +372,8 @@ def _materialize_xml_collection_scaled_unlocked(
                 'schema': 'ml-lab.xml-collection-materialization@1',
                 'created_at': datetime.now(timezone.utc).isoformat(),
                 'root_path': str(root), 'recipe': current,
+                'column_lineage': build_xml_collection_column_lineage(
+                    main_headers, {name: section['headers'] for name, section in children.items()}),
                 'main_dataset': {'path': str(target), 'sha256': _sha(staged[target]),
                                  'columns': main_columns, 'row_count': n_main,
                                  'null_encoding': encoding_manifest()},

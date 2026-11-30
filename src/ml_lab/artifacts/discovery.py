@@ -232,6 +232,14 @@ def _verify_lineage(root: Path, manifest_relative: str, manifest: dict[str, Any]
     if audit["status"] != "verified" or event.get("recipe", {}).get("snapshot") != manifest.get("recipe"):
         problems.append(("changed", "C6 provenance recipe or event differs from collection manifest"))
         return False
+    if "column_lineage" in manifest:
+        from ml_lab.data.xml_collection_provenance import _hash
+        if event.get("column_lineage_sha256") != _hash(manifest["column_lineage"]):
+            problems.append(("changed", "C6 provenance column identities differ from collection manifest"))
+            return False
+    elif event.get("column_lineage_sha256") is not None:
+        problems.append(("changed", "C6 provenance column identities missing from collection manifest"))
+        return False
     if Path(str(event.get("manifest_path", ""))).name != Path(manifest_relative).name:
         problems.append(("changed", "C6 recorded manifest does not match collection manifest"))
         return False

@@ -140,6 +140,10 @@ def make_collection_event(manifest: Mapping[str, Any]) -> dict[str, Any]:
         'warnings': list(manifest.get('warnings') or []),
         'transformation_id': 'transformation:sha256:' + _hash(transformation),
     }
+    # IAW-05 binds the producer's registered canonical field/strategy identities
+    # to this immutable event. Pre-IAW-05 events remain valid without the field.
+    if 'column_lineage' in manifest:
+        event['column_lineage_sha256'] = _hash(manifest['column_lineage'])
     event['event_id'] = 'event:sha256:' + _hash(event)
     return event
 

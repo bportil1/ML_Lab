@@ -40,3 +40,13 @@ __all__ += [
     "BUNDLE_SCHEMA", "UNION_SCHEMA", "XMLCollectionAnalysisBundle",
     "XMLCollectionBundleError", "resolve_xml_collection_analysis_bundle",
 ]
+
+from .xml_column_mappings import (
+    MAPPING_SCHEMA, XMLCollectionColumnMappingReport, XMLCollectionMappingError,
+    resolve_xml_collection_column_mappings,
+)
+
+__all__ += [
+    "MAPPING_SCHEMA", "XMLCollectionColumnMappingReport", "XMLCollectionMappingError",
+    "resolve_xml_collection_column_mappings",
+]
