@@ -109,9 +109,7 @@
       {% endfor %}
     </select>
     <label for="matrix-limit">Columns</label>
-    <select id="matrix-limit" name="matrix_limit">
-      {% for size in [8,12,20] %}<option value="{{ size }}" {{ 'selected' if report.matrix.limit == size else '' }}>{{ size }}</option>{% endfor %}
-    </select>
+    <input id="matrix-limit" name="matrix_limit" type="number" min="1" value="{{ report.matrix.limit if report.matrix.limit is not none else '' }}" placeholder="All">
     <button class="button" type="submit">Update matrix</button>
   </form>
   {% if report.matrix.names %}

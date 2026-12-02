@@ -16,7 +16,6 @@ from .workbench import WorkbenchConflict
 
 _CACHE_VERSION = 'iaw11-v2-full-population'
 _MAX_PER_INSTANCE = 24
-_MAX_JSON_BYTES = 2_000_000
 
 
 def feature_report_key(context: Mapping[str, Any], *, selected: str | None,
@@ -66,8 +65,6 @@ def save_feature_report(store: ExperimentStore, context: Mapping[str, Any],
                         preserve_cache_key: str | None = None) -> bool:
     """Write only against the same pinned workbench generation/revision."""
     serialized = json.dumps(report, sort_keys=True, separators=(',', ':'), allow_nan=False)
-    if len(serialized.encode('utf-8')) > _MAX_JSON_BYTES:
-        return False
     with store._connection(write=True) as db:
         current = db.execute(
             '''SELECT generation,experiment_id,experiment_revision FROM workbench_instances

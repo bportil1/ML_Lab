@@ -241,7 +241,7 @@ def test_invalid_cpt_specifications_rejected(corruption):
         validated(raw)
 
 
-def test_parent_table_combinatorics_guard():
+def test_large_unfitted_parent_table_is_valid():
     raw = spec(mapping=False, fitted=False)
     raw['variables'] = [
         {'id': f'V{i}', 'observed_variable': f'v{i}',
@@ -259,8 +259,9 @@ def test_parent_table_combinatorics_guard():
     base['topology'] = {'kind': 'tree'}
     for row in base['observations']:
         row['values'] = {f'v{i}': {'status': 'present', 'value': '0'} for i in range(6)}
-    with pytest.raises(StructuredContractError, match='limit'):
-        validated(raw, data=StructuredObject.from_dict(base))
+    model = validated(raw, data=StructuredObject.from_dict(base))
+    assert len(model.to_dict()['variables']) == 6
+    assert model.to_dict()['conditionals'][-1]['status'] == 'unfitted'
 
 
 def test_source_fingerprint_must_match_not_only_user_controlled_object_id():

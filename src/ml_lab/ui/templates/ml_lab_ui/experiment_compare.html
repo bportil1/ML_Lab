@@ -21,7 +21,7 @@
 <form class="panel" method="get" action="{{ url_for(request.blueprint + '.experiment_compare') }}">
   <input type="hidden" name="experiment_id" value="{{ report.experiment_id }}">
   <h2>Select runs</h2>
-  <p class="muted compact">Choose up to 25 runs from this experiment. Comparison does not change their status or experiment revisions.</p>
+  <p class="muted compact">Choose runs from this experiment. Comparison does not change their status or experiment revisions.</p>
   <div class="comparison-run-picker">
   {% for run in candidates %}
     <label><input type="checkbox" name="run_id" value="{{ run.run_id }}" {% if run.run_id in selected_ids %}checked{% endif %}>

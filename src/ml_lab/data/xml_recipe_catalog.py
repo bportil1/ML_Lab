@@ -19,9 +19,6 @@ from .xml_source_catalog import read_xml_inventory_snapshot
 SCHEMA = "ml-lab.xml-recipe-catalog@1"
 SNAPSHOT_SCHEMA = "ml-lab.xml-recipe-snapshot@1"
 _HEX = re.compile(r"[0-9a-f]{64}\Z")
-_MAX_BYTES = 2 * 1024 * 1024
-_MAX_RECIPES = 2000
-_MAX_SOURCES = 1000
 
 
 def _dir(root: Path) -> Path:
@@ -51,7 +48,7 @@ def _verified_recipe(recipe: Any) -> list[tuple[str, str]]:
     if not isinstance(fields, list) or not fields or not all(isinstance(f, str) and f for f in fields) or len(set(fields)) != len(fields):
         raise ValueError("Invalid recipe field identifiers")
     sources = recipe.get("selected_sources")
-    if not isinstance(sources, list) or not 1 <= len(sources) <= _MAX_SOURCES:
+    if not isinstance(sources, list) or not sources:
         raise ValueError("Invalid recipe source list")
     found = set()
     result = []
@@ -106,8 +103,6 @@ def save_xml_recipe_snapshot(project_root: str | Path, recipe: Mapping[str, Any]
     checked, sources = _checked_doc(doc)
     _verify_link(root, checked, sources, inventory_snapshot_id)
     data = _bytes(doc)
-    if len(data) > _MAX_BYTES:
-        raise ValueError("Recipe snapshot too large")
     digest = hashlib.sha256(data).hexdigest()
     directory = _dir(root)
     if directory.is_symlink():
@@ -135,8 +130,8 @@ def read_xml_recipe_snapshot(project_root: str | Path, snapshot_id: str) -> dict
     if dest.is_symlink():
         raise ValueError("Recipe snapshot must not be a symlink")
     with dest.open("rb") as f:
-        data = f.read(_MAX_BYTES + 1)
-    if len(data) > _MAX_BYTES or hashlib.sha256(data).hexdigest() != snapshot_id:
+        data = f.read()
+    if hashlib.sha256(data).hexdigest() != snapshot_id:
         raise ValueError("Recipe snapshot integrity mismatch")
     doc = json.loads(data)
     recipe, sources = _checked_doc(doc)
@@ -165,8 +160,6 @@ def rebuild_xml_recipe_catalog(project_root: str | Path) -> dict[str, Any]:
     recipes, sources, invalid = [], [], 0
     if folder.is_dir() and not folder.is_symlink():
         candidates = sorted(folder.glob("*.json"))
-        if len(candidates) > _MAX_RECIPES:
-            raise ValueError("Too many XML recipe snapshots")
         for path in candidates:
             if not _HEX.fullmatch(path.stem) or path.is_symlink() or not path.is_file():
                 invalid += 1

@@ -1,4 +1,4 @@
-"""Read-only, bounded association matrices derived from A2 relationship records.
+"""Read-only association matrices derived from A2 relationship records.
 
 No statistical metric is recalculated in this display adapter. A missing value
 means that A2 did not produce a valid estimate, not that the association is 0.
@@ -19,12 +19,12 @@ MATRIX_LIMITS = (8, 12, 20)
 
 def dependency_matrix(
     relationships: Sequence[Mapping[str, Any]], columns: Sequence[Mapping[str, Any]],
-    *, metric: str = 'normalized_mutual_information', limit: int = 12,
+    *, metric: str = 'normalized_mutual_information', limit: int | None = None,
 ) -> dict[str, Any]:
     if metric not in METRIC_LABELS:
         raise ValueError('Unknown dependency metric')
-    if type(limit) is not int or limit not in MATRIX_LIMITS:
-        raise ValueError('Matrix size must be 8, 12 or 20')
+    if limit is not None and (type(limit) is not int or limit < 1):
+        raise ValueError('Matrix size must be a positive integer or None')
     # Include only source-inferred A2 candidates for which a relationship was
     # attempted and returned. No identifiers/exclusions are silently coerced.
     linked = {str(item[side]) for item in relationships for side in ('left', 'right')}

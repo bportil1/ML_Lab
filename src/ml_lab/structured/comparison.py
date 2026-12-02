@@ -26,9 +26,9 @@ from .transformations import TransformationPlan, transform
 
 STUDY_SCHEMA = 'ml-lab.representation-comparison@1'
 PLAN_SCHEMA = 'ml-lab.representation-study-plan@1'
-MAX_CANDIDATES = 12
-MAX_ROWS = 50000
-MAX_JOINT_STATES = 4096
+MAX_CANDIDATES = None
+MAX_ROWS = None
+MAX_JOINT_STATES = None
 
 
 def _error(message: str) -> None:
@@ -95,12 +95,12 @@ class ComparisonStudy:
     pseudocount: float = 1.0
     min_train_rows: int = 4
     min_test_rows: int = 2
-    max_joint_states: int = MAX_JOINT_STATES
+    max_joint_states: int | None = MAX_JOINT_STATES
 
     def __post_init__(self) -> None:
         _name(self.target, 'target')
-        if not isinstance(self.candidates, tuple) or not 2 <= len(self.candidates) <= MAX_CANDIDATES:
-            _error(f'comparison requires 2 to {MAX_CANDIDATES} candidates')
+        if not isinstance(self.candidates, tuple) or len(self.candidates) < 2:
+            _error('comparison requires at least 2 candidates')
         if any(not isinstance(candidate, ComparisonCandidate) for candidate in self.candidates):
             _error('all candidates must be validated ComparisonCandidate instances')
         labels = [candidate.label for candidate in self.candidates]
@@ -131,9 +131,10 @@ class ComparisonStudy:
             _error('pseudocount must be finite and positive')
         for name in ('min_train_rows', 'min_test_rows', 'max_joint_states'):
             value = getattr(self, name)
-            maximum = MAX_JOINT_STATES if name == 'max_joint_states' else MAX_ROWS
-            if type(value) is not int or not 1 <= value <= maximum:
-                _error(f'{name} must be an integer in [1, {maximum}]')
+            if name == 'max_joint_states' and value is None:
+                continue
+            if type(value) is not int or value < 1:
+                _error(f'{name} must be a positive integer')
 
     def to_dict(self) -> dict[str, Any]:
         return {'schema': PLAN_SCHEMA, 'target': self.target,
@@ -247,14 +248,14 @@ def _temporary_information_object(source: StructuredObject,
 
 
 def _score(train: list[dict], test: list[dict], predictors: tuple[str, ...],
-           alpha: float, max_states: int) -> dict[str, Any]:
+           alpha: float, max_states: int | None) -> dict[str, Any]:
     rows: dict[str, Counter] = defaultdict(Counter)
     marginal: Counter = Counter()
     for record in train:
         label = record['target_category']
         rows[_joint(record, predictors)][label] += 1
         marginal[label] += 1
-    if len(rows) > max_states:
+    if max_states is not None and len(rows) > max_states:
         _error(f'feature configurations exceed max_joint_states={max_states}')
     labels = sorted(marginal)
     n_labels = len(labels)
@@ -310,8 +311,6 @@ def compare_representations(source: StructuredObject, study: ComparisonStudy) ->
     if study.group_variable:
         names.add(study.group_variable)
     source.require_aligned(tuple(sorted(names)))
-    if len(source.observations) > MAX_ROWS:
-        _error(f'comparison input exceeds {MAX_ROWS} rows')
     for candidate in study.candidates:
         if candidate.plan.variables is not None and not {
             study.target, *candidate.predictors

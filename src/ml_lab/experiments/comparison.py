@@ -19,8 +19,7 @@ from .store import ExperimentStore, ExperimentStoreError
 COMPARISON_SCHEMA = "ml-lab.run-comparison@1"
 TRAINING_EXECUTOR = "ml_lab.experiments.training@1"
 _EXECUTORS = frozenset({TRAINING_EXECUTOR, OPTIMIZER_EXECUTOR})
-_MAX_RUNS = 25
-_MAX_RESULT_BYTES = 5 * 1024 * 1024
+_MAX_RUNS = None
 
 
 def _number(value: Any) -> int | float | None:
@@ -39,7 +38,7 @@ def _model_metrics(document: Any) -> dict[str, int | float]:
     if not isinstance(candidates, list):
         candidates = [document.get("result")]
     extracted: dict[str, int | float] = {}
-    for index, result in enumerate(candidates[:32]):
+    for index, result in enumerate(candidates):
         if not isinstance(result, Mapping):
             continue
         metric_map = result.get("metrics")
@@ -79,25 +78,19 @@ def _optimization_metrics(document: Any, plan: Mapping[str, Any]) -> tuple[dict[
 
 
 def _result_document(store: ExperimentStore, run_id: str) -> tuple[Any | None, str]:
-    artifacts = [a for a in store.artifacts.list_for_run(run_id, limit=500)
+    artifacts = [a for a in store.artifacts.list_for_run(run_id, limit=None)
                  if a["role"] == "output" and a["kind"] == "result"]
     if len(artifacts) != 1:
         return None, "Missing or ambiguous result artifact"
     artifact = artifacts[0]
-    if artifact["size_bytes"] > _MAX_RESULT_BYTES:
-        return None, "Result exceeds comparison size limit"
     try:
         if store.artifacts.verify(artifact["artifact_id"])["status"] != "valid":
             return None, "Result integrity check failed"
         # Project-relative and symlink-resistant path resolution is provided
         # by the same registry that validated this artifact at registration.
         path, _ = store.artifacts._project_file(store.project_root / artifact["path"])
-        if path.stat().st_size > _MAX_RESULT_BYTES:
-            return None, "Result exceeds comparison size limit"
         with path.open("rb") as stream:
-            raw = stream.read(_MAX_RESULT_BYTES + 1)
-        if len(raw) > _MAX_RESULT_BYTES:
-            return None, "Result exceeds comparison size limit"
+            raw = stream.read()
         # Verify the exact bytes parsed, not only a prior on-disk fingerprint.
         if hashlib.sha256(raw).hexdigest() != artifact["sha256"]:
             return None, "Result integrity check failed"
@@ -108,7 +101,7 @@ def _result_document(store: ExperimentStore, run_id: str) -> tuple[Any | None, s
 
 def compare_experiment_runs(
     store: ExperimentStore, experiment_id: str, *,
-    run_ids: Sequence[str] | None = None, limit: int = _MAX_RUNS,
+    run_ids: Sequence[str] | None = None, limit: int | None = _MAX_RUNS,
 ) -> dict[str, Any]:
     """Return a non-mutating comparison bound to one experiment and project.
 
@@ -116,14 +109,14 @@ def compare_experiment_runs(
     or arbitrary historic task records are accepted. Selection order is kept.
     """
     experiment = store.get_experiment(experiment_id)
-    if type(limit) is not int or not 1 <= limit <= _MAX_RUNS:
-        raise ExperimentStoreError("Compare at most 25 runs")
+    if limit is not None and (type(limit) is not int or limit < 1):
+        raise ExperimentStoreError("Comparison limit must be a positive integer or None")
     if run_ids is None:
-        runs = [r for r in store.list_runs(experiment_id, limit=100)
+        runs = [r for r in store.list_runs(experiment_id, limit=None)
                 if r["environment"].get("executor") in _EXECUTORS][:limit]
     else:
-        if isinstance(run_ids, (str, bytes)) or not isinstance(run_ids, Sequence) or not 1 <= len(run_ids) <= _MAX_RUNS:
-            raise ExperimentStoreError("Choose between 1 and 25 run identifiers")
+        if isinstance(run_ids, (str, bytes)) or not isinstance(run_ids, Sequence) or not run_ids:
+            raise ExperimentStoreError("Choose at least one run identifier")
         if any(not isinstance(rid, str) for rid in run_ids) or len(set(run_ids)) != len(run_ids):
             raise ExperimentStoreError("Run identifiers must be unique strings")
         runs = [store.get_run(rid) for rid in run_ids]

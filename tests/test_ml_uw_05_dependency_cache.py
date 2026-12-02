@@ -53,7 +53,7 @@ def test_dependency_matrix_is_symmetric_read_only_and_not_causal(tmp_path):
     with pytest.raises(ValueError, match='metric'):
         dependency_matrix(report['relationships'], report['columns'], metric='causality')
     with pytest.raises(ValueError, match='size'):
-        dependency_matrix(report['relationships'], report['columns'], limit=100)
+        dependency_matrix(report['relationships'], report['columns'], limit=0)
 
 
 def test_cache_hit_and_metric_changes_use_one_profile(tmp_path):

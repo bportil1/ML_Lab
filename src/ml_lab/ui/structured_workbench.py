@@ -1,4 +1,4 @@
-"""Bounded, domain-neutral bridge to the ML-UW-27..35 scientific APIs.
+"""Domain-neutral bridge to the ML-UW-27..35 scientific APIs.
 
 Source adapters interpret the originating format; the analysis engines only
 receive validated StructuredObject instances. This module has no Flask, SQLite,
@@ -153,21 +153,21 @@ def read_source(root, path, kind, sha256=None):
 
 
 def _names(text):
-    if not isinstance(text, str) or len(text) > 4096:
+    if not isinstance(text, str):
         raise StructuredContractError('invalid variable selection')
     parts = tuple(p.strip() for p in text.split(',') if p.strip())
-    if len(parts) > 64 or len(parts) != len(set(parts)):
-        raise StructuredContractError('variable names must be unique (max 64)')
+    if len(parts) != len(set(parts)):
+        raise StructuredContractError('variable names must be unique')
     return parts
 
 
-def _integer(text, low, high):
+def _integer(text, low, high=None):
     try:
         val = int(text)
     except (ValueError, TypeError) as exc:
         raise StructuredContractError('invalid integer option') from exc
-    if not low <= val <= high:
-        raise StructuredContractError(f'integer must be in [{low}, {high}]')
+    if val < low or (high is not None and val > high):
+        raise StructuredContractError(f'integer must be >= {low}')
     return val
 
 
@@ -183,8 +183,8 @@ def _number(text, low, high):
 
 def independent_draft(source, variables):
     """Never invent source-to-probability edges or probability parameters."""
-    if not 1 <= len(variables) <= 12:
-        raise StructuredContractError('draft requires 1–12 observed categorical variables')
+    if not variables:
+        raise StructuredContractError('draft requires at least one observed categorical variable')
     source.require_aligned(variables)
     specs = []
     for name in variables:
@@ -192,8 +192,8 @@ def independent_draft(source, variables):
         if any(cell['status'] in ('present', 'empty') and type(cell['value']) is not str for cell in cells):
             raise StructuredContractError(name + ': categorical draft requires string values')
         states = sorted({cell['value'] for cell in cells if cell['status'] in ('present', 'empty')})
-        if not 2 <= len(states) <= 64:
-            raise StructuredContractError(name + ': need 2–64 observed categorical states')
+        if len(states) < 2:
+            raise StructuredContractError(name + ': need at least 2 observed categorical states')
         specs.append({'id': name, 'observed_variable': name, 'states': states})
     return {'schema': 'ml-lab.probabilistic-model@1', 'model_type': 'discrete_bayesian_network',
             'variables': specs, 'arcs': [],
@@ -225,12 +225,12 @@ def analyze(source, section, action, form):
             return estimate_information(source, measure=get('measure', 'mutual_information'),
                 x=get('x'), y=get('y') or None, given=_names(get('given')),
                 bins=bins, missing_policy=get('missing', 'complete_case'),
-                min_samples=_integer(get('min_samples', '2'), 2, 10000),
-                min_stratum_samples=_integer(get('min_stratum', '2'), 1, 10000)), None
+                min_samples=_integer(get('min_samples', '2'), 2),
+                min_stratum_samples=_integer(get('min_stratum', '2'), 1)), None
     if section == 'representation' and action == 'transform':
         mode = get('mode', 'full')
         plan = TransformationPlan(mode=mode,
-            max_depth=_integer(get('depth', '1'), 0, 10000) if mode in ('depth', 'aggregate') else None,
+            max_depth=_integer(get('depth', '1'), 0) if mode in ('depth', 'aggregate') else None,
             roots=_names(get('roots')) if mode == 'subtree' else (),
             variables=_names(get('projection')) or None)
         outcome = transform(source, plan)
@@ -244,7 +244,7 @@ def analyze(source, section, action, form):
         candidates = [ComparisonCandidate('full', TransformationPlan('full'), predictors)]
         if 'rooted_hierarchy' in source.capabilities:
             candidates.append(ComparisonCandidate('partial', TransformationPlan('depth',
-                max_depth=_integer(get('depth', '1'), 0, 10000),
+                max_depth=_integer(get('depth', '1'), 0),
                 variables=(target,) + retained), retained))
         candidates.append(ComparisonCandidate('flat', TransformationPlan('flat',
             variables=(target,) + retained), retained))
@@ -254,8 +254,8 @@ def analyze(source, section, action, form):
             seed=_integer(get('seed', '17'), 0, 2**32 - 1),
             holdout_fraction=_number(get('holdout', '0.25'), 0.05, 0.5),
             pseudocount=_number(get('pseudocount', '1'), 0.00001, 1000),
-            min_train_rows=_integer(get('min_train', '5'), 1, 10000),
-            min_test_rows=_integer(get('min_test', '2'), 1, 10000))
+            min_train_rows=_integer(get('min_train', '5'), 1),
+            min_test_rows=_integer(get('min_test', '2'), 1))
         return compare_representations(source, study), None
     if section == 'tools':
         if action == 'draft':
@@ -263,8 +263,6 @@ def analyze(source, section, action, form):
             return {'schema': 'ml-lab.structured-ui-draft@1', 'draft': payload}, payload
         if action in ('validate', 'fit', 'query', 'fit_query'):
             spec = get('model_json')
-            if len(spec) > 120000:
-                raise StructuredContractError('model JSON exceeds UI limit')
             model = ProbabilisticModelSpec.from_json(spec, source=source)
             if action == 'validate':
                 return {'audit': model.audit, 'model_id': model.model_id}, model.to_dict()
@@ -272,8 +270,8 @@ def analyze(source, section, action, form):
             if action in ('fit', 'fit_query'):
                 result = fit_categorical_model(model, source=source,
                     pseudocount=_number(get('pseudocount', '1'), 0, 1000),
-                    min_complete_rows=_integer(get('min_complete', '2'), 1, 10000),
-                    min_parent_rows=_integer(get('min_parent', '1'), 0, 10000),
+                    min_complete_rows=_integer(get('min_complete', '2'), 1),
+                    min_parent_rows=_integer(get('min_parent', '1'), 0),
                     replace_specified=get('replace') == '1')
                 model, fit = result.model, result.report
             if action == 'fit':
@@ -282,6 +280,6 @@ def analyze(source, section, action, form):
             if not isinstance(evidence, dict) or any(type(k) is not str or type(v) is not str for k,v in evidence.items()):
                 raise StructuredContractError('evidence must map string variable IDs to string states')
             query = query_exact(model, variables=_names(get('query')), evidence=evidence,
-                                max_assignments=_integer(get('max_assignments', '16384'), 1, 131072))
+                                max_assignments=(_integer(get('max_assignments'), 1) if get('max_assignments').strip() else None))
             return {'fit': fit, 'query': query, 'model_id': model.model_id}, model.to_dict()
     raise StructuredContractError('unsupported structured operation')

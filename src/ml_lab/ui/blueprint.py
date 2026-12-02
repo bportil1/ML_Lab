@@ -2059,9 +2059,9 @@ def create_ui_blueprint(
         try:
             report = compare_experiment_runs(store, experiment_id,
                                              run_ids=selected if selected else None)
-            candidates = [row for row in store.list_runs(experiment_id, limit=100)
+            candidates = [row for row in store.list_runs(experiment_id, limit=None)
                           if row["environment"].get("executor") in
-                          {"ml_lab.experiments.training@1", OPTIMIZER_EXECUTOR}][:25]
+                          {"ml_lab.experiments.training@1", OPTIMIZER_EXECUTOR}]
         except ExperimentStoreError:
             abort(404)
         from ml_lab.experiments import build_visualization_report

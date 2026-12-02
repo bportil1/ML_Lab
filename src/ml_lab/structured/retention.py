@@ -27,9 +27,7 @@ REPORT_SCHEMA = 'ml-lab.structural-retention-comparison@1'
 KINDS = frozenset({'target_free', 'categorical_target', 'numeric_target'})
 METRICS = frozenset({'retained_entropy_fraction', 'retained_variance_fraction',
                      'holdout_accuracy', 'holdout_r2', 'reconstruction_r2'})
-_MAX_CANDIDATES = 24
-_MAX_ROWS = 50_000
-_MAX_STATES = 4096
+_MAX_STATES = None
 
 
 def _fail(reason: str) -> None:
@@ -90,16 +88,16 @@ class StructuralRetentionStudy:
     numeric_bins: int = 8
     min_train_rows: int = 4
     min_test_rows: int = 2
-    max_joint_states: int = _MAX_STATES
+    max_joint_states: int | None = _MAX_STATES
     threshold_metric: str | None = None
     minimum_threshold: float | None = None
 
     def __post_init__(self) -> None:
         _fingerprint(self.source_digest, 'source_digest')
         _fingerprint(self.binding_digest, 'binding_digest')
-        if (not isinstance(self.candidates, tuple) or not 2 <= len(self.candidates) <= _MAX_CANDIDATES
+        if (not isinstance(self.candidates, tuple) or len(self.candidates) < 2
                 or any(not isinstance(p, StructuralCandidatePlan) for p in self.candidates)):
-            _fail('study requires 2–24 validated SU-08 candidate plans')
+            _fail('study requires at least 2 validated SU-08 candidate plans')
         if len(set(p.to_json() for p in self.candidates)) != len(self.candidates):
             _fail('duplicate candidate plans')
         if sum(p.operation == 'preserve' for p in self.candidates) != 1:
@@ -142,13 +140,15 @@ class StructuralRetentionStudy:
                 not math.isfinite(self.holdout_fraction) or
                 not 0 < self.holdout_fraction < 1):
             _fail('holdout_fraction must be strictly between 0 and 1')
-        for field, minimum, maximum in (('numeric_bins', 2, 64),
-                                        ('min_train_rows', 1, _MAX_ROWS),
-                                        ('min_test_rows', 1, _MAX_ROWS),
+        for field, minimum, maximum in (('numeric_bins', 2, None),
+                                        ('min_train_rows', 1, None),
+                                        ('min_test_rows', 1, None),
                                         ('max_joint_states', 1, _MAX_STATES)):
             value = getattr(self, field)
-            if type(value) is not int or not minimum <= value <= maximum:
-                _fail(f'{field} must be an integer within [{minimum}, {maximum}]')
+            if field == 'max_joint_states' and value is None:
+                continue
+            if type(value) is not int or value < minimum or (maximum is not None and value > maximum):
+                _fail(f'{field} must be an integer >= {minimum}')
         if (self.threshold_metric is None) != (self.minimum_threshold is None):
             _fail('threshold_metric and minimum_threshold must be provided together')
         if self.threshold_metric is not None:
@@ -312,12 +312,12 @@ def _information(keys: list[str], target: list[str]) -> float:
 
 def _predict_categorical(train_keys: list[str], test_keys: list[str],
                          training: list[str], observed: list[str],
-                         max_states: int) -> dict[str, Any]:
+                         max_states: int | None) -> dict[str, Any]:
     counts = defaultdict(Counter)
     marginal: Counter[str] = Counter(training)
     for key, value in zip(train_keys, training):
         counts[key][value] += 1
-    if len(counts) > max_states:
+    if max_states is not None and len(counts) > max_states:
         return {'status': 'joint_state_limit', 'holdout_accuracy': _metric(None, 'joint_state_limit'),
                 'holdout_log_loss_nats': _metric(None, 'joint_state_limit')}
     labels = sorted(marginal)
@@ -345,11 +345,11 @@ def _predict_categorical(train_keys: list[str], test_keys: list[str],
 
 def _predict_numeric(train_keys: list[str], test_keys: list[str],
                      training: list[float], observed: list[float],
-                     max_states: int) -> dict[str, Any]:
+                     max_states: int | None) -> dict[str, Any]:
     sums: dict[str, list[float]] = defaultdict(list)
     for key, value in zip(train_keys, training):
         sums[key].append(value)
-    if len(sums) > max_states:
+    if max_states is not None and len(sums) > max_states:
         return {'status': 'joint_state_limit', 'holdout_mse': _metric(None, 'joint_state_limit'),
                 'holdout_r2': _metric(None, 'joint_state_limit')}
     global_mean = math.fsum(training) / len(training)
@@ -453,8 +453,6 @@ def compare_structural_retention(source: StructuredObject, binding: ObservationB
     """
     if not isinstance(source, StructuredObject) or not isinstance(binding, ObservationBindingPlan) or not isinstance(study, StructuralRetentionStudy):
         _fail('validated source, SU-05 binding and SU-09 study are required')
-    if len(source.observations) > _MAX_ROWS:
-        _fail('input exceeds explicit SU-09 row budget')
     if source_sha256(source) != study.source_digest:
         _fail('source fingerprint mismatch')
     bound_result = bind_observations(source, binding)
@@ -535,7 +533,7 @@ def compare_structural_retention(source: StructuredObject, binding: ObservationB
     reference_var = (math.fsum(holdout_var.values()) if study.variance_variables
                      and all(v is not None for v in holdout_var.values()) else None)
     full_keys = [_joint(x, study.predictors) for x in encoded_test]
-    reference_entropy = _entropy(full_keys) if len(set(full_keys)) <= study.max_joint_states else None
+    reference_entropy = _entropy(full_keys) if study.max_joint_states is None or len(set(full_keys)) <= study.max_joint_states else None
     reference_mi = None
     if (study.target is not None and study.kind == 'categorical_target'
             and reference_entropy is not None):
@@ -549,7 +547,7 @@ def compare_structural_retention(source: StructuredObject, binding: ObservationB
         test_keys = [_joint(row, surviving) for row in encoded_test]
         distinct = len(set(test_keys))
         metrics = {}
-        if reference_entropy is None or distinct > study.max_joint_states:
+        if reference_entropy is None or (study.max_joint_states is not None and distinct > study.max_joint_states):
             metrics['retained_entropy_fraction'] = _metric(None, 'joint_state_limit')
             metrics['omitted_conditional_entropy_bits'] = _metric(None, 'joint_state_limit')
         else:
@@ -574,7 +572,7 @@ def compare_structural_retention(source: StructuredObject, binding: ObservationB
             metrics['omitted_numeric_scaled_variance'] = _metric(max(0.0, reference_var - retained_amount))
         if study.kind == 'categorical_target':
             relevant = (_information(test_keys, test_targets)
-                        if distinct <= study.max_joint_states else None)
+                        if study.max_joint_states is None or distinct <= study.max_joint_states else None)
             metrics['heldout_plugin_mi_bits'] = (_metric(relevant) if relevant is not None
                                                  else _metric(None, 'joint_state_limit'))
             metrics['retained_target_information_fraction'] = _ratio(relevant, reference_mi)

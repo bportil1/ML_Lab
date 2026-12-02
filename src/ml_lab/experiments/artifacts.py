@@ -185,8 +185,12 @@ class ArtifactRegistry:
                 raise ArtifactNotFound(f"Unknown artifact: {artifact_id}")
             return self._artifact_from_row(db, row)
 
-    def list_for_run(self, run_id: str, *, limit: int = 100, offset: int = 0) -> list[dict[str, Any]]:
-        limit, offset = _pagination(limit, offset)
+    def list_for_run(self, run_id: str, *, limit: int | None = 100, offset: int = 0) -> list[dict[str, Any]]:
+        if limit is None:
+            _, offset = _pagination(1, offset)
+            limit = -1
+        else:
+            limit, offset = _pagination(limit, offset)
         with self.store._connection() as db:
             if db.execute("SELECT 1 FROM runs WHERE run_id = ?", (run_id,)).fetchone() is None:
                 raise ExperimentNotFound(f"Unknown run: {run_id}")

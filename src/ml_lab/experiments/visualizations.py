@@ -21,8 +21,6 @@ from .store import ExperimentStore, ExperimentStoreError
 VISUALIZATION_SCHEMA = "ml-lab.experiment-visualizations@1"
 MAX_CHARTS = 24
 MAX_POINTS = 500
-MAX_HISTORY_ROWS = 10000
-MAX_HISTORY_BYTES = 5 * 1024 * 1024
 
 
 def _chart(identifier: str, title: str, *, kind: str, x_label: str, y_label: str,
@@ -54,7 +52,7 @@ def _history_charts(document: Any, *, run_id: str, artifact: Mapping[str, Any],
         if not isinstance(result, Mapping):
             continue
         history = result.get("history")
-        if not isinstance(history, list) or not history or len(history) > MAX_HISTORY_ROWS:
+        if not isinstance(history, list) or not history:
             continue
         # Native trainer history uses epoch (some implementations use iteration).
         # Never invent an epoch counter for records that lack an x coordinate.
@@ -87,28 +85,24 @@ def _history_charts(document: Any, *, run_id: str, artifact: Mapping[str, Any],
 
 
 def _verified_optimizer_csv(store: ExperimentStore, run_id: str) -> tuple[list[dict[str, str]], dict[str, str]] | None:
-    artifacts = [a for a in store.artifacts.list_for_run(run_id, limit=500)
+    artifacts = [a for a in store.artifacts.list_for_run(run_id, limit=None)
                  if a["role"] == "output" and a["kind"] == "history"
                  and a["name"] == "optimization_history.csv"]
-    if len(artifacts) != 1 or artifacts[0]["size_bytes"] > MAX_HISTORY_BYTES:
+    if len(artifacts) != 1:
         return None
     artifact = artifacts[0]
     try:
         if store.artifacts.verify(artifact["artifact_id"])["status"] != "valid":
             return None
         path, _ = store.artifacts._project_file(store.project_root / artifact["path"])
-        if path.stat().st_size > MAX_HISTORY_BYTES:
-            return None
-        # Read under a hard byte bound, and never trust an unregistered file.
+        # Never trust an unregistered file; verify all bytes read.
         with path.open("rb") as handle:
-            raw = handle.read(MAX_HISTORY_BYTES + 1)
-        if len(raw) > MAX_HISTORY_BYTES or hashlib.sha256(raw).hexdigest() != artifact["sha256"]:
+            raw = handle.read()
+        if hashlib.sha256(raw).hexdigest() != artifact["sha256"]:
             return None
         parser = csv.DictReader(StringIO(raw.decode("utf-8")))
         rows = []
         for row in parser:
-            if len(rows) >= MAX_HISTORY_ROWS:
-                return None
             rows.append(row)
         return rows, {"artifact_id": artifact["artifact_id"], "sha256": artifact["sha256"]}
     except (OSError, UnicodeError, ValueError, ExperimentStoreError, csv.Error):
@@ -164,7 +158,7 @@ def build_visualization_report(
             sources = []
             points = []
             for run in measured:
-                artifact = next((a for a in store.artifacts.list_for_run(run["run_id"], limit=500)
+                artifact = next((a for a in store.artifacts.list_for_run(run["run_id"], limit=None)
                                  if a["role"] == "output" and a["kind"] == "result"), None)
                 if artifact is None:
                     continue
@@ -201,7 +195,7 @@ def build_visualization_report(
             if status != "ok":
                 notes.append(f"{row['run_id'][:10]}: recorded result unavailable ({status}).")
                 continue
-            artifact = next((a for a in store.artifacts.list_for_run(row["run_id"], limit=500)
+            artifact = next((a for a in store.artifacts.list_for_run(row["run_id"], limit=None)
                              if a["role"] == "output" and a["kind"] == "result"), None)
             if artifact is not None:
                 charts.extend(_history_charts(document, run_id=row["run_id"], artifact=artifact,

@@ -23,9 +23,9 @@ from .object import StructuredObject
 MODEL_SCHEMA = 'ml-lab.probabilistic-model@1'
 MODEL_TYPE = 'discrete_bayesian_network'
 MISSING_POLICIES = frozenset({'complete_case', 'reject'})
-MAX_VARIABLES = 64
-MAX_STATES = 64
-MAX_CPT_ROWS = 4096
+MAX_VARIABLES = None
+MAX_STATES = None
+MAX_CPT_ROWS = None
 _TOL = 1e-9
 
 
@@ -123,8 +123,8 @@ def _variables(raw: object, source: StructuredObject) -> tuple[list[dict], dict[
         ids.add(vid)
         observation_keys.add(observed)
         states = _array(var['states'], where + '.states')
-        if not 2 <= len(states) <= MAX_STATES or any(type(s) is not str for s in states):
-            _error(f'{where}.states requires 2 to {MAX_STATES} string labels')
+        if len(states) < 2 or any(type(s) is not str for s in states):
+            _error(f'{where}.states requires at least 2 string labels')
         if len(set(states)) != len(states):
             _error(f'{where}.states must be unique (including the empty-string label)')
         refs = _array(var.get('source_node_ids', []), where + '.source_node_ids')
@@ -133,8 +133,8 @@ def _variables(raw: object, source: StructuredObject) -> tuple[list[dict], dict[
         metadata = _json_copy(_object(var.get('metadata', {}), where + '.metadata'), where + '.metadata')
         variables.append({'id': vid, 'states': states, 'observed_variable': observed,
                           'source_node_ids': refs, 'metadata': metadata})
-    if not 1 <= len(variables) <= MAX_VARIABLES:
-        _error(f'model requires 1 to {MAX_VARIABLES} variables')
+    if not variables:
+        _error(f'model requires at least 1 variable')
     if not source.observations:
         _error('model specification requires explicitly aligned source observations')
     source.require_aligned(tuple(observation_keys))
@@ -209,8 +209,6 @@ def _conditionals(raw: object, variables: dict[str, dict], parents: dict[str, tu
         if cond['status'] not in ('unfitted', 'specified'):
             _error(f'{where}: conditional status must be unfitted or specified')
         configurations = math.prod(len(variables[parent]['states']) for parent in parents[name])
-        if configurations > MAX_CPT_ROWS:
-            _error(f'{name}: conditional table requires {configurations} rows; limit is {MAX_CPT_ROWS}')
         raw_rows = _array(cond['rows'], where + '.rows')
         if cond['status'] == 'unfitted':
             if raw_rows:

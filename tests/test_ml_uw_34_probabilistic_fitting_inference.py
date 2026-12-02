@@ -280,23 +280,31 @@ def test_rare_evidence_is_not_mislabeled_impossible_when_float_underflows():
     assert posterior(r)[('0',)] == pytest.approx(1e-30, rel=1e-10)
 
 
-def test_query_complexity_is_bounded_and_evidence_pruning_works():
+def test_query_unlimited_by_default_and_explicit_budget():
     m = many_roots(18)
-    with pytest.raises(StructuredContractError, match='would enumerate'):
-        query_exact(m, variables=['V0'])
-    r = query_exact(m, variables=['V0'], evidence={f'V{i}': '0' for i in range(2, 18)})
+    r = query_exact(m, variables=['V0'])
+    assert r['audit']['enumerated_assignments'] == 262144
+    assert r['audit']['max_assignments'] is None
+    assert posterior(r)[('0',)] == pytest.approx(.5)
+    evidence = {f'V{i}': '0' for i in range(2, 18)}
+    r = query_exact(m, variables=['V0'], evidence=evidence, max_assignments=1_000_000)
     assert r['audit']['enumerated_assignments'] == 4
     with pytest.raises(StructuredContractError, match='would enumerate'):
-        query_exact(m, variables=['V0'], evidence={f'V{i}': '0' for i in range(2, 18)},
-                    max_assignments=3)
-    with pytest.raises(StructuredContractError, match='max_assignments'):
-        query_exact(m, variables=['V0'], max_assignments=1_000_000)
+        query_exact(m, variables=['V0'], evidence=evidence, max_assignments=3)
 
 
-def test_bounded_query_outcomes():
+def test_all_query_outcomes_are_returned():
     m = many_roots(13)
-    with pytest.raises(StructuredContractError, match='outcomes'):
-        query_exact(m, variables=[f'V{i}' for i in range(13)])
+    r = query_exact(m, variables=[f'V{i}' for i in range(13)])
+    assert len(r['posterior']) == 8192
+    assert sum(row['probability'] for row in r['posterior']) == pytest.approx(1)
+
+
+def test_more_than_64_variables_with_evidence():
+    m = many_roots(65)
+    r = query_exact(m, variables=['V0'], evidence={f'V{i}': '0' for i in range(1, 65)})
+    assert r['audit']['enumerated_assignments'] == 2
+    assert posterior(r)[('0',)] == pytest.approx(.5)
 
 
 @pytest.mark.parametrize('kwargs', [

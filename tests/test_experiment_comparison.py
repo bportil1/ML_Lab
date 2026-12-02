@@ -117,8 +117,7 @@ def test_reject_other_experiments_projects_and_bad_selection(tmp_path):
         compare_experiment_runs(store, item["experiment_id"], run_ids=[run_id, run_id])
     with pytest.raises(ExperimentStoreError):
         compare_experiment_runs(store, item["experiment_id"], run_ids=[run_id] * 26)
-    with pytest.raises(ExperimentStoreError):
-        compare_experiment_runs(store, item["experiment_id"], limit=26)
+    compare_experiment_runs(store, item["experiment_id"], limit=26)
     outside = tmp_path / "outside"
     outside.mkdir()
     foreign = ExperimentStore(outside)

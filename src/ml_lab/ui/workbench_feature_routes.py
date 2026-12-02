@@ -19,7 +19,7 @@ def install_feature_routes(blueprint: Blueprint, *, project_root: Path, workbenc
     from ml_lab.experiments.workbench import get_workbench_instance
     from ml_lab.experiments.workbench import WorkbenchConflict, WorkbenchInstanceError
     from ml_lab.data.feature_explorer import explore_features, explore_cached_views
-    from ml_lab.data.feature_dependency import dependency_matrix, METRIC_LABELS, MATRIX_LIMITS
+    from ml_lab.data.feature_dependency import dependency_matrix, METRIC_LABELS
     from ml_lab.experiments.feature_profile_cache import (
         feature_report_key, feature_baseline_key, load_feature_report, save_feature_report,
     )
@@ -41,11 +41,12 @@ def install_feature_routes(blueprint: Blueprint, *, project_root: Path, workbenc
         if metric not in METRIC_LABELS:
             raise ValueError('Unknown dependency metric')
         try:
-            limit = int(request.values.get('matrix_limit', '12'))
+            raw_limit = request.values.get('matrix_limit', '')
+            limit = None if raw_limit in ('', 'None', 'all') else int(raw_limit)
         except ValueError as exc:
             raise ValueError('Invalid matrix size') from exc
-        if limit not in MATRIX_LIMITS:
-            raise ValueError('Matrix size must be 8, 12 or 20')
+        if limit is not None and limit < 1:
+            raise ValueError('Matrix size must be a positive integer or blank')
         key = feature_report_key(context, selected=choice, left=left, right=right, overrides=overrides)
         refreshed = request.values.get('refresh') == '1'
         baseline_key = feature_baseline_key(context, overrides=overrides)

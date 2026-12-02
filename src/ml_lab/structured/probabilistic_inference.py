@@ -1,4 +1,4 @@
-"""ML-UW-34: bounded fitting and exact queries for explicit finite categorical DAGs.
+"""ML-UW-34: fitting and exact queries for explicit finite categorical DAGs.
 
 This module consumes ML-UW-33 probabilistic *model* specifications, not source
 hierarchies, statistical-association graphs, or inferred causal structures.
@@ -22,9 +22,9 @@ from .probabilistic import ProbabilisticModelSpec, source_reference
 
 FIT_SCHEMA = 'ml-lab.probabilistic-fit@1'
 QUERY_SCHEMA = 'ml-lab.probabilistic-query@1'
-MAX_ENUMERATED_ASSIGNMENTS = 131072
-DEFAULT_ENUMERATED_ASSIGNMENTS = 65536
-MAX_QUERY_OUTCOMES = 4096
+MAX_ENUMERATED_ASSIGNMENTS = None
+DEFAULT_ENUMERATED_ASSIGNMENTS = None
+MAX_QUERY_OUTCOMES = None
 MAX_PSEUDOCOUNT = 1_000_000.0
 
 
@@ -32,9 +32,9 @@ def _fail(message: str) -> None:
     raise StructuredContractError(message)
 
 
-def _integer(value: object, where: str, *, minimum: int, maximum: int) -> int:
-    if type(value) is not int or not minimum <= value <= maximum:
-        _fail(f'{where} must be an integer between {minimum} and {maximum}')
+def _integer(value: object, where: str, *, minimum: int, maximum: int | None = None) -> int:
+    if type(value) is not int or value < minimum or (maximum is not None and value > maximum):
+        _fail(f'{where} must be an integer >= {minimum}')
     return value
 
 
@@ -102,8 +102,8 @@ def fit_categorical_model(
     if type(pseudocount) not in (int, float) or not math.isfinite(pseudocount) or not 0 <= pseudocount <= MAX_PSEUDOCOUNT:
         _fail(f'pseudocount must be finite and in [0, {MAX_PSEUDOCOUNT:g}]')
     pseudocount = float(pseudocount)
-    _integer(min_complete_rows, 'min_complete_rows', minimum=1, maximum=1_000_000_000)
-    _integer(min_parent_rows, 'min_parent_rows', minimum=0, maximum=1_000_000_000)
+    _integer(min_complete_rows, 'min_complete_rows', minimum=1)
+    _integer(min_parent_rows, 'min_parent_rows', minimum=0)
     if type(replace_specified) is not bool:
         _fail('replace_specified must be a boolean')
     if min_parent_rows == 0 and pseudocount == 0:
@@ -247,9 +247,9 @@ def query_exact(
     *,
     variables: Sequence[str],
     evidence: Mapping[str, str] | None = None,
-    max_assignments: int = DEFAULT_ENUMERATED_ASSIGNMENTS,
+    max_assignments: int | None = DEFAULT_ENUMERATED_ASSIGNMENTS,
 ) -> dict:
-    """Exact, bounded categorical BN posterior by evidence-restricted enumeration.
+    """Exact categorical BN posterior by evidence-restricted enumeration.
 
     Complexity is the product of the *unobserved* model state-domain sizes.
     No Monte Carlo approximation or structure learning occurs. Probability
@@ -278,19 +278,16 @@ def query_exact(
     for key, state in evidence.items():
         if type(state) is not str or state not in by_id[key]['states']:
             _fail(f'evidence for {key} is outside its declared state domain')
-    _integer(max_assignments, 'max_assignments', minimum=1,
-             maximum=MAX_ENUMERATED_ASSIGNMENTS)
+    if max_assignments is not None:
+        _integer(max_assignments, 'max_assignments', minimum=1)
 
     queried = list(variables)
     query_state_axes = [by_id[name]['states'] for name in queried]
-    result_size = math.prod(len(axis) for axis in query_state_axes)
-    if result_size > MAX_QUERY_OUTCOMES:
-        _fail(f'query has {result_size} outcomes; limit is {MAX_QUERY_OUTCOMES}')
     model_names = list(by_id)
     iterables = [[evidence[name]] if name in evidence else by_id[name]['states']
                  for name in model_names]
     assignments = math.prod(len(axis) for axis in iterables)
-    if assignments > max_assignments:
+    if max_assignments is not None and assignments > max_assignments:
         _fail(f'exact query would enumerate {assignments} assignments; '
               f'max_assignments={max_assignments}')
 
@@ -326,7 +323,7 @@ def query_exact(
         'schema': QUERY_SCHEMA, 'model_id': model.model_id,
         'source': model.source_reference,
         'variables': queried, 'evidence': evidence,
-        'algorithm': 'bounded_exact_enumeration_log_domain',
+        'algorithm': 'exact_enumeration_log_domain',
         'audit': {
             'enumerated_assignments': assignments,
             'nonzero_assignments': nonzero_assignments,
