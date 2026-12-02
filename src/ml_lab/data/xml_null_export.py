@@ -118,13 +118,13 @@ def read_null_aware_collection_table(path: str | Path, *, manifest: str | Path |
 
 def collect_record_null_reasons(path: Path, *, artifact: Any, record_root: str,
                                 aligned_fields: Sequence[Mapping[str, Any]],
-                                max_records: int, stop_after: int | None = None) -> list[dict[str, str]]:
+                                max_records: int | None = None, stop_after: int | None = None) -> list[dict[str, str]]:
     """Read exact nil/absent conditions from verified record roots, without coercion.
 
     Repeated fields with disagreeing observations are intentionally not assigned
     a single reason: an output-column strategy may change their row semantics.
     """
-    if max_records < 1 or max_records > 10000 or (stop_after is not None and stop_after < 1):
+    if (max_records is not None and max_records < 1) or (stop_after is not None and stop_after < 1):
         raise ValueError('XML record null-reason limit out of range')
     source = Path(path)
     if source.is_symlink() or str(source.resolve(strict=True)) != str(Path(artifact.source_path).resolve(strict=True)):
@@ -165,7 +165,7 @@ def collect_record_null_reasons(path: Path, *, artifact: Any, record_root: str,
                             reasons[fid] = 'explicit_xsi_nil'
                 records.append(reasons)
                 element.clear()
-                if len(records) > max_records:
+                if max_records is not None and len(records) > max_records:
                     raise ValueError('XML source exceeds the null-provenance record budget')
                 if stop_after is not None and len(records) >= stop_after:
                     break

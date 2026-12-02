@@ -144,7 +144,7 @@ def test_reject_nonadjacent_ambiguous_mapping_undeclared_conditioning_and_invali
              neighbors=[{'node_id':'left','variable_id':'nonexistent'}])
     with pytest.raises(StructuredContractError, match='bin'):
         analyze(obj, bins={'x':{'mode':'quantile','bins':1}})
-    with pytest.raises(StructuredContractError, match='conditioning'):
+    with pytest.raises(StructuredContractError, match='one-to-one'):
         analyze(obj, conditioning=[{'node_id':'right','variable_id':'z'}] * 9)
 
 

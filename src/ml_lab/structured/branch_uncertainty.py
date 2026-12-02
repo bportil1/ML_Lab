@@ -21,8 +21,6 @@ PLAN_SCHEMA = 'ml-lab.branch-uncertainty-plan@1'
 RESULT_SCHEMA = 'ml-lab.branch-uncertainty@1'
 _SCALES = frozenset({'raw', 'zscore', 'declared'})
 _OBJECTIVES = frozenset({'per_target', 'weighted_variance', 'reconstruction_mse'})
-_MAX_DISTINCT = 5_000
-_MAX_GROUP_DISPLAY = 2_000
 
 
 def _fail(message: str) -> None:
@@ -239,7 +237,6 @@ def _profile(rows: list[dict[str, Any]], variable_id: str) -> dict[str, Any]:
     occurrence_cardinality = Counter()
     occurrence_states = Counter()
     seen: set[str] = set()
-    truncated = False
     repeated_rows = 0
     occurrences = 0
     present_occurrences = 0
@@ -263,13 +260,7 @@ def _profile(rows: list[dict[str, Any]], variable_id: str) -> dict[str, Any]:
             occurrence_states[item['status']] += 1
             if item['status'] in ('present', 'empty'):
                 present_occurrences += 1
-                if not truncated:
-                    key = _canonical(item['value'])
-                    if len(seen) >= _MAX_DISTINCT and key not in seen:
-                        truncated = True
-                        seen.clear()
-                    else:
-                        seen.add(key)
+                seen.add(_canonical(item['value']))
             elif item.get('source_reason'):
                 nested[item['source_reason']] += 1
     n = len(rows)
@@ -281,8 +272,8 @@ def _profile(rows: list[dict[str, Any]], variable_id: str) -> dict[str, Any]:
             'occurrence': {'observed_row_rate': observed/n if n else None,
                            'occurrences_per_row': occurrences/n if n else None,
                            'per_record_cardinality': {str(k): v for k, v in sorted(occurrence_cardinality.items())},
-                           'distinct_observed_values': None if truncated else len(seen),
-                           'distinct_cardinality_status': 'above_limit' if truncated else 'exact'},
+                           'distinct_observed_values': len(seen),
+                           'distinct_cardinality_status': 'exact'},
             'original_status_counts': dict(sorted(original.items())),
             'resolved_status_counts': dict(sorted(resolved.items())),
             'null_reasons': dict(sorted(reasons.items())),
@@ -375,14 +366,14 @@ def analyze_branch_uncertainty(binding: ObservationBindingResult,
     weights = [record[1] for record in selected]
     keys = [record[2] for record in selected]
     # Group support is computed on exactly the cohort used for variance, not
-    # SU-05's broader row inventory. Bound the potentially huge identity list.
+    # SU-05's broader row inventory. Preserve all group identities.
     group_support = []
     for level_index, level in enumerate(plan.group_levels, start=1):
         buckets: dict[tuple[str, ...], list[float]] = defaultdict(list)
         for key, weight in zip(keys, weights):
             buckets[key[:level_index]].append(weight)
         displayed = []
-        for key in sorted(buckets)[:_MAX_GROUP_DISPLAY]:
+        for key in sorted(buckets):
             group_weights = buckets[key]
             displayed.append({'key': [json.loads(part) for part in key],
                               'rows': len(group_weights),

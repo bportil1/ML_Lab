@@ -657,13 +657,8 @@ def create_ui_blueprint(
         directory = values.get("directory", "").strip()
         recursive = values.get("recursive", "1") == "1"
         include_hidden = values.get("include_hidden", "") == "1"
-        max_files = _form_int("max_files", 1000) if request.method == "POST" else 1000
-        if request.method == "GET":
-            try:
-                max_files = int(values.get("max_files", 1000))
-            except (ValueError, TypeError):
-                max_files = 1000
-            max_files = max(1, min(100000, max_files))
+        raw_max_files = values.get("max_files", "").strip()
+        max_files = int(raw_max_files) if raw_max_files.isdecimal() else None
         include_glob = values.get("include_glob", "*.xml").strip() or "*.xml"
         exclude_glob = values.get("exclude_glob", "").strip()
         inventory = None
@@ -704,11 +699,8 @@ def create_ui_blueprint(
         directory = values.get("directory", "").strip()
         recursive = values.get("recursive", "1") == "1"
         include_hidden = values.get("include_hidden", "") == "1"
-        try:
-            requested_max_files = int(values.get("max_files", 40))
-        except (TypeError, ValueError):
-            requested_max_files = 40
-        # The operator-selected inventory budget is not an implicit C3 hard ceiling.
+        raw_max_files = values.get("max_files", "").strip()
+        requested_max_files = int(raw_max_files) if raw_max_files.isdecimal() else None
         max_files = requested_max_files
         include_glob = values.get("include_glob", "*.xml").strip() or "*.xml"
         exclude_glob = values.get("exclude_glob", "").strip()
@@ -726,7 +718,7 @@ def create_ui_blueprint(
                 raise ValueError("Minimum shared fraction must be between 0 and 1.")
             # C2 emits every pair; large selections can be expensive until a
             # future explicitly labeled sampling mode is implemented.
-            if requested_max_files < 1:
+            if requested_max_files is not None and requested_max_files < 1:
                 raise ValueError("Review must allow at least one XML file.")
             if request.method == "POST":
                 if not directory:
@@ -759,7 +751,7 @@ def create_ui_blueprint(
             include_glob=include_glob, exclude_glob=exclude_glob, max_files=max_files,
             min_shared_fraction=fraction_raw, selected=selected,
             acknowledge_variants=acknowledge_variants, report=report, review=review,
-            max_visible_pairs=200, structure_urls=structure_urls,
+            max_visible_pairs=None, structure_urls=structure_urls,
             error=error,
         ), (400 if error else 200)
 
@@ -775,7 +767,8 @@ def create_ui_blueprint(
         include_hidden = request.form.get("include_hidden", "") == "1"
         include_glob = request.form.get("include_glob", "*.xml").strip() or "*.xml"
         exclude_glob = request.form.get("exclude_glob", "").strip()
-        max_files = _form_int("max_files", 40)
+        raw_max_files = request.form.get("max_files", "").strip()
+        max_files = int(raw_max_files) if raw_max_files.isdecimal() else None
         fraction = request.form.get("min_shared_fraction", "0.5")
         selected = request.form.getlist("selected")
         acknowledged = request.form.get("acknowledge_variants", "") == "1"
@@ -788,7 +781,7 @@ def create_ui_blueprint(
         error = None
         try:
             if request.method == "POST":
-                if not directory or max_files < 1:
+                if not directory or (max_files is not None and max_files < 1):
                     raise ValueError("Choose an XML directory and a positive maximum file count.")
                 shared_fraction = float(fraction)
                 if not 0 <= shared_fraction <= 1:

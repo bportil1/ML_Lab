@@ -177,10 +177,6 @@ def analyze_neighbor_relationships(
     if not isinstance(conditioning, list) and conditioning is not None:
         raise StructuredContractError('conditioning must be an explicit array')
     conditioning = conditioning or []
-    if len(conditioning) > 8:
-        raise StructuredContractError('conditioning is limited to 8 explicitly selected columns per estimate')
-    if len(neighbors) + len(conditioning) > 1999:
-        raise StructuredContractError('too many variables for the SU-05 binding contract')
     central = _mapping({'node_id': node_id, 'variable_id': variable_id}, 'selected node')
     neighbor_map = [_mapping(value, 'neighbor') for value in neighbors]
     conditioners = [_mapping(value, 'conditioner') for value in conditioning]

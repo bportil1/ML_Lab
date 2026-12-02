@@ -6,6 +6,13 @@ without being treated as tabular until guided extraction is configured. Repeated
 remain immutable by default.
 """
 
+# Python's CSV reader defaults to a small field limit. ML_Lab processes complete
+# local records, including long XML text cells. Use the platform's representable
+# maximum rather than an application-specific rejection/truncation threshold.
+import csv as _csv
+import sys as _sys
+_csv.field_size_limit(_sys.maxsize)
+
 from .artifacts import load_persisted_profile, load_profile_run, persist_profile_run, recent_profile_runs
 from .comparison import compare_files, compare_paths, save_comparison
 from .intake import inspect_file, inspect_paths

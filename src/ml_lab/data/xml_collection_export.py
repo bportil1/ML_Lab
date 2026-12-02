@@ -47,7 +47,7 @@ def _sha(path: Path) -> str:
     return digest.hexdigest()
 
 
-def _verify_recipe(recipe: Mapping[str, Any], *, max_files: int | None, max_source_bytes: int) -> tuple[dict[str, Any], dict[str, Any]]:
+def _verify_recipe(recipe: Mapping[str, Any], *, max_files: int | None, max_source_bytes: int | None) -> tuple[dict[str, Any], dict[str, Any]]:
     if recipe.get('schema') != 'ml-lab.xml-collection-recipe@1' or not recipe.get('structural_recipe_validated') or recipe.get('status') != 'ready_for_collection_preview':
         raise XmlCollectionExportError('C5 requires a C4 validated and ready collection recipe')
     sources = recipe.get('selected_sources')
@@ -71,13 +71,13 @@ def _verify_recipe(recipe: Mapping[str, Any], *, max_files: int | None, max_sour
         path = root / relative
         if path.is_symlink() or not stat.S_ISREG(path.lstat().st_mode) or not path.resolve(strict=True).is_relative_to(root):
             raise XmlCollectionExportError(f'Non-regular or redirected XML source: {rel}')
-        if path.stat().st_size > max_source_bytes:
+        if max_source_bytes is not None and path.stat().st_size > max_source_bytes:
             raise XmlCollectionExportError(f'XML source exceeds C5 size limit: {rel}')
         if _sha(path) != str(evidence.get('source_fingerprint', '')).removeprefix('sha256:'):
             raise XmlCollectionExportError(f'XML source changed since C4 validation: {rel}')
     # Reconstruct the same reviewed semantics; do not trust JSON readiness flags alone.
     inventory = inventory_xml_collection(root, recursive=True, include_hidden=True,
-                                         max_files=max(1000, len(sources), max_files or 0),
+                                         max_files=None,
                                          max_file_bytes=max_source_bytes)
     report = compare_xml_collection(inventory)
     try:
@@ -103,8 +103,8 @@ def _rules_for(source: Mapping[str, Any], shared_rules: list[dict[str, Any]]) ->
 
 
 def _extract(recipe: Mapping[str, Any], *, preview: bool, max_files: int | None,
-             max_source_bytes: int, max_source_records: int,
-             max_total_rows: int, max_child_rows: int) -> dict[str, Any]:
+             max_source_bytes: int | None, max_source_records: int | None,
+             max_total_rows: int | None, max_child_rows: int | None) -> dict[str, Any]:
     current, context = _verify_recipe(recipe, max_files=max_files, max_source_bytes=max_source_bytes)
     root: Path = context['root']
     headers: OrderedDict[str, tuple[Any, ...]] = OrderedDict()
@@ -126,7 +126,7 @@ def _extract(recipe: Mapping[str, Any], *, preview: bool, max_files: int | None,
             raise XmlCollectionExportError(f'Source changed during export: {rel}')
         if preview:
             verified_artifacts[rel] = artifact
-        if entry['record_root_occurrences'] > max_source_records:
+        if max_source_records is not None and entry['record_root_occurrences'] > max_source_records:
             raise XmlCollectionExportError(f'{rel}: too many record-root occurrences for C5 in-memory execution ({max_source_records})')
         selected = entry['present_field_ids']
         if selected:
@@ -134,7 +134,7 @@ def _extract(recipe: Mapping[str, Any], *, preview: bool, max_files: int | None,
                 path, artifact, current['record_root_canonical_path'], selected,
                 rules=_rules_for(entry, current['rules']), max_rows=limit,
                 max_child_rows=100 if preview else None,
-                max_output_rows=1000 if preview else 10000,
+                max_output_rows=1000 if preview else None,
                 preserve_empty_elements=True, include_empty_leaf_fields=True,
             )
             if extracted.main_table is None or (not preview and (
@@ -182,14 +182,14 @@ def _extract(recipe: Mapping[str, Any], *, preview: bool, max_files: int | None,
             not any(rule['strategy'] == 'explode' for rule in _rules_for(entry, current['rules'])))
         for row_idx, row in enumerate(source_rows, start=1):
             main_rows.append({'__source_file': rel, '__source_row': row_idx, **row})
-            if len(main_rows) > max_total_rows:
+            if max_total_rows is not None and len(main_rows) > max_total_rows:
                 raise XmlCollectionExportError(f'Main output exceeds C5 row limit ({max_total_rows})')
         for table, aliases in aligned_children:
             section = child[table.name]
             for row in table.rows:
                 section['rows'].append({'__source_file': rel,
                                         **align_collection_row(row, aliases)})
-                if len(section['rows']) > max_child_rows:
+                if max_child_rows is not None and len(section['rows']) > max_child_rows:
                     raise XmlCollectionExportError(f'Child table {table.name!r} exceeds C5 row limit ({max_child_rows})')
         if _sha(path) != artifact.source_sha256:
             raise XmlCollectionExportError(f'XML source changed during extraction: {rel}')
@@ -258,11 +258,11 @@ def _extract(recipe: Mapping[str, Any], *, preview: bool, max_files: int | None,
 
 
 def preview_xml_collection_export(recipe: Mapping[str, Any], *, max_files: int | None = None,
-                                  max_source_bytes: int = 64 * 1024**2) -> dict[str, Any]:
+                                  max_source_bytes: int | None = None) -> dict[str, Any]:
     """Revalidate C4 and return a bounded, non-persisted view of the combined table."""
     result = _extract(recipe, preview=True, max_files=max_files,
-                      max_source_bytes=max_source_bytes, max_source_records=10000,
-                      max_total_rows=1000, max_child_rows=1000)
+                      max_source_bytes=max_source_bytes, max_source_records=None,
+                      max_total_rows=None, max_child_rows=None)
     return {'schema': 'ml-lab.xml-collection-export-preview@1',
             'columns': result['main_columns'], 'rows': result['main_rows'][:50],
             'sample_row_count': len(result['main_rows']),
@@ -285,10 +285,10 @@ def _write_csv(path: Path, columns: list[str], rows: list[dict[str, Any]], delim
 
 def materialize_xml_collection(recipe: Mapping[str, Any], output: str | Path, *,
                                overwrite: bool = False, confirm: bool = False,
-                               max_files: int | None = None, max_source_bytes: int = 64 * 1024**2,
-                               max_source_records: int = 10000,
-                               max_total_rows: int = 100000,
-                               max_child_rows: int = 50000,
+                               max_files: int | None = None, max_source_bytes: int | None = None,
+                               max_source_records: int | None = None,
+                               max_total_rows: int | None = None,
+                               max_child_rows: int | None = None,
                                _resume_checkpoint: bool = False,
                                artifact_project_root: str | Path | None = None) -> dict[str, Any]:
     """Write reviewed sources as one CSV/TSV, optional children, and a C5 manifest.

@@ -26,7 +26,6 @@ _SHA = re.compile(r"[0-9a-f]{64}\Z")
 _COLLECTION_SCHEMA = "ml-lab.xml-collection-materialization@1"
 _PREVIEW_SCHEMA = "ml-lab.xml-typed-preview-snapshot@1"
 _RECORD_SCHEMA = "ml-lab.xml-typed-materialization@1"
-_METADATA_BYTES = 16 * 1024 * 1024
 _SCAN_ROOTS = ("analysis", "artifacts", "data", "outputs")
 
 
@@ -127,16 +126,14 @@ def _json_document(root: Path, relative: str) -> tuple[dict[str, Any], int, str]
     path = _project_file(root, relative)
     if not path.exists():
         raise FileNotFoundError(relative)
-    if path.stat().st_size > _METADATA_BYTES:
-        raise ArtifactDiscoveryError("artifact metadata exceeds the supported safe parser size")
     flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
     with os.fdopen(os.open(path, flags), "rb") as handle:
         before = os.fstat(handle.fileno())
-        if not stat.S_ISREG(before.st_mode) or before.st_size > _METADATA_BYTES:
+        if not stat.S_ISREG(before.st_mode):
             raise ArtifactDiscoveryError("artifact metadata is not a safe regular file")
-        data = handle.read(_METADATA_BYTES + 1)
+        data = handle.read()
         after = os.fstat(handle.fileno())
-    if len(data) > _METADATA_BYTES or (
+    if len(data) != after.st_size or (
             before.st_dev, before.st_ino, before.st_size, before.st_mtime_ns
     ) != (after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns):
         raise ArtifactDiscoveryError("artifact metadata changed during verification")
@@ -507,25 +504,12 @@ def discover_internal_artifacts(project_root: str | Path, *,
                                 name not in {".git", ".venv", "node_modules", "__pycache__"})
             for filename in sorted(filenames):
                 relative = (Path(directory).relative_to(root) / filename).as_posix()
-                path = Path(relative)
-                kind: str | None = None
-                if filename.endswith((".csv.collection.json", ".tsv.collection.json")):
-                    kind = "collection"
-                elif path.parts[:2] == ("artifacts", "xml_typed_previews") and filename.endswith(".json"):
-                    kind = "preview"
-                elif path.parts[:2] == ("artifacts", "xml_typed_records") and filename.endswith(".json"):
-                    kind = "records"
-                elif path.parts[:2] == ("artifacts", "hia_analysis") and filename.endswith(".analysis.json"):
-                    kind = "analysis"
-                if kind is None:
-                    continue
+                from .producer_adapters import adapter_for
                 try:
-                    if kind == "analysis":
-                        from .analysis_publication import inspect_analysis_publication
-                        artifact, _, _ = inspect_analysis_publication(root, relative)
-                    else:
-                        artifact = (_collection(root, relative) if kind == "collection" else
-                                    _typed(root, relative, preview=(kind == "preview")))
+                    adapter = adapter_for(relative)
+                    if adapter is None:
+                        continue
+                    artifact = adapter.inspect(root, relative)
                     found.append(artifact)
                 except (ValueError, OSError, TypeError) as exc:
                     status = ("unsupported" if isinstance(exc, ArtifactUnsupportedError) else

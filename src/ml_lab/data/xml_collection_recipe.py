@@ -26,7 +26,7 @@ class XmlCollectionRecipeError(ValueError):
 
 def _review_sources(inventory: XmlCollectionInventory, similarity: Mapping[str, Any],
                     selected_paths: Iterable[str], acknowledge_variants: bool,
-                    *, max_source_bytes: int) -> tuple[dict[str, Any], dict[str, Any]]:
+                    *, max_source_bytes: int | None) -> tuple[dict[str, Any], dict[str, Any]]:
     similarity = _comparison_record(similarity)
     if similarity.get("root_path") != inventory.root_path:
         raise XmlCollectionRecipeError("similarity report is for a different XML directory")
@@ -63,7 +63,7 @@ def inspect_xml_collection_recipe(
     inventory: XmlCollectionInventory, similarity: Mapping[str, Any],
     selected_paths: Iterable[str], *, acknowledge_variants: bool = False,
     record_root_canonical_path: str | None = None,
-    max_source_bytes: int = 512 * 1024 ** 2,
+    max_source_bytes: int | None = None,
 ) -> dict[str, Any]:
     """List record roots shared by reviewed sources and candidate fields at a chosen root.
 
@@ -138,7 +138,7 @@ def build_xml_collection_recipe(
     selected_field_ids: Iterable[str], *, acknowledge_variants: bool = False,
     allow_missing_fields: bool = True,
     rules: Iterable[Mapping[str, Any]] | None = None,
-    max_source_bytes: int = 512 * 1024 ** 2,
+    max_source_bytes: int | None = None,
 ) -> dict[str, Any]:
     """Validate one shared root/field/rule plan against every selected XML source.
 
@@ -282,7 +282,7 @@ def build_xml_collection_recipe(
 
 def prepare_full_xml_collection_recipe(
     inventory: XmlCollectionInventory, similarity: Mapping[str, Any],
-    selected_paths: Iterable[str], *, max_source_bytes: int = 512 * 1024 ** 2,
+    selected_paths: Iterable[str], *, max_source_bytes: int | None = None,
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     """Prepare a conservative all-fields recipe for one compatible XML group.
 
@@ -409,7 +409,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--reject-missing-fields", action="store_false", dest="allow_missing_fields",
                         help="Strict opt-out: block recipes containing fields absent from any source")
     parser.add_argument("--min-shared-fraction", type=float, default=0.5)
-    parser.add_argument("--max-files", type=int, default=1000,
+    parser.add_argument("--max-files", type=int, default=None,
                         help="Explicit inventory source budget (default: 1000; no fixed C3/C4 80-file ceiling)")
     parser.add_argument("--inspect", action="store_true", help="Display shared root/field choices as JSON")
     parser.add_argument("--output", default="analysis/data/xml_collection_recipe.json")

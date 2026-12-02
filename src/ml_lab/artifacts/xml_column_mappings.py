@@ -94,12 +94,12 @@ def _legacy_lineage(project: Path, bundle: Any, manifest: dict[str, Any]) -> tup
             preview = preview_xml_tabularization(
                 path, structure, recipe["record_root_canonical_path"],
                 source["present_field_ids"], rules=_rules_for(source, recipe["rules"]),
-                max_rows=200, max_child_rows=1000, max_output_rows=10000,
+                max_rows=None, max_child_rows=None, max_output_rows=None,
                 preserve_empty_elements=True, include_empty_leaf_fields=True,
             )
             if preview.main_table is None or preview.main_table.truncated or any(
                     table.truncated for table in preview.child_tables):
-                return None, "Legacy reinspection did not produce a complete bounded column inventory"
+                return None, "Legacy reinspection did not produce a complete column inventory"
             source_columns = preview.main_table.columns
             children = preview.child_tables
         else:

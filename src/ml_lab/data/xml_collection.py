@@ -105,10 +105,10 @@ def inventory_xml_collection(
     include_hidden: bool = False,
     include_globs: Iterable[str] = ("*.xml",),
     exclude_globs: Iterable[str] = (),
-    max_files: int = 1000,
-    max_entries: int = 100_000,
-    max_total_bytes: int = 2 * 1024 ** 3,
-    max_file_bytes: int = 512 * 1024 ** 2,
+    max_files: int | None = None,
+    max_entries: int | None = None,
+    max_total_bytes: int | None = None,
+    max_file_bytes: int | None = None,
 ) -> XmlCollectionInventory:
     """Inventory XML sources; fail closed when discovery limits are exceeded.
 
@@ -124,7 +124,7 @@ def inventory_xml_collection(
     excludes = tuple(str(item).strip() for item in exclude_globs if str(item).strip())
     if not includes:
         raise ValueError("at least one include glob is required")
-    if any(value < 1 for value in (max_files, max_entries, max_total_bytes, max_file_bytes)):
+    if any(value is not None and value < 1 for value in (max_files, max_entries, max_total_bytes, max_file_bytes)):
         raise ValueError("all collection limits must be positive")
 
     discovered: list[tuple[Path, str]] = []
@@ -132,7 +132,7 @@ def inventory_xml_collection(
     directory_count = 0
 
     def fail_on_limit() -> None:
-        if len(discovered) > max_files:
+        if max_files is not None and len(discovered) > max_files:
             raise ValueError(f"XML collection file limit exceeded ({max_files})")
 
     def on_error(exc: OSError) -> None:
@@ -140,7 +140,7 @@ def inventory_xml_collection(
 
     for current, dirs, names in os.walk(root, topdown=True, followlinks=False, onerror=on_error):
         directory_count += 1
-        if directory_count > max_entries:
+        if max_entries is not None and directory_count > max_entries:
             raise ValueError(f"XML collection discovery directory limit exceeded ({max_entries})")
         current_path = Path(current)
         dirs[:] = sorted((name for name in dirs
@@ -148,7 +148,7 @@ def inventory_xml_collection(
                           and not (current_path / name).is_symlink())) if recursive else []
         for name in sorted(names):
             examined += 1
-            if examined > max_entries:
+            if max_entries is not None and examined > max_entries:
                 raise ValueError(f"XML collection discovery entry limit exceeded ({max_entries})")
             if not include_hidden and name.startswith("."):
                 continue
@@ -186,9 +186,9 @@ def inventory_xml_collection(
             result.append(XmlCollectionSource(absolute, relative, 0, "failed", error=f"{type(exc).__name__}: {exc}"))
             continue
         total_bytes += size
-        if total_bytes > max_total_bytes:
+        if max_total_bytes is not None and total_bytes > max_total_bytes:
             raise ValueError(f"XML collection total size limit exceeded ({max_total_bytes:,} bytes)")
-        if size > max_file_bytes:
+        if max_file_bytes is not None and size > max_file_bytes:
             result.append(XmlCollectionSource(absolute, relative, size, "failed",
                                               error=f"XML file size limit exceeded ({max_file_bytes:,} bytes)"))
             continue

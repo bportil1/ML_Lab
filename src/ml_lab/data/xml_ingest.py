@@ -17,11 +17,6 @@ from .types import (
 )
 
 
-_MAX_XML_ELEMENTS = 2_000_000
-_MAX_XML_DEPTH = 512
-_MAX_XML_SOURCE_BYTES = 512 * 1024 * 1024
-_MAX_XML_UNIQUE_PATHS = 100_000
-_MAX_XML_NAMESPACES = 10_000
 _MAX_ATTRIBUTE_VALUE_SAMPLES = 10_000
 _MAX_TEXT_VALUE_SAMPLES = 10_000
 _SCAN_CHUNK_BYTES = 64 * 1024
@@ -239,11 +234,11 @@ def inspect_xml_structure(
     path: str | Path,
     *,
     source_sha256: str | None = None,
-    max_elements: int = _MAX_XML_ELEMENTS,
-    max_depth: int = _MAX_XML_DEPTH,
-    max_source_bytes: int = _MAX_XML_SOURCE_BYTES,
-    max_unique_paths: int = _MAX_XML_UNIQUE_PATHS,
-    max_namespaces: int = _MAX_XML_NAMESPACES,
+    max_elements: int | None = None,
+    max_depth: int | None = None,
+    max_source_bytes: int | None = None,
+    max_unique_paths: int | None = None,
+    max_namespaces: int | None = None,
     max_attribute_value_samples: int = _MAX_ATTRIBUTE_VALUE_SAMPLES,
     max_text_value_samples: int = _MAX_TEXT_VALUE_SAMPLES,
 ) -> XmlStructureArtifact:
@@ -257,18 +252,18 @@ def inspect_xml_structure(
     source = Path(path).expanduser().resolve()
     if not source.is_file():
         raise FileNotFoundError(f"not a file: {source}")
-    if max_elements < 1:
+    if max_elements is not None and max_elements < 1:
         raise ValueError("max_elements must be at least 1")
-    if max_depth < 1:
+    if max_depth is not None and max_depth < 1:
         raise ValueError("max_depth must be at least 1")
-    if max_source_bytes < 1:
+    if max_source_bytes is not None and max_source_bytes < 1:
         raise ValueError("max_source_bytes must be at least 1")
-    if max_unique_paths < 1:
+    if max_unique_paths is not None and max_unique_paths < 1:
         raise ValueError("max_unique_paths must be at least 1")
-    if max_namespaces < 1:
+    if max_namespaces is not None and max_namespaces < 1:
         raise ValueError("max_namespaces must be at least 1")
     source_size = source.stat().st_size
-    if source_size > max_source_bytes:
+    if max_source_bytes is not None and source_size > max_source_bytes:
         raise XmlSafetyError(f"XML source size limit exceeded ({max_source_bytes:,} bytes)")
     if max_attribute_value_samples < 1:
         raise ValueError("max_attribute_value_samples must be at least 1")
@@ -306,7 +301,7 @@ def inspect_xml_structure(
                 prefix, uri = value
                 pair = (prefix or "", uri)
                 if pair not in namespace_pairs:
-                    if len(namespace_pairs) >= max_namespaces:
+                    if max_namespaces is not None and len(namespace_pairs) >= max_namespaces:
                         raise XmlSafetyError(f"XML namespace limit exceeded ({max_namespaces:,})")
                     namespace_pairs.add(pair)
                     namespaces.append(XmlNamespace(prefix=pair[0], uri=pair[1]))
@@ -317,9 +312,9 @@ def inspect_xml_structure(
                 depth += 1
                 element_count += 1
                 observed_max_depth = max(observed_max_depth, depth)
-                if element_count > max_elements:
+                if max_elements is not None and element_count > max_elements:
                     raise XmlSafetyError(f"XML element limit exceeded ({max_elements:,})")
-                if depth > max_depth:
+                if max_depth is not None and depth > max_depth:
                     raise XmlSafetyError(f"XML nesting depth limit exceeded ({max_depth})")
 
                 tag = str(element.tag)
@@ -327,7 +322,7 @@ def inspect_xml_structure(
 
                 stats = stats_by_key.get(path_key)
                 if stats is None:
-                    if len(stats_by_key) >= max_unique_paths:
+                    if max_unique_paths is not None and len(stats_by_key) >= max_unique_paths:
                         raise XmlSafetyError(f"XML unique element path limit exceeded ({max_unique_paths:,})")
                     stats = _ElementStats(tag=tag, path_key=path_key)
                     stats_by_key[path_key] = stats

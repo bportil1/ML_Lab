@@ -126,10 +126,10 @@ def _column_record(col: Any) -> dict[str, Any]:
 
 
 def _extract_part(path: Path, source: dict[str, Any], recipe: dict[str, Any], *,
-                  max_source_bytes: int, max_source_records: int,
-                  max_child_rows_per_source: int) -> dict[str, Any]:
+                  max_source_bytes: int | None, max_source_records: int | None,
+                  max_child_rows_per_source: int | None) -> dict[str, Any]:
     rel = source['relative_path']
-    if source['record_root_occurrences'] > max_source_records:
+    if max_source_records is not None and source['record_root_occurrences'] > max_source_records:
         raise XmlCollectionExportError(f'{rel}: exceeds per-source record limit ({max_source_records})')
     artifact = inspect_xml_structure(path, max_source_bytes=max_source_bytes)
     if artifact.source_fingerprint != source['source_fingerprint']:
@@ -138,12 +138,12 @@ def _extract_part(path: Path, source: dict[str, Any], recipe: dict[str, Any], *,
         extracted = preview_xml_tabularization(
             path, artifact, recipe['record_root_canonical_path'],
             source['present_field_ids'], rules=_rules_for(source, recipe['rules']),
-            max_rows=None, max_child_rows=None, max_output_rows=10000,
+            max_rows=None, max_child_rows=None, max_output_rows=None,
             preserve_empty_elements=True, include_empty_leaf_fields=True,
         )
         if extracted.main_table is None or extracted.main_table.truncated or any(t.truncated for t in extracted.child_tables):
             raise XmlCollectionExportError(f'{rel}: per-source extract was truncated; no partial rows are accepted')
-        if any(len(table.rows) > max_child_rows_per_source for table in extracted.child_tables):
+        if max_child_rows_per_source is not None and any(len(table.rows) > max_child_rows_per_source for table in extracted.child_tables):
             raise XmlCollectionExportError(f'{rel}: child table exceeds per-source row limit')
         source_columns, source_rows, source_children = (extracted.main_table.columns,
                                                        extracted.main_table.rows, extracted.child_tables)
@@ -215,21 +215,20 @@ def _child_path(target: Path, name: str) -> Path:
 
 def _materialize_xml_collection_scaled_unlocked(
     recipe: Mapping[str, Any], output: str | Path, *, confirm: bool = False,
-    resume: bool = False, max_files: int | None = None, max_source_bytes: int = 64 * 1024**2,
-    max_source_records: int = 10000, max_child_rows_per_source: int = 50000,
-    max_total_rows: int = 2_000_000, max_child_rows: int = 1_000_000,
+    resume: bool = False, max_files: int | None = None, max_source_bytes: int | None = None,
+    max_source_records: int | None = None, max_child_rows_per_source: int | None = None,
+    max_total_rows: int | None = None, max_child_rows: int | None = None,
     progress: ProgressCallback | None = None,
 ) -> dict[str, Any]:
     """Export with per-source checkpoints and bounded collection-wide memory.
 
-    C7 does NOT raise the 10k extracted-row limit for one source; scaling is
-    across multiple sources. Resume re-verifies the recipe, source hashes and
+    No implicit per-source or aggregate row budget is applied. Resume re-verifies the recipe, source hashes and
     completed part hashes, then skips trusted completed source extracts.
     """
     if not confirm:
         raise XmlCollectionExportError('Explicit confirmation is required')
-    if min(max_source_bytes, max_source_records, max_child_rows_per_source,
-           max_total_rows, max_child_rows) < 1 or (max_files is not None and max_files < 1):
+    if any(v is not None and v < 1 for v in (max_source_bytes, max_source_records,
+           max_child_rows_per_source, max_total_rows, max_child_rows, max_files)):
         raise XmlCollectionExportError('All resource limits must be positive')
     target, state_path, workdir = _paths(output)
     manifest_path = target.with_suffix(target.suffix + '.collection.json')
@@ -305,13 +304,13 @@ def _materialize_xml_collection_scaled_unlocked(
             part = _load_part(workdir, i, entry)
             _register(part['main']['columns'], main_headers, main_seen)
             n_main += len(part['main']['rows'])
-            if n_main > max_total_rows:
+            if max_total_rows is not None and n_main > max_total_rows:
                 raise XmlCollectionExportError('Consolidated main output exceeds maximum rows')
             for table in part['children']:
                 ch = children.setdefault(table['name'], {'headers': OrderedDict(), 'seen': {}, 'row_count': 0})
                 _register(table['columns'], ch['headers'], ch['seen'], child=True)
                 ch['row_count'] += len(table['rows'])
-                if ch['row_count'] > max_child_rows:
+                if max_child_rows is not None and ch['row_count'] > max_child_rows:
                     raise XmlCollectionExportError(f'Child table {table["name"]!r} exceeds row limit')
             sources.append(part['source_report'])
             warnings.extend(part['warnings'])
@@ -418,9 +417,9 @@ def _materialize_xml_collection_scaled_unlocked(
 
 def materialize_xml_collection_scaled(
     recipe: Mapping[str, Any], output: str | Path, *, confirm: bool = False,
-    resume: bool = False, max_files: int | None = None, max_source_bytes: int = 64 * 1024**2,
-    max_source_records: int = 10000, max_child_rows_per_source: int = 50000,
-    max_total_rows: int = 2_000_000, max_child_rows: int = 1_000_000,
+    resume: bool = False, max_files: int | None = None, max_source_bytes: int | None = None,
+    max_source_records: int | None = None, max_child_rows_per_source: int | None = None,
+    max_total_rows: int | None = None, max_child_rows: int | None = None,
     progress: ProgressCallback | None = None,
     artifact_project_root: str | Path | None = None,
 ) -> dict[str, Any]:
@@ -509,10 +508,10 @@ def main(argv: list[str] | None = None) -> int:
                         help='Write bounded job events as local stderr JSON lines')
     export.add_argument('--max-files', type=int, default=None,
                         help='Optional explicit source-count budget; omitted means no source-count ceiling')
-    export.add_argument('--max-source-bytes', type=int, default=64 * 1024**2)
-    export.add_argument('--max-source-records', type=int, default=10000)
-    export.add_argument('--max-total-rows', type=int, default=2_000_000)
-    export.add_argument('--max-child-rows', type=int, default=1_000_000)
+    export.add_argument('--max-source-bytes', type=int, default=None)
+    export.add_argument('--max-source-records', type=int, default=None)
+    export.add_argument('--max-total-rows', type=int, default=None)
+    export.add_argument('--max-child-rows', type=int, default=None)
     status = sub.add_parser('status', help='Inspect non-authoritative checkpoint progress')
     status.add_argument('--output', required=True)
     regen = sub.add_parser('regenerate', help='Regenerate a C7 export from C6 lineage')

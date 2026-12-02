@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import hashlib
 import re
 from datetime import datetime, timezone
 from pathlib import Path
@@ -39,6 +40,7 @@ def persist_profile_run(
                 "source_path": profile.path,
                 "source_sha256": profile.source_sha256,
                 "profile_path": str(destination),
+                "profile_sha256": hashlib.sha256(destination.read_bytes()).hexdigest(),
             }
         )
 
@@ -49,6 +51,7 @@ def persist_profile_run(
         "run_id": run_id,
         "created_at": datetime.now(timezone.utc).isoformat(),
         "collection_path": str(collection_path),
+        "collection_sha256": hashlib.sha256(collection_path.read_bytes()).hexdigest(),
         "profiles": profile_refs,
     }
     manifest_path = root / "manifest.json"

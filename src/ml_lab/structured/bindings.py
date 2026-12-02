@@ -20,7 +20,6 @@ from .object import StructuredObject
 PLAN_SCHEMA = 'ml-lab.observation-binding-plan@1'
 RESULT_SCHEMA = 'ml-lab.observation-binding@1'
 _POLICIES = frozenset({'preserve', 'scalar_only', 'mean_numeric'})
-_MAX_ROWS = 200_000
 
 
 def _error(message: str) -> None:
@@ -244,7 +243,6 @@ def _branches(source: StructuredObject, rules: tuple[VariableBinding, ...]) -> l
     roots = sorted(set(children) - set(parent))
     stack = [(root, False) for root in roots]
     descendant: dict[str, set[str]] = {}
-    cumulative_assignments = 0
     while stack:
         node, done = stack.pop()
         if not done:
@@ -254,9 +252,6 @@ def _branches(source: StructuredObject, rules: tuple[VariableBinding, ...]) -> l
             variables = set(own[node])
             for child in children[node]:
                 variables.update(descendant[child])
-            cumulative_assignments += len(variables)
-            if cumulative_assignments > 2_000_000:
-                _error('branch inventory exceeds supported node-variable assignment limit')
             descendant[node] = variables
     return [{'node_id': node_id, 'direct_variable_ids': sorted(own[node_id]),
              'subtree_variable_ids': sorted(descendant[node_id]),
@@ -277,14 +272,10 @@ def bind_observations(source: StructuredObject, plan: ObservationBindingPlan) ->
     if source.observation_unit != plan.observation_unit:
         _error('observation unit mismatch')
     node_ids = {node['id'] for node in source.nodes}
-    if len(plan.variables) > 2_000:
-        _error('binding exceeds 2000 mapped observation variables')
     for rule in plan.variables:
         missing = set(rule.node_ids) - node_ids
         if missing:
             _error(f'{rule.variable_id}: unknown source node IDs: {", ".join(sorted(missing))}')
-    if len(source.observations) > _MAX_ROWS:
-        _error(f'binding exceeds {_MAX_ROWS} observation rows')
     observed_names = set(source.observations[0]['values']) if source.observations else set()
     required = {v.variable_id for v in plan.variables} | set(plan.group_variables)
     if plan.weight_variable:

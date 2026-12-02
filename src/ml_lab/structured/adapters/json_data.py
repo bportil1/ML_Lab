@@ -45,10 +45,10 @@ def _pointer_escape(text: str) -> str:
 class JSONAdapter:
     """Adapt parsed JSON-compatible values or strict JSON text (explicit API)."""
 
-    def __init__(self, *, max_nodes: int | None = None, max_depth: int = 110):
+    def __init__(self, *, max_nodes: int | None = None, max_depth: int | None = None):
         # Optional explicit resource budget; no arbitrary default node ceiling.
         if ((max_nodes is not None and (type(max_nodes) is not int or max_nodes < 1))
-                or not 1 <= max_depth <= 110):
+                or (max_depth is not None and (type(max_depth) is not int or max_depth < 1))):
             raise StructuredContractError('invalid JSON adapter resource limits')
         self.max_nodes = max_nodes
         self.max_depth = max_depth
@@ -70,7 +70,7 @@ class JSONAdapter:
         stack = [('#', '$', source, 0)]
         while stack:
             pointer, label, value, depth = stack.pop()
-            if depth > self.max_depth:
+            if self.max_depth is not None and depth > self.max_depth:
                 raise StructuredContractError('JSON source exceeds maximum depth')
             if self.max_nodes is not None and len(nodes) >= self.max_nodes:
                 raise StructuredContractError('JSON source exceeds configured maximum node count')

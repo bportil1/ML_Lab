@@ -25,9 +25,6 @@ MANIFEST_SCHEMA = 'ml-lab.structural-candidate-manifest@1'
 OPERATIONS = frozenset({'preserve', 'prune', 'aggregate', 'depth_reduce',
                         'summarize', 'flatten'})
 OBSERVATION_POLICIES = frozenset({'preserve', 'drop_exclusive'})
-_MAX_CANDIDATES = 128
-_MAX_NODES = 10_000
-_MAX_EDGES = 30_000
 
 
 def _fail(message: str) -> None:
@@ -287,8 +284,6 @@ def apply_structural_candidate(source: StructuredObject, plan: StructuralCandida
     """
     if not isinstance(source, StructuredObject) or not isinstance(plan, StructuralCandidatePlan):
         _fail('candidate preview requires a StructuredObject and StructuralCandidatePlan')
-    if len(source.nodes) > _MAX_NODES or len(source.edges) > _MAX_EDGES:
-        _fail('candidate exceeds explicit node/edge budget; no silent truncation')
     if source_sha256(source) != plan.source_digest:
         _fail('source fingerprint mismatch: stale candidate plan')
     binding_digest, bound = _validated_binding(source, binding)
@@ -424,7 +419,7 @@ def enumerate_structural_candidates(
     node_ids: tuple[str, ...] = (), depths: tuple[int, ...] = (),
     operations: tuple[str, ...] = ('preserve', 'prune', 'aggregate',
                                  'depth_reduce', 'summarize', 'flatten'),
-    observation_policy: str = 'preserve', max_candidates: int = 64,
+    observation_policy: str = 'preserve', max_candidates: int | None = None,
 ) -> tuple[StructuralCandidatePlan, ...]:
     """Deterministic *plans* only; never materialize datasets or scan all branches.
 
@@ -440,12 +435,10 @@ def enumerate_structural_candidates(
     if (not isinstance(operations, tuple) or any(not isinstance(op, str) or op not in OPERATIONS for op in operations) or
             len(set(op for op in operations if isinstance(op, str))) != len(operations)):
         _fail('operations must be a tuple of unique recognized operations')
-    if type(max_candidates) is not int or not 1 <= max_candidates <= _MAX_CANDIDATES:
-        _fail(f'max_candidates must be between 1 and {_MAX_CANDIDATES}')
+    if max_candidates is not None and (type(max_candidates) is not int or max_candidates < 1):
+        _fail('max_candidates must be positive or omitted')
     if not isinstance(observation_policy, str) or observation_policy not in OBSERVATION_POLICIES:
         _fail('unsupported observation_policy')
-    if len(source.nodes) > _MAX_NODES or len(source.edges) > _MAX_EDGES:
-        _fail('candidate exceeds explicit node/edge budget; no silent truncation')
     valid = {node['id'] for node in source.nodes}
     if set(node_ids) - valid:
         _fail('selected node IDs must exist in source')
@@ -481,6 +474,6 @@ def enumerate_structural_candidates(
         else:
             plans.append(StructuralCandidatePlan(fingerprint, operation,
                          observation_policy=observation_policy, binding_digest=binding_digest))
-        if len(plans) > max_candidates:
+        if max_candidates is not None and len(plans) > max_candidates:
             _fail('candidate enumeration exceeds explicit maximum; narrow node/depth selection')
     return tuple(plans)

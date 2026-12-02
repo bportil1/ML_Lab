@@ -121,18 +121,19 @@ def test_repeated_cells_and_no_observations_fail_explicitly():
         analyze_observed_network(structural)
 
 
-def test_honors_network_computational_cap_without_implicit_sampling():
+def test_network_joint_and_pairwise_estimates_without_implicit_sampling():
     headings = [f'c{i:03d}' for i in range(80)]
     src = direct_source([{name: i % 3 for name in headings} for i in range(100)])
     report = analyze_observed_network(src)
     assert report['support']['pairs_requested'] == 3160
     assert report['support']['pairs_measured'] == 3160
-    assert report['joint_dependency']['status'] == 'joint_dimensionality_limit'
-    too_big = direct_source([{name: i % 3 for name in headings} for i in range(4000)])
-    with pytest.raises(StructuredContractError, match='exceeds 10,000,000'):
-        analyze_observed_network(too_big)
-    selected = analyze_observed_network(too_big, variables=tuple(headings[:3]))
-    assert selected['support']['pairs_requested'] == 3
+    assert report['joint_dependency']['status'] == 'ok'
+    assert report['joint_dependency']['support'] == 100
+    large = direct_source([{'a': i % 3, 'b': i % 3} for i in range(10001)])
+    full = analyze_observed_network(large)
+    assert full['support']['aligned_rows'] == 10001
+    assert full['support']['pairs_requested'] == 1
+    assert full['pairs'][0]['support'] == 10001
 
 
 def test_view_uses_separate_undirected_statistical_edges_and_full_matrix():

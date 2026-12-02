@@ -21,7 +21,7 @@
       <label class="check"><input type="checkbox" name="include_hidden" value="1" {% if include_hidden %}checked{% endif %}> Include hidden files</label>
       <label>Include glob <input type="text" name="include_glob" value="{{ include_glob }}" placeholder="*.xml"></label>
       <label>Exclude glob <input type="text" name="exclude_glob" value="{{ exclude_glob }}" placeholder="*.backup.xml"></label>
-      <label>Maximum XML files <input class="medium-input" type="number" name="max_files" min="1" max="100000" value="{{ max_files }}"></label>
+      <label>Optional file budget <input class="medium-input" type="number" name="max_files" min="1"  value="{{ max_files if max_files is not none else '' }}"></label>
     </div>
     <div class="form-row">
       <label class="check"><input type="checkbox" name="compare" value="1" {% if compare %}checked{% endif %}> Compare XML structures (XML-C2)</label>
@@ -81,7 +81,7 @@
           <input type="hidden" name="directory" value="{{ directory }}">
           <input type="hidden" name="include_glob" value="{{ include_glob }}">
           <input type="hidden" name="exclude_glob" value="{{ exclude_glob }}">
-          <input type="hidden" name="max_files" value="{{ max_files }}">
+          <input type="hidden" name="max_files" value="{{ max_files if max_files is not none else '' }}">
           <input type="hidden" name="min_shared_fraction" value="{{ minimum_similarity }}">
           <input type="hidden" name="mode" value="auto_all">
           <input type="hidden" name="auto_all" value="1">

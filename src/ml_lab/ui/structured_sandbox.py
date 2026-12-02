@@ -23,7 +23,6 @@ _ALLOWED = frozenset({'source_revision', 'mode', 'node_id', 'binding_plan',
     'uncertainty_targets', 'group_levels', 'information_target', 'retained_variables',
     'information_bins', 'missing_policy', 'include_information', 'operation', 'max_depth',
     'observation_policy', 'retention'})
-_MAX_ROWS = 10_000
 _MAX_EXAMPLES = 12
 
 
@@ -169,8 +168,6 @@ def analyze_sandbox(source: StructuredObject, *, source_revision: str,
     node_ids = {item['id'] for item in source.nodes}
     if node_id not in node_ids:
         _fail('select an original source node before requesting branch evidence')
-    if len(source.observations) > _MAX_ROWS:
-        _fail('interactive sandbox exceeds 10000 aligned rows; use headless analysis')
     digest = source_sha256(source)
     binding_plan, binding = _binding(source, request_data.get('binding_plan'))
     bound_digest = binding_sha256(binding) if binding is not None else None

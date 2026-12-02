@@ -74,11 +74,11 @@ def _shape(relative: str, artifact: XmlStructureArtifact) -> _Shape:
     )
 
 
-def _limited_paths(paths: set[str], limit: int) -> list[str]:
+def _limited_paths(paths: set[str], limit: int | None) -> list[str]:
     return sorted(paths)[:limit]
 
 
-def _pair(a: _Shape, b: _Shape, threshold: float, max_diff_paths: int) -> dict[str, Any]:
+def _pair(a: _Shape, b: _Shape, threshold: float, max_diff_paths: int | None) -> dict[str, Any]:
     a_paths, b_paths = set(a.paths), set(b.paths)
     common = a_paths & b_paths
     union = a_paths | b_paths
@@ -316,9 +316,9 @@ def compare_xml_collection(
     minimum_similarity: float = 0.80,
     min_shared_fraction: float | None = None,
     max_sources: int | None = None,
-    max_unique_paths: int = 5000,
-    max_file_bytes: int = 512 * 1024 ** 2,
-    max_diff_paths: int = 20,
+    max_unique_paths: int | None = None,
+    max_file_bytes: int | None = None,
+    max_diff_paths: int | None = None,
 ) -> XmlCollectionComparison:
     """Compare an XML-C1 inventory after rechecking each input fingerprint.
 
@@ -336,10 +336,8 @@ def compare_xml_collection(
         minimum_similarity = min_shared_fraction
     if not 0.0 < minimum_similarity <= 1.0:
         raise ValueError("minimum_similarity must be in (0, 1]")
-    if any(value < 1 for value in (max_unique_paths, max_file_bytes, max_diff_paths)) or (max_sources is not None and max_sources < 1):
+    if any(value is not None and value < 1 for value in (max_unique_paths, max_file_bytes, max_diff_paths)) or (max_sources is not None and max_sources < 1):
         raise ValueError("comparison bounds must be positive")
-    if max_unique_paths > 100_000 or max_diff_paths > 100:
-        raise ValueError("XML-C2 hard comparison safety limit exceeded")
     parsed_count = sum(item.status == "parsed" for item in inventory.files)
     if max_sources is not None and parsed_count > max_sources:
         raise ValueError(f"XML comparison source limit exceeded ({max_sources}); reduce selection")
@@ -361,7 +359,7 @@ def compare_xml_collection(
             before = resolved.stat()
             if not stat.S_ISREG(before.st_mode) or before.st_size != item.size_bytes:
                 raise XmlSafetyError("source metadata differs from inventory")
-            if before.st_size > max_file_bytes:
+            if max_file_bytes is not None and before.st_size > max_file_bytes:
                 raise XmlSafetyError("XML comparison size limit exceeded")
             artifact = inspect_xml_structure(resolved, max_source_bytes=max_file_bytes,
                                              max_unique_paths=max_unique_paths)

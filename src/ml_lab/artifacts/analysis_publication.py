@@ -12,7 +12,7 @@ from importlib.metadata import version, PackageNotFoundError
 from ml_lab import __version__
 from .contracts import ArtifactFile, ArtifactVerification, InternalArtifactDescriptor, _relative_path
 from .discovery import (DiscoveredArtifact, ArtifactDiscoveryError, _root, _project_file,
-                        _json_document, _collection, _METADATA_BYTES, _SCAN_ROOTS)
+                        _json_document, _collection, _SCAN_ROOTS)
 
 SCHEMA = 'ml-lab.hia-analysis-publication@1'
 DIRECTORY = 'artifacts/hia_analysis'
@@ -109,8 +109,6 @@ def publish_analysis(project_root, *, source, metadata, configuration, report):
         'configuration': configuration, 'report': report, 'software': software}
     _validate(doc)
     raw = _json_bytes(doc)
-    if len(raw) > _METADATA_BYTES:
-        raise ArtifactDiscoveryError('analysis publication exceeds supported metadata size')
     relative = DIRECTORY + '/' + hashlib.sha256(raw).hexdigest() + '.analysis.json'
     path = _project_file(root, relative)
     path.parent.mkdir(parents=True, exist_ok=True)

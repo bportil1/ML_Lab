@@ -19,10 +19,6 @@ from .information import (
 )
 
 SCHEMA = 'ml-lab.observed-information-network@1'
-MAX_VARIABLES = 128
-MAX_ROWS = 10_000
-MAX_PAIR_ROW_WORK = 10_000_000
-MAX_JOINT_STATES = 5_000
 
 
 def _fail(text: str) -> None:
@@ -54,29 +50,23 @@ def analyze_observed_network(
         _fail('validated StructuredObject required')
     requested = _variable_names(variables, 'variables')
     conditioning = _variable_names(conditioning, 'conditioning')
-    if type(min_samples) is not int or not 2 <= min_samples <= MAX_ROWS:
-        _fail('min_samples must be an integer in [2, 10000]')
-    if type(min_stratum_samples) is not int or not 2 <= min_stratum_samples <= MAX_ROWS:
-        _fail('min_stratum_samples must be an integer in [2, 10000]')
+    if type(min_samples) is not int or min_samples < 2:
+        _fail('min_samples must be an integer >= 2')
+    if type(min_stratum_samples) is not int or min_stratum_samples < 2:
+        _fail('min_stratum_samples must be an integer >= 2')
     if not source.observations:
         _fail('Whole-network information requires aligned observation records. A single XML structure is not an observation population; use an aligned collection or table.')
-    if len(source.observations) > MAX_ROWS:
-        _fail('Whole-network workbench exceeds 10000 rows; use headless analysis')
     source.require('conditional_information')
     all_names = tuple(sorted(source.observations[0]['values']))
     selected = requested or tuple(name for name in all_names if name not in conditioning)
-    if not 2 <= len(selected) <= MAX_VARIABLES:
-        _fail('Whole-network analysis requires 2–128 observed variables; choose an explicit subset for larger tables')
-    if len(conditioning) > 8:
-        _fail('At most 8 explicit conditioning columns are supported interactively')
+    if len(selected) < 2:
+        _fail('Whole-network analysis requires at least 2 observed variables')
     if set(selected) & set(conditioning):
         _fail('conditioning variables cannot also be graph endpoint variables')
     if not set((*selected, *conditioning)) <= set(all_names):
         _fail('selected and conditioning names must be original observed variable IDs')
     source.require_aligned((*selected, *conditioning))
     comparisons = len(selected) * (len(selected) - 1) // 2
-    if comparisons * len(source.observations) > MAX_PAIR_ROW_WORK:
-        _fail(f'Exhaustive {comparisons}-pair × {len(source.observations)}-row work exceeds {MAX_PAIR_ROW_WORK:,}; explicitly choose fewer variables or use headless analysis. No sampling performed.')
     bins = {} if bins is None else bins
     _parameters(bins=bins, variables=(*selected, *conditioning),
                 min_samples=min_samples, min_stratum_samples=min_stratum_samples,
@@ -127,41 +117,33 @@ def analyze_observed_network(
     # Multi-variable dependency requires a *common* sample and a feasible
     # joint space. This is a descriptive total-correlation statistic, not a
     # learned multivariate distribution or an allocation to structural edges.
-    if len(selected) > 12:
-        joint = {'status': 'joint_dimensionality_limit', 'support': None,
-                 'joint_entropy_bits': None, 'total_correlation_bits': None,
-                 'distinct_joint_states': None,
-                 'reason': 'full joint plug-in estimate is capped at 12 variables'}
+    common = [tuple(encoded[name][rownum] for name in selected)
+              for rownum in range(len(source.observations))]
+    common = [record for record in common if all(cell is not None for cell in record)]
+    n_common = len(common)
+    states = Counter(common)
+    if n_common < min_samples:
+        reason = 'insufficient_common_complete_case_rows'
     else:
-        common = [tuple(encoded[name][rownum] for name in selected)
-                  for rownum in range(len(source.observations))]
-        common = [record for record in common if all(cell is not None for cell in record)]
-        n_common = len(common)
-        states = Counter(common)
-        if n_common < min_samples:
-            reason = 'insufficient_common_complete_case_rows'
-        elif len(states) > MAX_JOINT_STATES:
-            reason = 'joint_state_limit'
-        else:
-            reason = None
-        if reason:
-            joint = {'status': reason, 'support': n_common,
-                     'joint_entropy_bits': None, 'total_correlation_bits': None,
-                     'distinct_joint_states': len(states), 'reason': reason}
-        else:
-            h_joint = _entropy(states, n_common, 2.0)
-            entropy_sum = sum(_entropy(Counter(row[i] for row in common),
-                                         n_common, 2.0) for i in range(len(selected)))
-            total_correlation = entropy_sum - h_joint
-            if total_correlation < -1e-9:
-                _fail('nonnegative joint total-correlation invariant violated')
-            joint = {'status': 'ok', 'support': n_common,
-                     'joint_entropy_bits': h_joint,
-                     'total_correlation_bits': max(0.0, total_correlation),
-                     'distinct_joint_states': len(states),
-                     'reason': None,
-                     'warnings': ['sparse_joint_states_relative_to_support']
-                         if len(states) * 5 >= n_common else []}
+        reason = None
+    if reason:
+        joint = {'status': reason, 'support': n_common,
+                 'joint_entropy_bits': None, 'total_correlation_bits': None,
+                 'distinct_joint_states': len(states), 'reason': reason}
+    else:
+        h_joint = _entropy(states, n_common, 2.0)
+        entropy_sum = sum(_entropy(Counter(row[i] for row in common),
+                                     n_common, 2.0) for i in range(len(selected)))
+        total_correlation = entropy_sum - h_joint
+        if total_correlation < -1e-9:
+            _fail('nonnegative joint total-correlation invariant violated')
+        joint = {'status': 'ok', 'support': n_common,
+                 'joint_entropy_bits': h_joint,
+                 'total_correlation_bits': max(0.0, total_correlation),
+                 'distinct_joint_states': len(states),
+                 'reason': None,
+                 'warnings': ['sparse_joint_states_relative_to_support']
+                     if len(states) * 5 >= n_common else []}
 
     pairs = []
     nrows = len(source.observations)
@@ -185,8 +167,6 @@ def analyze_observed_network(
                 warning.append('high_cardinality_relative_to_support')
             if n < min_samples:
                 status = 'insufficient_samples'
-            elif joint_states > MAX_JOINT_STATES:
-                status = 'joint_state_limit'
             elif conditioning and any(count < min_stratum_samples for count in strata.values()):
                 status = 'insufficient_conditioning_support'
             else:

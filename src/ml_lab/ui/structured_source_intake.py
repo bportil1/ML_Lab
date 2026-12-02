@@ -41,36 +41,34 @@ def project_source(root, path):
     return selected, relative.as_posix()
 
 
-def browse_project_files(root, *, max_files=120, max_directories=150, max_entries=4000, max_depth=7):
-    """Bounded, on-demand project inventory; never descend into symlinked folders."""
+def browse_project_files(root, *, max_files=None, max_directories=None, max_entries=None, max_depth=None):
+    """On-demand project inventory; never descend into symlinked folders."""
     root = Path(root).resolve()
     exclude = {'.git', '.venv', 'venv', '__pycache__', 'node_modules', '.mypy_cache',
                '.pytest_cache', '.tox', 'dist', 'build'}
     result, dirs_seen, entries_seen = [], 0, 0
     queue = [(root, 0)]
-    while queue and len(result) < max_files and dirs_seen < max_directories and entries_seen < max_entries:
+    while queue and (max_files is None or len(result) < max_files) and (max_directories is None or dirs_seen < max_directories) and (max_entries is None or entries_seen < max_entries):
         directory, depth = queue.pop(0)
         dirs_seen += 1
         try:
-            # Stop scanning each directory as well as the total tree: a large
-            # generated-output folder must not lock the interactive UI.
             with os.scandir(directory) as scan:
-                entries = sorted(islice(scan, min(800, max_entries - entries_seen)),
+                entries = sorted(scan if max_entries is None else islice(scan, max_entries - entries_seen),
                                  key=lambda item: item.name.casefold())
         except OSError:
             continue
         for entry in entries:
             entries_seen += 1
-            if entries_seen > max_entries:
+            if max_entries is not None and entries_seen > max_entries:
                 break
             if entry.is_symlink():
                 continue
             try:
-                if entry.is_file(follow_symlinks=False) and Path(entry.name).suffix.lower() in SUPPORTED_SUFFIXES and len(str(Path(entry.path).relative_to(root))) <= 400:
+                if entry.is_file(follow_symlinks=False) and Path(entry.name).suffix.lower() in SUPPORTED_SUFFIXES:
                     result.append(Path(entry.path).relative_to(root).as_posix())
-                    if len(result) >= max_files:
+                    if max_files is not None and len(result) >= max_files:
                         break
-                elif entry.is_dir(follow_symlinks=False) and depth < max_depth and entry.name not in exclude and not entry.name.startswith('.'):
+                elif entry.is_dir(follow_symlinks=False) and (max_depth is None or depth < max_depth) and entry.name not in exclude and not entry.name.startswith('.'):
                     queue.append((Path(entry.path), depth + 1))
             except OSError:
                 continue

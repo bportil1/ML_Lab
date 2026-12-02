@@ -241,12 +241,12 @@ def preview_xml_tabularization(
     only enough rows to let the user inspect field-to-column mapping and rule effects.
     """
 
-    if max_rows is not None and (max_rows < 1 or max_rows > 200):
-        raise XmlPreviewError("max_rows must be between 1 and 200")
-    if max_child_rows is not None and (max_child_rows < 1 or max_child_rows > 1000):
-        raise XmlPreviewError("max_child_rows must be between 1 and 1000")
-    if max_output_rows is not None and (max_output_rows < 1 or max_output_rows > 10_000):
-        raise XmlPreviewError("max_output_rows must be between 1 and 10000")
+    if max_rows is not None and max_rows < 1:
+        raise XmlPreviewError("max_rows must be positive")
+    if max_child_rows is not None and max_child_rows < 1:
+        raise XmlPreviewError("max_child_rows must be positive")
+    if max_output_rows is not None and max_output_rows < 1:
+        raise XmlPreviewError("max_output_rows must be positive")
 
     source = Path(path).expanduser().resolve()
     if not source.is_file():

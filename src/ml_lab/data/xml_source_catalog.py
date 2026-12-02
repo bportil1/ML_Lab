@@ -19,9 +19,6 @@ from .xml_collection import XmlCollectionInventory
 SCHEMA = "ml-lab.xml-source-catalog@1"
 SNAPSHOT_SCHEMA = "ml-lab.xml-inventory-snapshot@1"
 _ID = re.compile(r"[0-9a-f]{64}\Z")
-_MAX_SNAPSHOT_BYTES = 16 * 1024 * 1024
-_MAX_SNAPSHOTS = 2000
-_MAX_SOURCES = 100000
 
 
 def _directory(root: Path) -> Path:
@@ -44,8 +41,6 @@ def _check_inventory(doc: Any) -> dict[str, Any]:
     files = inv.get("files")
     if not isinstance(root, str) or not root or not isinstance(settings, dict) or not isinstance(files, list):
         raise ValueError("Malformed XML inventory")
-    if len(files) > _MAX_SOURCES:
-        raise ValueError("Too many source entries")
     seen = set()
     for row in files:
         if not isinstance(row, dict):
@@ -75,7 +70,7 @@ def _check_inventory(doc: Any) -> dict[str, Any]:
 
 def save_xml_inventory_snapshot(project_root: str | Path,
                                 inventory: XmlCollectionInventory) -> dict[str, Any]:
-    """Explicitly publish a bounded immutable observation of a collection."""
+    """Explicitly publish an immutable observation of a collection."""
     root = _project(project_root)
     if not isinstance(inventory, XmlCollectionInventory):
         raise TypeError("Expected existing XML collection inventory")
@@ -83,8 +78,6 @@ def save_xml_inventory_snapshot(project_root: str | Path,
            "scope": "observed_inventory", "registered_dataset": False}
     _check_inventory(doc)
     data = _encoded(doc)
-    if len(data) > _MAX_SNAPSHOT_BYTES:
-        raise ValueError("XML inventory snapshot exceeds size limit")
     digest = hashlib.sha256(data).hexdigest()
     directory = _directory(root)
     if directory.is_symlink():
@@ -112,8 +105,8 @@ def read_xml_inventory_snapshot(project_root: str | Path, snapshot_id: str) -> d
     if dest.is_symlink():
         raise ValueError("XML snapshot must not be a symlink")
     with dest.open("rb") as stream:
-        data = stream.read(_MAX_SNAPSHOT_BYTES + 1)
-    if len(data) > _MAX_SNAPSHOT_BYTES or hashlib.sha256(data).hexdigest() != snapshot_id:
+        data = stream.read()
+    if hashlib.sha256(data).hexdigest() != snapshot_id:
         raise ValueError("XML inventory snapshot integrity mismatch")
     doc = json.loads(data)
     _check_inventory(doc)
@@ -142,8 +135,6 @@ def rebuild_xml_source_catalog(project_root: str | Path) -> dict[str, Any]:
     invalid = 0
     if folder.is_dir() and not folder.is_symlink():
         candidates = sorted(folder.glob("*.json"))
-        if len(candidates) > _MAX_SNAPSHOTS:
-            raise ValueError("Too many XML inventory snapshots to index")
         for path in candidates:
             if not _ID.fullmatch(path.stem) or path.is_symlink() or not path.is_file():
                 invalid += 1
@@ -157,8 +148,6 @@ def rebuild_xml_source_catalog(project_root: str | Path) -> dict[str, Any]:
                 for row in inv["files"]:
                     sources.append((path.stem, row["relative_path"], row["status"],
                                     row["sha256"], row["size_bytes"]))
-                if len(sources) > _MAX_SOURCES:
-                    raise ValueError("Too many XML catalog source rows")
             except (OSError, KeyError, TypeError, ValueError, json.JSONDecodeError):
                 invalid += 1
     db = _open(root)

@@ -26,7 +26,7 @@ def install_artifact_routes(blueprint: Blueprint, *, project_root: Path) -> None
                 if item.descriptor.artifact_id != identity:
                     raise ValueError('Publication identity changed; refresh the inventory.')
                 selected = item.to_dict()
-                if item.descriptor.kind == 'analysis_result' and item.verification.status == 'verified':
+                if item.authority == 'hia_analysis_publication' and item.verification.status == 'verified':
                     from ml_lab.artifacts.analysis_publication import inspect_analysis_publication
                     checked, doc, lineage = inspect_analysis_publication(project_root, path)
                     if checked.verification.status != 'verified' or checked.descriptor.artifact_id != identity:

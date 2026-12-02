@@ -27,11 +27,6 @@ PLAN_SCHEMA = 'ml-lab.branch-information-plan@1'
 RESULT_SCHEMA = 'ml-lab.branch-information@1'
 ASSOCIATION_SCHEMA = 'ml-lab.statistical-node-overlay@1'
 MISSING_POLICIES = frozenset({'complete_case', 'as_category', 'error'})
-_MAX_NODES = 256
-_MAX_ROWS = 50_000
-_MAX_WORK = 5_000_000  # selected-node * aligned-row comparisons; no hidden subsampling
-_MAX_COLUMNS_PER_ESTIMATE = 12
-_MAX_JOINT_STATES = 5_000
 
 
 def _fail(message: str) -> None:
@@ -54,8 +49,7 @@ def _names(items: Any, label: str) -> None:
 class BranchInformationPlan:
     """Declarative SU-07 analysis; no implicit feature/target/retained inference.
 
-    ``nodes=()`` selects every available mapped source node (up to the declared
-    cost cap). ``bins`` gives (variable, equal_width|quantile, n_bins) triples;
+    ``nodes=()`` selects every available mapped source node. ``bins`` gives (variable, equal_width|quantile, n_bins) triples;
     floats must be explicitly binned. All categorical integers are literal
     categories unless discretization was requested for that variable.
     """
@@ -84,10 +78,10 @@ class BranchInformationPlan:
             _fail('target cannot be a retained predictor')
         if not isinstance(self.missing_policy, str) or self.missing_policy not in MISSING_POLICIES:
             _fail('unsupported missing_policy')
-        if type(self.min_samples) is not int or not 2 <= self.min_samples <= _MAX_ROWS:
-            _fail('min_samples must be an integer between 2 and 50000')
-        if type(self.min_stratum_samples) is not int or not 2 <= self.min_stratum_samples <= _MAX_ROWS:
-            _fail('min_stratum_samples must be an integer between 2 and 50000')
+        if type(self.min_samples) is not int or self.min_samples < 2:
+            _fail('min_samples must be an integer >= 2')
+        if type(self.min_stratum_samples) is not int or self.min_stratum_samples < 2:
+            _fail('min_stratum_samples must be an integer >= 2')
         if type(self.log_base) not in (int, float):
             _fail('log_base must be finite and > 1')
         try:
@@ -287,8 +281,6 @@ def _node_information(rows: list[dict[str, Any]], scope: tuple[str, ...],
         warnings.append('high_joint_cardinality_relative_to_sample_count')
     if n < plan.min_samples:
         status = 'insufficient_samples'
-    elif len(joint_counts) > _MAX_JOINT_STATES:
-        status = 'joint_state_limit'
     else:
         status = 'ok'
     def available(fn: Any, *, conditional: bool = False) -> dict[str, Any]:
@@ -359,16 +351,12 @@ def analyze_branch_information(binding: ObservationBindingResult,
     if not {name for name, _, _ in plan.bins} <= names:
         _fail('discretization may refer only to explicitly bound variables')
     rows = data['rows']
-    if len(rows) > _MAX_ROWS:
-        _fail('SU-07 exceeds 50000 aligned observations; no implicit sampling')
     if any(row['weight'] != 1.0 for row in rows):
         _fail('SU-07 empirical discrete estimator requires unit record weights; nonunit sampling weights are not ignored or replicated')
     branch_inventory = _inventory(data)
     if plan.nodes and not set(plan.nodes) <= branch_inventory.keys():
         _fail('nodes must be exact source node IDs present in SU-05 branch inventory')
     selected = sorted(plan.nodes) if plan.nodes else sorted(branch_inventory)
-    if len(selected) > _MAX_NODES or len(selected) * len(rows) > _MAX_WORK:
-        _fail('SU-07 node/row analysis exceeds explicit processing limit; select fewer nodes, no implicit sampling')
     ambiguous = {item['variable_id'] for item in data['variables']
                  if item['merged_node_identity_ambiguous']}
     accepted_scopes: dict[str, tuple[str, ...]] = {}
@@ -403,12 +391,6 @@ def analyze_branch_information(binding: ObservationBindingResult,
                        'entropy': None, 'relevance': None,
                        'redundancy_candidate_retained_mi': None,
                        'warnings': ['empty_candidate_after_target_retained_and_ambiguous_exclusions']}
-        elif len(set((*scope, *plan.retained_variables, *((plan.target,) if plan.target else ())))) > \
-                 _MAX_COLUMNS_PER_ESTIMATE:
-            metrics = {'status': 'joint_dimensionality_limit', 'support': None,
-                       'entropy': None, 'relevance': None,
-                       'redundancy_candidate_retained_mi': None,
-                       'warnings': ['too_many_joint_variables_for_empirical_discrete_estimation']}
         else:
             metrics = _node_information(rows, scope, candidate, plan, specs)
         output_node['information'] = metrics
