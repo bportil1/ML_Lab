@@ -438,7 +438,10 @@ def preview_xml_tabularization(
                         relative = field.relative_path.removeprefix(branch.relative_path + "/") or field.name
                         values = _field_values_within_branch(branch_element, field, branch.canonical_path,
                                                                                        preserve_empty_elements=preserve_empty_elements)
-                        item[relative] = values[0] if len(values) <= 1 else values
+                        # An optional descendant may be absent in this occurrence.
+                        # Keep its key and null value rather than dropping the branch.
+                        item[relative] = (values[0] if len(values) == 1
+                                          else values if values else None)
                     nested_values.append(item)
                 for row in row_variants:
                     row[nested_column] = nested_values

@@ -195,7 +195,10 @@ def explain_row_nulls(row: dict[str, Any], column_identities: Mapping[str, tuple
             reason = field.get('absence_reason_by_source', {}).get(source_id)
             if reason is None and record_reasons is not None:
                 reason = record_reasons.get(fid)
-        if reason in NULL_REASONS:
+        if reason in NULL_REASONS and not (identity[0] == "keep_nested"
+                                           and isinstance(row.get(name), list)):
+            # A nested collection is not a scalar null, even when every member
+            # is null. Keep its occurrence count and per-item values.
             # Explicit nil and absent fields take precedence over any legacy
             # extractor representation of an empty XML element.
             row[name] = None
