@@ -5,6 +5,7 @@ import hashlib
 import hmac
 import json
 import secrets
+import sys
 from pathlib import Path
 from typing import Any, Iterable
 
@@ -267,6 +268,21 @@ def create_ui_blueprint(
         static_folder="static",
         static_url_path="/static",
     )
+    @blueprint.before_request
+    def _allow_complete_xml_collection_forms():
+        # C4 submits selected sources/fields and C5 submits the full recipe.
+        # Werkzeug's default form-memory budget can reject either before the
+        # view runs. Use the platform's representable maximum for these local
+        # operations only; do not change the host's total request-body policy.
+        if request.method == "POST" and request.endpoint in {
+            blueprint.name + ".xml_collection_inventory",
+            blueprint.name + ".xml_collection_review",
+            blueprint.name + ".xml_collection_recipe",
+            blueprint.name + ".xml_collection_export",
+        }:
+            request.max_form_memory_size = sys.maxsize
+            request.max_form_parts = sys.maxsize
+
     jobs = ProfileJobManager(output_root=profile_output_root)
     token_secret = secrets.token_bytes(32)
     # The selected project is explicit when hosted by PAH. Standalone defaults
@@ -863,8 +879,6 @@ def create_ui_blueprint(
                                if request.method == "POST" and mode == "export" else None)
         try:
             if request.method == "POST":
-                if len(recipe_text) > 1_000_000:
-                    raise ValueError("Recipe JSON is too large")
                 recipe = json.loads(recipe_text)
                 if not isinstance(recipe, dict):
                     raise ValueError("Recipe JSON must be an object")
