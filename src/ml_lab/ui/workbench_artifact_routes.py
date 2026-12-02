@@ -10,7 +10,7 @@ from ml_lab.artifacts import (discover_internal_artifacts, resolve_internal_arti
 def install_artifact_routes(blueprint: Blueprint, *, project_root: Path) -> None:
     @blueprint.get('/workbench/artifacts')
     def workbench_artifacts():
-        report = selected = structure = None
+        report = selected = structure = analysis = None
         error = None
         status = 200
         path = request.args.get('primary_path')
@@ -26,6 +26,15 @@ def install_artifact_routes(blueprint: Blueprint, *, project_root: Path) -> None
                 if item.descriptor.artifact_id != identity:
                     raise ValueError('Publication identity changed; refresh the inventory.')
                 selected = item.to_dict()
+                if item.descriptor.kind == 'analysis_result' and item.verification.status == 'verified':
+                    from ml_lab.artifacts.analysis_publication import inspect_analysis_publication
+                    checked, doc, lineage = inspect_analysis_publication(project_root, path)
+                    if checked.verification.status != 'verified' or checked.descriptor.artifact_id != identity:
+                        raise ValueError('Analysis publication changed during inspection.')
+                    analysis = {'source': doc['source'], 'configuration': doc['configuration'],
+                                'software': doc['software'], 'report_schema': doc['report']['schema'],
+                                'report': doc['report'],
+                                'lineage': lineage}
                 if inspect:
                     if item.verification.status != 'verified' or item.descriptor.kind != 'xml_collection':
                         raise ValueError('Structure inspection requires a verified XML collection.')
@@ -38,6 +47,6 @@ def install_artifact_routes(blueprint: Blueprint, *, project_root: Path) -> None
             error = str(exc)
             status = 400
         response = make_response(render_template('ml_lab_ui/artifacts.html', report=report,
-                                 selected=selected, structure=structure, error=error), status)
+                                 selected=selected, structure=structure, analysis=analysis, error=error), status)
         response.headers['Cache-Control'] = 'no-store'
         return response

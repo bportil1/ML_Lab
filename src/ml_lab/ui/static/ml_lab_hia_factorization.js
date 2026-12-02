@@ -80,7 +80,7 @@
       const response=await fetch(root.dataset.hiaFactorizationUrl,{
         method:'POST',credentials:'same-origin',cache:'no-store',
         headers:{'Content-Type':'application/json','Accept':'application/json',
-                 'X-ML-Lab-HIA':'explicit-conditional-factorization'},
+                 'X-ML-Lab-HIA':'explicit-conditional-factorization', 'X-ML-Lab-Publish': document.getElementById('hia-publish-analysis')?.checked ? 'explicit-analysis-publication' : ''},
         body:JSON.stringify({source_revision:rev,level:current.level,
           mappings:current.mappings,preceding_mappings:current.preceding_mappings,
           target:current.target,occurrence_policy:setting('occurrences').value,
@@ -89,6 +89,8 @@
           assumption_confirmed:$('confirm').checked}),
       });
       const data=await response.json();
+      const publicationStatus = document.getElementById('hia-publication-status');
+      if (publicationStatus && (data.publication || data.publication_error)) publicationStatus.textContent = data.publication_error ? 'Analysis computed, publication failed: ' + data.publication_error : 'Saved: ' + data.publication.descriptor.primary_path;
       if (!response.ok) throw new Error(data.error || `Factorization failed (${response.status})`);
       if (stamp!==epoch || selection!==current || !graph ||
           data.source_revision!==rev || rev!==graph.view.source_revision ||

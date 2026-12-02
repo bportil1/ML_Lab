@@ -114,11 +114,13 @@
       const response=await fetch(root.dataset.hiaNetworkUrl,{
         method:'POST',credentials:'same-origin',cache:'no-store',
         headers:{'Content-Type':'application/json','Accept':'application/json',
-                 'X-ML-Lab-HIA':'explicit-network-information-accounting'},
+                 'X-ML-Lab-HIA':'explicit-network-information-accounting', 'X-ML-Lab-Publish': document.getElementById('hia-publish-analysis')?.checked ? 'explicit-analysis-publication' : ''},
         body:JSON.stringify({source_revision:revision,mappings:originalMapping,target,
           occurrence_policy:$('occurrences').value,bins,min_samples:minimum}),
       });
       const data=await response.json();
+      const publicationStatus = document.getElementById('hia-publication-status');
+      if (publicationStatus && (data.publication || data.publication_error)) publicationStatus.textContent = data.publication_error ? 'Analysis computed, publication failed: ' + data.publication_error : 'Saved: ' + data.publication.descriptor.primary_path;
       if(!response.ok)throw Error(data.error||`Network information failed (${response.status})`);
       if(token!==epoch || !graph || revision!==graph.view.source_revision ||
          data.source_revision!==revision ||

@@ -133,12 +133,14 @@
       const response = await fetch(root.dataset.hiaNeighborsUrl, {
         method:'POST', credentials:'same-origin', cache:'no-store',
         headers:{'Content-Type':'application/json','Accept':'application/json',
-                 'X-ML-Lab-HIA':'explicit-neighbor-statistics'},
+                 'X-ML-Lab-HIA':'explicit-neighbor-statistics', 'X-ML-Lab-Publish': document.getElementById('hia-publish-analysis')?.checked ? 'explicit-analysis-publication' : ''},
         body:JSON.stringify({source_revision:revision,node_id:current,variable_id:variable,
           neighbors:declared,conditioning,occurrence_policy:$('occurrences').value,
           bins,min_samples:min,min_stratum_samples:stratum}),
       });
       const data = await response.json();
+      const publicationStatus = document.getElementById('hia-publication-status');
+      if (publicationStatus && (data.publication || data.publication_error)) publicationStatus.textContent = data.publication_error ? 'Analysis computed, publication failed: ' + data.publication_error : 'Saved: ' + data.publication.descriptor.primary_path;
       if (!response.ok) throw new Error(data.error || `Neighbor analysis failed (${response.status})`);
       if (stamp !== token || !graph || node !== current || center.value !== variable ||
           data.source_revision !== graph.view.source_revision ||

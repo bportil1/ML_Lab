@@ -158,13 +158,15 @@
       const response=await fetch(root.dataset.hiaConditionalUrl,{
         method:'POST',credentials:'same-origin',cache:'no-store',
         headers:{'Content-Type':'application/json','Accept':'application/json',
-                 'X-ML-Lab-HIA':'explicit-conditional-level-information'},
+                 'X-ML-Lab-HIA':'explicit-conditional-level-information', 'X-ML-Lab-Publish': document.getElementById('hia-publish-analysis')?.checked ? 'explicit-analysis-publication' : ''},
         body:JSON.stringify({source_revision:revision,level:selectedLevel,
           mappings:records.level,preceding_mappings:records.prior,target:records.target,
           occurrence_policy:$('occurrences').value,bins,min_samples:minimum,
           min_stratum_samples:stratum}),
       });
       const data=await response.json();
+      const publicationStatus = document.getElementById('hia-publication-status');
+      if (publicationStatus && (data.publication || data.publication_error)) publicationStatus.textContent = data.publication_error ? 'Analysis computed, publication failed: ' + data.publication_error : 'Saved: ' + data.publication.descriptor.primary_path;
       if (!response.ok) throw new Error(data.error || `Conditional analysis failed (${response.status})`);
       if (token!==epoch || !graph || selectedLevel!==depth ||
           revision!==graph.view.source_revision || data.source_revision!==revision ||

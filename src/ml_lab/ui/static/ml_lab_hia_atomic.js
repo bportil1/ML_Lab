@@ -91,12 +91,14 @@
       const response = await fetch(root.dataset.hiaAtomicUrl, {
         method:'POST', credentials:'same-origin', cache:'no-store',
         headers:{'Content-Type':'application/json','Accept':'application/json',
-                 'X-ML-Lab-HIA':'explicit-atomic-statistics'},
+                 'X-ML-Lab-HIA':'explicit-atomic-statistics', 'X-ML-Lab-Publish': document.getElementById('hia-publish-analysis')?.checked ? 'explicit-analysis-publication' : ''},
         body:JSON.stringify({source_revision:selectedRevision, node_id:currentNode,
           variable_id:currentVariable, occurrence_policy:$('occurrences').value,
           bins:mode === 'none' ? null : {mode,bins:binCount}, min_samples:minSamples}),
       });
       const payload = await response.json();
+      const publicationStatus = document.getElementById('hia-publication-status');
+      if (publicationStatus && (payload.publication || payload.publication_error)) publicationStatus.textContent = payload.publication_error ? 'Analysis computed, publication failed: ' + payload.publication_error : 'Saved: ' + payload.publication.descriptor.primary_path;
       if (!response.ok) throw new Error(payload.error || `Atomic analysis failed (${response.status})`);
       if (requestToken !== token || !graph || graph.view.source_revision !== payload.source_revision ||
           selectedNode !== currentNode || column.value !== currentVariable ||

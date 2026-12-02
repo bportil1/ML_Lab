@@ -27,3 +27,6 @@ ml_lab_results/
 *.sqlite-shm
 *.db-wal
 *.db-shm
+
+# IAW-09: generated immutable analysis publications
+/artifacts/hia_analysis/

@@ -67,6 +67,17 @@ SECTIONS = (('data', 'Data'), ('profiling', 'Feature Profiling'),
 def install_structured_routes(blueprint: Blueprint, *, name: str, project_root: Path):
     cookie = 'ml_lab_structured_' + hashlib.sha256(f'{name}:{project_root}'.encode()).hexdigest()[:20]
 
+    def analysis_response(source, metadata, data, report, revision):
+        payload = {'source_revision': revision, 'report': report}
+        if request.headers.get('X-ML-Lab-Publish') == 'explicit-analysis-publication':
+            from ml_lab.artifacts.analysis_publication import publish_analysis
+            try:
+                payload['publication'] = publish_analysis(project_root, source=source,
+                    metadata=metadata, configuration=data, report=report)
+            except (ValueError, OSError, TypeError, KeyError, RecursionError) as exc:
+                payload['publication_error'] = str(exc)
+        return jsonify(payload)
+
     @blueprint.after_request
     def selection_cookie(response):
         selection = getattr(g, 'ml_lab_structured_selection', None)
@@ -166,7 +177,7 @@ def install_structured_routes(blueprint: Blueprint, *, name: str, project_root: 
             output = atomic_node_statistics(source, node_id=data['node_id'],
                         variable_id=data['variable_id'], occurrence_policy=data['occurrence_policy'],
                         bins=data['bins'], min_samples=data['min_samples'])
-            return jsonify({'source_revision': revision, 'report': output})
+            return analysis_response(source, metadata, data, output, revision)
         except (StructuredContractError, ValueError, TypeError, OSError, RecursionError) as exc:
             return jsonify({'error': str(exc)}), 409
 
@@ -200,7 +211,7 @@ def install_structured_routes(blueprint: Blueprint, *, name: str, project_root: 
                 occurrence_policy=data['occurrence_policy'], bins=data['bins'],
                 min_samples=data['min_samples'], min_stratum_samples=data['min_stratum_samples'],
             )
-            return jsonify({'source_revision': revision, 'report': output})
+            return analysis_response(source, metadata, data, output, revision)
         except (StructuredContractError, ValueError, TypeError, OSError, RecursionError) as exc:
             return jsonify({'error': str(exc)}), 409
 
@@ -233,7 +244,7 @@ def install_structured_routes(blueprint: Blueprint, *, name: str, project_root: 
                 bins=data['bins'], min_samples=data['min_samples'],
                 min_stratum_samples=data['min_stratum_samples'],
             )
-            return jsonify({'source_revision': revision, 'report': report})
+            return analysis_response(source, metadata, data, report, revision)
         except (StructuredContractError, ValueError, TypeError, OSError, RecursionError) as exc:
             return jsonify({'error': str(exc)}), 409
 
@@ -265,7 +276,7 @@ def install_structured_routes(blueprint: Blueprint, *, name: str, project_root: 
                 occurrence_policy=data['occurrence_policy'], bins=data['bins'],
                 min_samples=data['min_samples'],
             )
-            return jsonify({'source_revision': revision, 'report': report})
+            return analysis_response(source, metadata, data, report, revision)
         except (StructuredContractError, ValueError, TypeError, OSError, RecursionError) as exc:
             return jsonify({'error': str(exc)}), 409
 
@@ -299,7 +310,7 @@ def install_structured_routes(blueprint: Blueprint, *, name: str, project_root: 
                 occurrence_policy=data['occurrence_policy'], bins=data['bins'],
                 min_samples=data['min_samples'], min_stratum_samples=data['min_stratum_samples'],
             )
-            return jsonify({'source_revision': revision, 'report': report})
+            return analysis_response(source, metadata, data, report, revision)
         except (StructuredContractError, ValueError, TypeError, OSError, RecursionError) as exc:
             return jsonify({'error': str(exc)}), 409
 
@@ -336,7 +347,7 @@ def install_structured_routes(blueprint: Blueprint, *, name: str, project_root: 
                 occurrence_policy=data['occurrence_policy'], bins=data['bins'],
                 min_samples=data['min_samples'], min_stratum_samples=data['min_stratum_samples'],
             )
-            return jsonify({'source_revision': revision, 'report': report})
+            return analysis_response(source, metadata, data, report, revision)
         except (StructuredContractError, ValueError, TypeError, OSError, RecursionError) as exc:
             return jsonify({'error': str(exc)}), 409
 
@@ -368,7 +379,7 @@ def install_structured_routes(blueprint: Blueprint, *, name: str, project_root: 
                 occurrence_policy=data['occurrence_policy'], bins=data['bins'],
                 min_samples=data['min_samples'],
             )
-            return jsonify({'source_revision': revision, 'report': report})
+            return analysis_response(source, metadata, data, report, revision)
         except (StructuredContractError, ValueError, TypeError, OSError, RecursionError) as exc:
             return jsonify({'error': str(exc)}), 409
 

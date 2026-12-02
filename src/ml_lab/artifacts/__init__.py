@@ -60,3 +60,9 @@ __all__ += [
     "BRIDGE_SCHEMA", "XMLCollectionHIABridge", "XMLCollectionHIABridgeError",
     "resolve_xml_collection_hia_bridge",
 ]
+
+from .analysis_publication import (
+    SCHEMA as ANALYSIS_PUBLICATION_SCHEMA, inspect_analysis_publication, publish_analysis,
+)
+
+__all__ += ["ANALYSIS_PUBLICATION_SCHEMA", "inspect_analysis_publication", "publish_analysis"]

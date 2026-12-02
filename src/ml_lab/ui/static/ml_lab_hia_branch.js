@@ -146,12 +146,14 @@
       const response = await fetch(root.dataset.hiaBranchUrl, {
         method:'POST', credentials:'same-origin', cache:'no-store',
         headers:{'Content-Type':'application/json','Accept':'application/json',
-                 'X-ML-Lab-HIA':'explicit-branch-information'},
+                 'X-ML-Lab-HIA':'explicit-branch-information', 'X-ML-Lab-Publish': document.getElementById('hia-publish-analysis')?.checked ? 'explicit-analysis-publication' : ''},
         body:JSON.stringify({source_revision:revision,branch_root_id:selectedRoot,
           mappings:assignments,context,occurrence_policy:$('occurrences').value,
           bins,min_samples:minimum,min_stratum_samples:minStratum}),
       });
       const data = await response.json();
+      const publicationStatus = document.getElementById('hia-publication-status');
+      if (publicationStatus && (data.publication || data.publication_error)) publicationStatus.textContent = data.publication_error ? 'Analysis computed, publication failed: ' + data.publication_error : 'Saved: ' + data.publication.descriptor.primary_path;
       if (!response.ok) throw new Error(data.error || `Branch analysis failed (${response.status})`);
       if (version !== epoch || branch !== selectedRoot || !graph ||
           revision !== graph.view.source_revision || data.source_revision !== revision ||

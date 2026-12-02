@@ -515,11 +515,17 @@ def discover_internal_artifacts(project_root: str | Path, *,
                     kind = "preview"
                 elif path.parts[:2] == ("artifacts", "xml_typed_records") and filename.endswith(".json"):
                     kind = "records"
+                elif path.parts[:2] == ("artifacts", "hia_analysis") and filename.endswith(".analysis.json"):
+                    kind = "analysis"
                 if kind is None:
                     continue
                 try:
-                    artifact = (_collection(root, relative) if kind == "collection" else
-                                _typed(root, relative, preview=(kind == "preview")))
+                    if kind == "analysis":
+                        from .analysis_publication import inspect_analysis_publication
+                        artifact, _, _ = inspect_analysis_publication(root, relative)
+                    else:
+                        artifact = (_collection(root, relative) if kind == "collection" else
+                                    _typed(root, relative, preview=(kind == "preview")))
                     found.append(artifact)
                 except (ValueError, OSError, TypeError) as exc:
                     status = ("unsupported" if isinstance(exc, ArtifactUnsupportedError) else
