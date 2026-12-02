@@ -11,7 +11,7 @@ def test_workspace_has_explicit_separate_persistence_controls():
     for name in ("data-xml-typed-save", "data-xml-typed-materialize", "data-typed-save-url", "data-typed-materialize-url"):
         assert name in template
     assert 'window.confirm("Materialize all matching records' in script
-    assert 'max_records=5000, max_output_bytes=32 * 1024 * 1024' in blueprint
+    assert 'max_records=5000, max_output_bytes=32 * 1024 * 1024' not in blueprint
     assert 'persist_typed_preview(project_root, preview, recipe=recipe)' in blueprint
     assert 'materialize_typed_xml_records(' in blueprint
     assert 'registered_dataset' not in blueprint[blueprint.index('def xml_typed_save_preview'):blueprint.index('@blueprint.get("/data/xml/<token>/record-fields")')]

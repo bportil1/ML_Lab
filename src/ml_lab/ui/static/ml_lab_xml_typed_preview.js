@@ -32,7 +32,7 @@
     const variables = Array.from(tbody.querySelectorAll("tr"))
       .filter(tr => tr.querySelector("input").checked)
       .map(tr => ({canonical_path: tr.dataset.path, representation: tr.querySelector("select").value}));
-    if (!variables.length || variables.length > 12) throw new Error("Select 1–12 fields.");
+    if (!variables.length) throw new Error("Select at least one field.");
     return {record_root_canonical_path: root.value, variables, max_records: maxRecords};
   };
   const submit = async (url, payload) => {
@@ -49,7 +49,7 @@
     if (busy) return;
     let payload;
     try { payload = selection(maxRecords); } catch (error) { status.textContent = error.message; return; }
-    if (action === "materialize" && !window.confirm("Materialize all matching records (up to 5,000, 32 MiB) as a separate, immutable typed artifact? This does not register a dataset.")) return;
+    if (action === "materialize" && !window.confirm("Materialize all matching records as a separate, immutable typed artifact? This does not register a dataset.")) return;
     busy = true; button.disabled = true; saveButton.disabled = true; materializeButton.disabled = true;
     status.textContent = label; artifact.textContent = "";
     try {

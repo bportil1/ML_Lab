@@ -68,10 +68,10 @@ def _parser() -> argparse.ArgumentParser:
     data_profile.add_argument("--recursive", action=argparse.BooleanOptionalAction, default=True)
     data_profile.add_argument("--include-hidden", action="store_true", help="Include hidden files/directories")
     data_profile.add_argument("--preview-rows", type=int, default=20, help="Rows sampled for structural detection")
-    data_profile.add_argument("--max-rows", type=int, default=100000, help="Maximum rows profiled per file; 0 profiles all valid rows")
-    data_profile.add_argument("--relationship-rows", type=int, default=5000, help="Maximum profiled rows used for pairwise relationship metrics; 0 uses all profiled rows")
-    data_profile.add_argument("--max-relationship-columns", type=int, default=25, help="Maximum eligible columns included in pairwise relationship analysis")
-    data_profile.add_argument("--max-relationship-pairs", type=int, default=200, help="Maximum relationship records retained; 0 keeps all computed pairs")
+    data_profile.add_argument("--max-rows", type=int, default=0, help="Maximum rows profiled per file; 0 profiles all valid rows")
+    data_profile.add_argument("--relationship-rows", type=int, default=0, help="Maximum profiled rows used for pairwise relationship metrics; 0 uses all profiled rows")
+    data_profile.add_argument("--max-relationship-columns", type=int, default=0, help="Maximum eligible columns included in pairwise relationship analysis; 0 uses all")
+    data_profile.add_argument("--max-relationship-pairs", type=int, default=0, help="Maximum relationship records retained; 0 keeps all computed pairs")
     data_profile.add_argument("--outlier-iqr-multiplier", type=float, default=1.5, help="IQR fence multiplier for univariate outlier flags")
     data_profile.add_argument("--random-state", type=int, default=42)
     data_profile.add_argument("--output", default="analysis/data/profile.json", help="Profile JSON destination")
@@ -80,7 +80,7 @@ def _parser() -> argparse.ArgumentParser:
     data_compare.add_argument("paths", nargs="+", help="File(s) or directories to compare")
     data_compare.add_argument("--recursive", action=argparse.BooleanOptionalAction, default=True)
     data_compare.add_argument("--include-hidden", action="store_true", help="Include hidden files/directories")
-    data_compare.add_argument("--max-pairs", type=int, default=200, help="Maximum pairwise comparisons; 0 compares every pair")
+    data_compare.add_argument("--max-pairs", type=int, default=0, help="Maximum pairwise comparisons; 0 compares every pair")
     data_compare.add_argument("--output", default="analysis/data/comparison.json", help="Comparison JSON destination")
 
     data_transform = data_sub.add_parser("transform", help="Preview or apply an explicit non-destructive transformation recipe")
@@ -331,7 +331,7 @@ def main(argv: list[str] | None = None) -> int:
                 preview_rows=args.preview_rows,
                 max_rows=None if args.max_rows == 0 else args.max_rows,
                 relationship_rows=args.relationship_rows,
-                max_relationship_columns=args.max_relationship_columns,
+                max_relationship_columns=args.max_relationship_columns or None,
                 max_relationship_pairs=args.max_relationship_pairs,
                 outlier_iqr_multiplier=args.outlier_iqr_multiplier,
                 random_state=args.random_state,

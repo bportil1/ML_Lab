@@ -89,7 +89,7 @@ def _matches(record: ET.Element, path_parts: tuple[str, ...], root_parts: tuple[
     return active
 
 
-def _render(element: ET.Element, kind: str, path: str, address: tuple[int, ...], max_nodes: int):
+def _render(element: ET.Element, kind: str, path: str, address: tuple[int, ...], max_nodes: int | None):
     lineage = {"canonical_path": path, "occurrence_address": list(address)}
     if kind == "scalar":
         value: Any = {"kind": "scalar", "present": element.text is not None, "value": element.text}

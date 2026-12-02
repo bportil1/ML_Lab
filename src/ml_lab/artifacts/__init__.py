@@ -66,3 +66,7 @@ from .analysis_publication import (
 )
 
 __all__ += ["ANALYSIS_PUBLICATION_SCHEMA", "inspect_analysis_publication", "publish_analysis"]
+
+from .lifecycle import inspect_artifact_lifecycle
+
+__all__ += ['inspect_artifact_lifecycle']

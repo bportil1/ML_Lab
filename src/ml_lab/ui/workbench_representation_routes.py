@@ -52,12 +52,9 @@ def install_representation_routes(blueprint: Blueprint, *, project_root: Path, w
                     raise ValueError(f'{spec.title} does not support inverse transformation')
                 if selection['target_columns']:
                     raise ValueError('Representation requires a dataset selection without targets; change the selection in Data')
-                if (selection['rows'] > spec.max_rows or len(selection['feature_columns']) > MAX_FEATURES
-                        or selection['rows'] < 2):
-                    raise ValueError(f'{spec.title} supports 2–{spec.max_rows} rows and at most {MAX_FEATURES} selected features; choose a smaller dataset explicitly')
+                if selection['rows'] < 2:
+                    raise ValueError('Representation requires at least two rows')
                 source, _ = _project_file(store, selection['path'])
-                if source.stat().st_size > 32 * 1024 * 1024:
-                    raise ValueError('Representation explorer accepts source files up to 32 MiB; create a smaller derived dataset explicitly')
                 # The selected revision is already fingerprinted in workbench_context.
                 # Read through Data Lab's existing, provenance-aware parser.
                 from ml_lab.data import read_dataset_frame

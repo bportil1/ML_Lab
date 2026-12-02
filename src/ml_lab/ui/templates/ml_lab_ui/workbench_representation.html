@@ -16,7 +16,7 @@
 <section class="panel">
   <h2>Verified input</h2><p><code>{{ context.active_dataset.path }}</code></p>
   <p class="muted">{{ context.active_dataset.rows }} rows · {{ context.active_dataset.feature_columns|length }} selected features · generation {{ context.generation }}.</p>
-  <p class="tiny muted">Only the pinned feature columns are used; feature-profiling display-role overrides do not alter model inputs. All selected values must be numeric, finite and nonmissing. The general limit is {{ max_rows }} rows × {{ max_features }} features; nonlinear methods have a smaller, explicit limit. No silent sampling, automatic imputation or data mutation is performed.</p>
+  <p class="tiny muted">Only the pinned feature columns are used; feature-profiling display-role overrides do not alter model inputs. All selected values must be numeric, finite and nonmissing. Full input is fitted; nonlinear estimators may require substantial memory and time. No silent sampling, automatic imputation or data mutation is performed.</p>
   <a class="button secondary" href="{{ url_for(request.blueprint + '.data_lab') }}">Change selected dataset</a>
   <a class="button" href="{{ url_for(request.blueprint + '.workbench_autoencoder') }}">Trainable autoencoders</a>
 </section>

@@ -14,13 +14,14 @@ from typing import Any, Mapping
 import xml.etree.ElementTree as ET
 
 from .types import XmlStructureArtifact
+from .immutable_publication import commit_immutable_manifest
 from .xml_ingest import inspect_xml_structure
 from .xml_typed_records import _matches, _parts, _render, _validate
 from .xml_typed_representation import SCHEMA, RECIPE_SCHEMA, XmlTypedRepresentationError, represent_xml_element
 
 SCHEMA_FULL = "ml-lab.xml-typed-materialization@1"
-MAX_RECORDS = 1_000_000
-MAX_OUTPUT_BYTES = 512 * 1024 * 1024
+MAX_RECORDS = None
+MAX_OUTPUT_BYTES = None
 
 
 def _serialize(obj: Mapping[str, Any]) -> bytes:
@@ -41,8 +42,8 @@ def _source_hash(path: Path) -> str:
 
 def materialize_typed_xml_records(
     project_root: str | Path, source_path: str | Path, artifact: XmlStructureArtifact,
-    recipe: Mapping[str, Any], *, max_records: int = MAX_RECORDS,
-    max_output_bytes: int = MAX_OUTPUT_BYTES, max_nodes_per_value: int = 10_000,
+    recipe: Mapping[str, Any], *, max_records: int | None = MAX_RECORDS,
+    max_output_bytes: int | None = MAX_OUTPUT_BYTES, max_nodes_per_value: int | None = None,
 ) -> dict[str, Any]:
     """Create a complete record stream or raise without publishing a partial artifact.
 
@@ -50,7 +51,8 @@ def materialize_typed_xml_records(
     ``record_id`` is source-SHA-qualified ordinal. Source byte identity and the
     recipe must match the already-inspected profile; no external source is opened.
     """
-    if not 1 <= max_records <= MAX_RECORDS or not 1 <= max_output_bytes <= MAX_OUTPUT_BYTES or not 1 <= max_nodes_per_value <= 100_000:
+    if any(v is not None and (type(v) is not int or v < 1)
+           for v in (max_records, max_output_bytes, max_nodes_per_value)):
         raise XmlTypedRepresentationError("typed materialization limits exceeded")
     root_parts, selected, links = _validate(artifact, recipe)
     source = Path(source_path).expanduser().resolve()
@@ -60,7 +62,7 @@ def materialize_typed_xml_records(
     _validate(current, recipe)
     canonical_root = recipe["record_root_canonical_path"]
     expected = next(p.occurrence_count for p in current.element_profiles if p.canonical_path == canonical_root)
-    if expected > max_records:
+    if max_records is not None and expected > max_records:
         raise XmlTypedRepresentationError("typed materialization record limit exceeded")
     directory = _root(project_root)
     directory.mkdir(parents=True, exist_ok=True)
@@ -104,7 +106,7 @@ def materialize_typed_xml_records(
                                   "variables": variables, "linked_children": children}
                         encoded = _serialize(record)
                         byte_count += len(encoded)
-                        if byte_count > max_output_bytes:
+                        if max_output_bytes is not None and byte_count > max_output_bytes:
                             raise XmlTypedRepresentationError("typed materialization output byte limit exceeded")
                         out.write(encoded)
                         digest.update(encoded)
@@ -145,14 +147,7 @@ def materialize_typed_xml_records(
                 raise ValueError("Existing typed records artifact integrity mismatch")
         else:
             os.link(temp_path, records_path)  # no-clobber, atomic same-filesystem publish
-        try:
-            with manifest_path.open("xb") as stream:
-                stream.write(manifest_bytes)
-                stream.flush()
-                os.fsync(stream.fileno())
-        except FileExistsError:
-            if manifest_path.is_symlink() or manifest_path.read_bytes() != manifest_bytes:
-                raise ValueError("Existing typed records manifest integrity mismatch")
+        commit_immutable_manifest(manifest_path, manifest_bytes)
         return {"schema": SCHEMA_FULL, "artifact_id": manifest_id,
                 "record_count": record_count, "complete": True, "registered_dataset": False,
                 "relative_manifest_path": str(Path("artifacts") / "xml_typed_records" / (manifest_id + ".json")),
@@ -171,7 +166,7 @@ def verify_typed_xml_materialization(project_root: str | Path, artifact_id: str)
     if path.is_symlink():
         raise ValueError("Typed manifest cannot be a symlink")
     raw = path.read_bytes()
-    if hashlib.sha256(raw).hexdigest() != artifact_id or len(raw) > 1_000_000:
+    if hashlib.sha256(raw).hexdigest() != artifact_id:
         raise ValueError("Typed manifest integrity mismatch")
     manifest = json.loads(raw)
     if (not isinstance(manifest, dict) or manifest.get("schema") != SCHEMA_FULL or

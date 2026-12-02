@@ -332,7 +332,7 @@ def _relationships(
     frame: pd.DataFrame,
     columns: list[ColumnProfile],
     *,
-    max_columns: int,
+    max_columns: int | None,
     max_pairs: int,
     relationship_rows: int,
     random_state: int,
@@ -347,7 +347,7 @@ def _relationships(
         and profile.non_missing_count >= 3
     ]
     candidates.sort(key=lambda item: (item.missing_rate, item.position))
-    if len(candidates) > max_columns:
+    if max_columns is not None and len(candidates) > max_columns:
         warnings.append(f"relationship profiling limited to {max_columns} of {len(candidates)} eligible columns")
         candidates = candidates[:max_columns]
 
@@ -417,16 +417,16 @@ def profile_file(
     path: str | Path,
     *,
     root: str | Path | None = None,
-    max_rows: int | None = 100_000,
-    relationship_rows: int = 5_000,
-    max_relationship_columns: int = 25,
-    max_relationship_pairs: int = 200,
+    max_rows: int | None = None,
+    relationship_rows: int = 0,
+    max_relationship_columns: int | None = None,
+    max_relationship_pairs: int = 0,
     outlier_iqr_multiplier: float = 1.5,
     random_state: int = 42,
 ) -> DataProfile:
     if max_rows is not None and max_rows < 0:
         raise ValueError("max_rows cannot be negative; use 0 or None to profile all valid rows")
-    if max_relationship_columns < 2:
+    if max_relationship_columns is not None and max_relationship_columns < 2:
         raise ValueError("max_relationship_columns must be at least 2")
     if max_relationship_pairs < 0:
         raise ValueError("max_relationship_pairs cannot be negative")
@@ -498,10 +498,10 @@ def profile_paths(
     recursive: bool = True,
     include_hidden: bool = False,
     preview_rows: int = 20,
-    max_rows: int | None = 100_000,
-    relationship_rows: int = 5_000,
-    max_relationship_columns: int = 25,
-    max_relationship_pairs: int = 200,
+    max_rows: int | None = None,
+    relationship_rows: int = 0,
+    max_relationship_columns: int | None = None,
+    max_relationship_pairs: int = 0,
     outlier_iqr_multiplier: float = 1.5,
     random_state: int = 42,
     progress: Callable[[dict[str, Any]], None] | None = None,

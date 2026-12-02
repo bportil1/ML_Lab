@@ -14,7 +14,7 @@ from typing import Any, Mapping
 from .store import ExperimentStore, _utcnow
 from .workbench import WorkbenchConflict
 
-_CACHE_VERSION = 'ml-uw-05-v1-full-relationships'
+_CACHE_VERSION = 'iaw11-v2-full-population'
 _MAX_PER_INSTANCE = 24
 _MAX_JSON_BYTES = 2_000_000
 
@@ -34,7 +34,7 @@ def feature_report_key(context: Mapping[str, Any], *, selected: str | None,
         'source_sha256': dataset['sha256'],
         'selected': selected, 'left': left, 'right': right,
         'overrides': dict(overrides),
-        'max_rows': 5000,
+        'max_rows': None,
     }
     canonical = json.dumps(payload, sort_keys=True, separators=(',', ':'), allow_nan=False)
     return hashlib.sha256(canonical.encode('utf-8')).hexdigest()

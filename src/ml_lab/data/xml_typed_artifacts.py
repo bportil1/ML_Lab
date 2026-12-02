@@ -8,14 +8,13 @@ from __future__ import annotations
 
 import hashlib
 import json
-import os
 from pathlib import Path
 from typing import Any, Mapping
 
 from .xml_typed_records import PREVIEW_SCHEMA
+from .immutable_publication import commit_immutable_manifest
 
 ARTIFACT_SCHEMA = "ml-lab.xml-typed-preview-snapshot@1"
-_MAX_BYTES = 8 * 1024 * 1024
 
 
 def _encoded(document: Mapping[str, Any]) -> bytes:
@@ -64,21 +63,11 @@ def persist_typed_preview(project_root: str | Path, preview: Mapping[str, Any],
     doc = {"schema": ARTIFACT_SCHEMA, "preview": dict(preview), "recipe": dict(recipe),
            "scope": "bounded_snapshot", "registered_dataset": False}
     data = _encoded(doc)
-    if len(data) > _MAX_BYTES:
-        raise ValueError("Typed preview exceeds maximum snapshot size")
     digest = hashlib.sha256(data).hexdigest()
     directory = _artifact_dir(project_root)
     directory.mkdir(parents=True, exist_ok=True)
     destination = directory / (digest + ".json")
-    try:
-        with destination.open("xb") as handle:
-            handle.write(data)
-            handle.flush()
-            os.fsync(handle.fileno())
-    except FileExistsError:
-        # File already present from a repeated save; verify instead of trusting.
-        if destination.is_symlink() or destination.read_bytes() != data:
-            raise ValueError("Existing typed preview artifact differs from expected content")
+    commit_immutable_manifest(destination, data)
     return {"schema": ARTIFACT_SCHEMA, "artifact_id": digest,
             "relative_path": str(Path("artifacts") / "xml_typed_previews" / (digest + ".json")),
             "source_sha256": preview["source_sha256"],
@@ -94,8 +83,8 @@ def read_typed_preview(project_root: str | Path, artifact_id: str) -> dict[str, 
     if path.is_symlink():
         raise ValueError("Typed preview artifact may not be a symlink")
     with path.open("rb") as handle:
-        data = handle.read(_MAX_BYTES + 1)
-    if len(data) > _MAX_BYTES or hashlib.sha256(data).hexdigest() != artifact_id:
+        data = handle.read()
+    if hashlib.sha256(data).hexdigest() != artifact_id:
         raise ValueError("Typed preview artifact integrity mismatch")
     doc = json.loads(data)
     if not isinstance(doc, dict) or doc.get("schema") != ARTIFACT_SCHEMA or doc.get("scope") != "bounded_snapshot":

@@ -59,8 +59,10 @@ def test_untrusted_settings_rejected(methods, components, scale):
 
 
 def test_bounded_input_and_constant_geometry_handling():
-    with pytest.raises(ValueError, match='8–'):
-        compare_representations(np.ones((MAX_COMPARE_ROWS + 1, 3)), methods=['pca','truncated_svd'])
+    assert MAX_COMPARE_ROWS is None
+    result = compare_representations(np.random.default_rng(9).normal(size=(401, 3)), methods=['pca','truncated_svd'])
+    assert result['source']['rows'] == 401
+    assert len(result['results']) == 2
     x = np.arange(32).reshape(16,2)
     geo = geometry_metrics(x, np.ones((16,2)))
     assert geo['distance_rank_spearman'] is None

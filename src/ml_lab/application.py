@@ -199,7 +199,7 @@ def _data_profile(payload: dict[str, Any]) -> dict[str, Any]:
         paths = [paths]
     if not isinstance(paths, (list, tuple)) or not paths:
         raise PayloadError("data.profile payload must contain a non-empty paths list")
-    max_rows_raw = payload.get("max_rows", 100_000)
+    max_rows_raw = payload.get("max_rows", 0)
     max_rows = None if max_rows_raw in (None, 0, "0") else int(max_rows_raw)
     profile = data.profile_paths(
         [str(path) for path in paths],
@@ -207,9 +207,9 @@ def _data_profile(payload: dict[str, Any]) -> dict[str, Any]:
         include_hidden=bool(payload.get("include_hidden", False)),
         preview_rows=int(payload.get("preview_rows", 20)),
         max_rows=max_rows,
-        relationship_rows=int(payload.get("relationship_rows", 5_000)),
-        max_relationship_columns=int(payload.get("max_relationship_columns", 25)),
-        max_relationship_pairs=int(payload.get("max_relationship_pairs", 200)),
+        relationship_rows=int(payload.get("relationship_rows", 0)),
+        max_relationship_columns=int(payload.get("max_relationship_columns") or 0) or None,
+        max_relationship_pairs=int(payload.get("max_relationship_pairs", 0)),
         outlier_iqr_multiplier=float(payload.get("outlier_iqr_multiplier", 1.5)),
         random_state=int(payload.get("random_state", 42)),
         allowed_suffixes=(tuple(payload["allowed_suffixes"]) if "allowed_suffixes" in payload else None),
@@ -224,7 +224,7 @@ def _data_compare(payload: dict[str, Any]) -> dict[str, Any]:
         paths = [paths]
     if not isinstance(paths, (list, tuple)) or not paths:
         raise PayloadError("data.compare payload must contain a non-empty paths list")
-    max_pairs_raw = payload.get("max_pairs", 200)
+    max_pairs_raw = payload.get("max_pairs", 0)
     max_pairs = None if max_pairs_raw in (None, 0, "0") else int(max_pairs_raw)
     return data.compare_paths(
         [str(path) for path in paths],

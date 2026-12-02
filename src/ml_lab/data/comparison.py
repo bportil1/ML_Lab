@@ -222,7 +222,7 @@ def compare_files(left_path: str | Path, right_path: str | Path) -> dict[str, An
 
 
 def compare_paths(
-    paths: Iterable[str | Path], *, recursive: bool = True, include_hidden: bool = False, max_pairs: int | None = 200
+    paths: Iterable[str | Path], *, recursive: bool = True, include_hidden: bool = False, max_pairs: int | None = None
 ) -> dict[str, Any]:
     inventory = inspect_paths(paths, recursive=recursive, include_hidden=include_hidden)
     files = [Path(record.path) for record in inventory.files if record.tabular_ready and record.supported and record.parse_status != "failed"]

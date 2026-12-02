@@ -17,9 +17,9 @@ from .pca import _feature_matrix, run_pca
 from .evaluation import reconstruction_metrics
 
 
-MAX_ROWS = 5000
-MAX_FEATURES = 64
-MAX_NONLINEAR_ROWS = 400
+MAX_ROWS = None
+MAX_FEATURES = None
+MAX_NONLINEAR_ROWS = None
 MAX_PLOT_POINTS = 240
 SCALING = ("none", "standard", "minmax", "robust")
 
@@ -33,7 +33,7 @@ class MethodSpec:
     can_inverse_transform: bool
     nonlinear: bool = False
     requires_nonnegative: bool = False
-    max_rows: int = MAX_ROWS
+    max_rows: int | None = MAX_ROWS
 
 
 METHODS = (
@@ -138,8 +138,6 @@ def explore_representation(
         raise ValueError(f"{spec.title} does not support inverse transformation")
     values, names = _feature_matrix(matrix)
     rows, columns = values.shape
-    if rows > spec.max_rows or columns > MAX_FEATURES:
-        raise ValueError(f"{spec.title} is limited to {spec.max_rows} rows and {MAX_FEATURES} features; select a smaller dataset explicitly")
     if components > min(rows, columns) or (spec.id in {"isomap", "kernel_pca"} and components >= rows):
         raise ValueError("Components exceed the valid rank/dimension limit for the selected method")
     if spec.id == "tsne":

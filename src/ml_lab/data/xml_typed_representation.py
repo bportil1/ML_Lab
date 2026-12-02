@@ -91,7 +91,7 @@ def build_typed_recipe(*, record_root_canonical_path: str,
 
 
 def represent_xml_element(element: ET.Element, *, canonical_path: str | None = None,
-                          max_depth: int = 128, max_nodes: int = 100_000) -> dict[str, Any]:
+                          max_depth: int | None = None, max_nodes: int | None = None) -> dict[str, Any]:
     """Describe an already-parsed element preserving order, mixed text and lineage.
 
     ElementTree has already expanded namespace names. Each child receives an
@@ -101,7 +101,8 @@ def represent_xml_element(element: ET.Element, *, canonical_path: str | None = N
     """
     if not isinstance(element, ET.Element):
         raise XmlTypedRepresentationError("expected a parsed XML Element")
-    if max_depth < 0 or max_nodes < 1:
+    if ((max_depth is not None and (type(max_depth) is not int or max_depth < 0)) or
+            (max_nodes is not None and (type(max_nodes) is not int or max_nodes < 1))):
         raise XmlTypedRepresentationError("invalid representation limits")
     root_path = canonical_path or "/" + _escape(str(element.tag))
     if not root_path.startswith("/"):
@@ -111,7 +112,8 @@ def represent_xml_element(element: ET.Element, *, canonical_path: str | None = N
     def visit(node: ET.Element, path: str, position: int, depth: int) -> dict[str, Any]:
         nonlocal count
         count += 1
-        if count > max_nodes or depth > max_depth:
+        if ((max_nodes is not None and count > max_nodes) or
+                (max_depth is not None and depth > max_depth)):
             raise XmlTypedRepresentationError("XML representation exceeds explicit limits")
         children = list(node)
         counts: dict[str, int] = {}

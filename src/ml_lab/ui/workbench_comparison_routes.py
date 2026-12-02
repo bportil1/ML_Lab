@@ -40,9 +40,8 @@ def install_comparison_routes(blueprint: Blueprint, *, project_root: Path, workb
                     raise WorkbenchConflict('Dataset or experiment changed since the form was opened; reload')
                 if selection['target_columns']:
                     raise ValueError('Representation comparison requires feature-only selection (no targets)')
-                if (selection['rows'] < 8 or selection['rows'] > MAX_COMPARE_ROWS
-                        or len(selection['feature_columns']) > MAX_FEATURES):
-                    raise ValueError(f'Comparison requires 8–{MAX_COMPARE_ROWS} rows and at most {MAX_FEATURES} features')
+                if selection['rows'] < 8:
+                    raise ValueError('Comparison requires at least eight rows')
                 if not raw_components.isdecimal():
                     raise ValueError('Latent dimensions must be a positive integer')
                 if request.form.get('include_recorded_neural') not in (None, '1'):
@@ -50,8 +49,6 @@ def install_comparison_routes(blueprint: Blueprint, *, project_root: Path, workb
                 if request.form.get('export') not in (None, 'csv', 'svg', 'tex'):
                     raise ValueError('Unsupported comparison export')
                 source, _ = _project_file(store, selection['path'])
-                if source.stat().st_size > 32 * 1024 * 1024:
-                    raise ValueError('Comparison accepts files up to 32 MiB; create a smaller dataset explicitly')
                 import numpy as np
                 import pandas as pd
                 frame = read_dataset_frame(source)

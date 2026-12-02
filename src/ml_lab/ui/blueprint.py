@@ -44,10 +44,10 @@ def _profile_payload_from_form() -> dict[str, Any]:
         "recursive": request.form.get("recursive", "") == "1",
         "include_hidden": request.form.get("include_hidden", "") == "1",
         "preview_rows": _form_int("preview_rows", 20),
-        "max_rows": _form_int("max_rows", 100_000),
-        "relationship_rows": _form_int("relationship_rows", 5_000),
-        "max_relationship_columns": _form_int("max_relationship_columns", 25),
-        "max_relationship_pairs": _form_int("max_relationship_pairs", 200),
+        "max_rows": _form_int("max_rows", 0),
+        "relationship_rows": _form_int("relationship_rows", 0),
+        "max_relationship_columns": _form_int("max_relationship_columns", 0),
+        "max_relationship_pairs": _form_int("max_relationship_pairs", 0),
         "outlier_iqr_multiplier": float(request.form.get("outlier_iqr_multiplier", "1.5")),
         "random_state": _form_int("random_state", 42),
     }
@@ -532,9 +532,9 @@ def create_ui_blueprint(
         recursive = request.form.get("recursive", "1") == "1"
         include_hidden = request.form.get("include_hidden", "") == "1"
         preview_rows = _form_int("preview_rows", 20)
-        max_rows = _form_int("max_rows", 100_000)
-        relationship_rows = _form_int("relationship_rows", 5_000)
-        max_relationship_columns = _form_int("max_relationship_columns", 25)
+        max_rows = _form_int("max_rows", 0)
+        relationship_rows = _form_int("relationship_rows", 0)
+        max_relationship_columns = _form_int("max_relationship_columns", 0)
         inventory = None
         inventory_json = None
         error = None
@@ -1027,8 +1027,8 @@ def create_ui_blueprint(
             return jsonify({"error": "JSON object body required"}), 400
         # Bounded at the HTTP boundary as well as in the representation engine.
         variables = payload.get("variables")
-        if not isinstance(variables, list) or not 1 <= len(variables) <= 12:
-            return jsonify({"error": "Select between 1 and 12 typed variables"}), 400
+        if not isinstance(variables, list) or not variables:
+            return jsonify({"error": "Select at least one typed variable"}), 400
         if any(not isinstance(v, dict) or set(v) != {"canonical_path", "representation"}
                or not isinstance(v["canonical_path"], str) or not isinstance(v["representation"], str)
                for v in variables):
@@ -1063,7 +1063,7 @@ def create_ui_blueprint(
         """Revalidate a typed request and inspect the source; never trust browser previews.
 
         A typed operation remains independent from C1--C7 recipes and dataset APIs.
-        The full-document path is deliberately capped for synchronous UI execution.
+        The complete path does not impose a record or byte budget.
         """
         from ml_lab.data.xml_typed_representation import build_typed_recipe
 
@@ -1076,8 +1076,8 @@ def create_ui_blueprint(
         }:
             raise ValueError("Expected record root, variables and max_records only")
         variables = payload["variables"]
-        if not isinstance(variables, list) or not 1 <= len(variables) <= 12:
-            raise ValueError("Select between 1 and 12 typed variables")
+        if not isinstance(variables, list) or not variables:
+            raise ValueError("Select at least one typed variable")
         if any(not isinstance(v, dict) or set(v) != {"canonical_path", "representation"}
                or not isinstance(v["canonical_path"], str) or not isinstance(v["representation"], str)
                for v in variables):
@@ -1085,7 +1085,7 @@ def create_ui_blueprint(
         if len({v["canonical_path"] for v in variables}) != len(variables):
             raise ValueError("Duplicate typed variable paths")
         count = payload["max_records"]
-        if type(count) is not int or (not full and not 1 <= count <= 10) or (full and count != 5000):
+        if type(count) is not int or (not full and not 1 <= count <= 10) or (full and count < 1):
             raise ValueError("Invalid typed record limit")
         record = data.inspect_file(path)
         if record.format != "xml" or record.parse_status == "failed" or record.xml_structure is None:
@@ -1127,8 +1127,6 @@ def create_ui_blueprint(
             path, structure, recipe, _ = _typed_workspace_request(token, full=True)
             result = materialize_typed_xml_records(
                 project_root, path, structure, recipe,
-                max_records=5000, max_output_bytes=32 * 1024 * 1024,
-                max_nodes_per_value=2000,
             )
         except (OSError, UnicodeError, ValueError, TypeError, XmlTypedRepresentationError) as exc:
             response = jsonify({"error": f"{type(exc).__name__}: {exc}"})
@@ -1348,7 +1346,7 @@ def create_ui_blueprint(
         paths_text = request.form.get("paths", "")
         recursive = request.form.get("recursive", "1") == "1"
         include_hidden = request.form.get("include_hidden", "") == "1"
-        max_pairs = _form_int("max_pairs", 200)
+        max_pairs = _form_int("max_pairs", 0)
         result = None
         error = None
         if request.method == "POST":

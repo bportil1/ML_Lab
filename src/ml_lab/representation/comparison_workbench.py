@@ -23,10 +23,8 @@ from ml_lab.representation.sklearn_catalog import (
     MAX_FEATURES, SCALING, explore_representation, method_spec,
 )
 
-MAX_COMPARE_ROWS = 400
-MAX_METHODS = 5
-MAX_NEURAL_RUNS = 4
-MAX_RUN_SCAN = 25
+MAX_COMPARE_ROWS = None
+MAX_METHODS = None
 SCHEMA = 'ml-lab.representation-comparison@1'
 
 
@@ -40,15 +38,15 @@ def _scaled(values: np.ndarray, scaling: str) -> np.ndarray:
 def geometry_metrics(reference: Any, latent: Any) -> dict[str, float | None]:
     """Same-data neighborhood and distance-rank diagnostics, NOT a quality score.
 
-    Pairwise correlations are on all rows of this capped cohort. All methods
+    Pairwise correlations are on all rows of this cohort. All methods
     share the exact same input-space reference and neighbor count.
     """
     ref = np.asarray(reference, dtype=float)
     embedding = np.asarray(latent, dtype=float)
     if (ref.ndim != 2 or embedding.ndim != 2 or ref.shape[0] != embedding.shape[0]
-            or not 8 <= len(ref) <= MAX_COMPARE_ROWS or not 1 <= embedding.shape[1]
+            or len(ref) < 8 or not 1 <= embedding.shape[1]
             or not np.isfinite(ref).all() or not np.isfinite(embedding).all()):
-        raise ValueError('Geometry requires 8–400 matching finite rows and nonempty embeddings')
+        raise ValueError('Geometry requires at least 8 matching finite rows and nonempty embeddings')
     neighbors = min(5, (len(ref) - 1) // 2)
     local = float(trustworthiness(ref, embedding, n_neighbors=neighbors))
     a = pairwise_distances(ref)
@@ -87,9 +85,7 @@ def _recorded_neural(store, selection: Mapping[str, Any], *, experiment_id: str,
     """Read strictly matching, authenticated result artifacts of owned runs."""
     included: list[dict] = []
     excluded: list[dict] = []
-    for run in store.list_runs(experiment_id, limit=MAX_RUN_SCAN):
-        if len(included) >= MAX_NEURAL_RUNS:
-            break
+    for run in store.list_runs(experiment_id, limit=None):
         if run['status'] != 'succeeded' or run['environment'].get('executor') != TRAINING_EXECUTOR:
             continue
         snapshot = store.get_experiment(experiment_id, revision=run['revision'])
@@ -129,7 +125,7 @@ def _recorded_neural(store, selection: Mapping[str, Any], *, experiment_id: str,
             'geometry': geometry_metrics(scaled_reference, latent),
             'scatter': _scatter_from_latent(latent), 'notes': 'Previously trained; full-dataset reconstruction',
         })
-    return included, excluded[:5]
+    return included, excluded
 
 
 def _scatter_from_latent(latent: np.ndarray):
@@ -149,18 +145,18 @@ def compare_representations(matrix: Any, *, methods: Sequence[str], components: 
     No random held-out split is advertised: every sklearn fit uses *all* rows;
     recorded neural results used their own training/validation procedures.
     """
-    if isinstance(methods, (str, bytes)) or not isinstance(methods, Sequence) or not 2 <= len(methods) <= MAX_METHODS:
-        raise ValueError('Select between 2 and 5 sklearn methods')
+    if isinstance(methods, (str, bytes)) or not isinstance(methods, Sequence) or len(methods) < 2:
+        raise ValueError('Select at least 2 sklearn methods')
     if any(type(method) is not str for method in methods) or len(set(methods)) != len(methods):
         raise ValueError('Methods must be unique supported identifiers')
     for method in methods:
         method_spec(method)
-    if type(components) is not int or not 1 <= components <= 8:
-        raise ValueError('Latent dimensions must be between 1 and 8')
+    if type(components) is not int or components < 1:
+        raise ValueError('Latent dimensions must be positive')
     values, names = _feature_matrix(matrix)
     rows, cols = values.shape
-    if not 8 <= rows <= MAX_COMPARE_ROWS or cols > MAX_FEATURES:
-        raise ValueError(f'Comparison supports 8–{MAX_COMPARE_ROWS} rows and at most {MAX_FEATURES} features')
+    if rows < 8:
+        raise ValueError('Comparison requires at least 8 rows')
     if components > min(rows, cols):
         raise ValueError('Latent dimensions exceed input rank/dimensions')
     scaled = _scaled(values, scaling)

@@ -15,15 +15,15 @@
 {% else %}
 <section class="panel"><h2>Shared comparison cohort</h2>
 <p><code>{{ context.active_dataset.path }}</code> · {{ context.active_dataset.rows }} rows · {{ context.active_dataset.feature_columns|length }} selected features · revision {{ context.experiment_revision }}</p>
-<p class="tiny muted">The comparison is bounded to {{ max_rows }} rows and {{ max_features }} selected numeric, complete features. No automatic row sampling, imputation, fitting cache, neural training or source-data modification.</p>
+<p class="tiny muted">The comparison uses all selected numeric, complete features and rows. Pairwise geometry can require substantial memory and time. No automatic row sampling, imputation, fitting cache, neural training or source-data modification.</p>
 <form method="post" action="{{ url_for(request.blueprint + '.workbench_comparison') }}" class="mlwb-compare-form">
 <input type="hidden" name="expected_generation" value="{{ context.generation }}">
 <input type="hidden" name="expected_revision" value="{{ context.experiment_revision }}">
 <input type="hidden" name="source_sha256" value="{{ context.active_dataset.sha256 }}">
-<fieldset><legend>Fresh sklearn fits (choose 2–{{ max_methods }})</legend>
+<fieldset><legend>Fresh sklearn fits (choose at least 2)</legend>
 <div class="mlwb-method-choices">{% for item in methods %}<label><input type="checkbox" name="methods" value="{{ item.id }}" {% if item.id in chosen_methods %}checked{% endif %}> {{ item.title }}{% if not item.can_inverse_transform %} <small>(no inverse)</small>{% endif %}</label>{% endfor %}</div>
 </fieldset>
-<div class="mlwb-compare-options"><label>Latent dimensions<input type="number" name="components" min="1" max="8" value="{{ raw_components }}" required></label>
+<div class="mlwb-compare-options"><label>Latent dimensions<input type="number" name="components" min="1" value="{{ raw_components }}" required></label>
 <label>Input scaling<select name="scaling">{% for item in scalings %}<option value="{{ item }}" {% if item == scaling %}selected{% endif %}>{{ item }}</option>{% endfor %}</select></label></div>
 <label class="mlwb-compare-toggle"><input type="checkbox" name="include_recorded_neural" value="1" {% if include_neural %}checked{% endif %}> Include verified MLP/Transformer runs from this experiment, only when dimensions, dataset, feature order and training scaling match</label>
 <p class="tiny muted">NMF requires minmax or nonnegative unscaled data. t-SNE accepts up to 3 dimensions, cannot inverse-transform, and does not support new-data transforms. Failed or incompatible fits appear separately rather than as zero scores.</p>

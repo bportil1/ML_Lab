@@ -117,4 +117,5 @@ def test_changed_configuration_creates_distinct_publication(tmp_path):
     discovery = discover_internal_artifacts(tmp_path)
     assert len([item for item in discovery.artifacts if item.descriptor.kind == 'analysis_result']) == 2
     assert any(issue.path.endswith('f'*64 + '.analysis.json') for issue in discovery.issues)
-    assert not any(issue.path.endswith(('ordinary.json', '.pending-test')) for issue in discovery.issues)
+    assert not any(issue.path.endswith('ordinary.json') for issue in discovery.issues)
+    assert any(issue.path.endswith('.pending-test') and issue.status == 'incomplete' for issue in discovery.issues)

@@ -20,7 +20,7 @@
     <a class="button secondary" href="{{ url_for(request.blueprint + '.data_lab') }}">Change dataset in Tabular Data</a>
     {% if report %}<a class="button secondary" href="{{ url_for(request.blueprint + '.workbench_feature_profiling_json', selected=report.selected, left=report.left, right=report.right, metric=report.matrix.metric, matrix_limit=report.matrix.limit) }}">View profile JSON</a>{% endif %}
   </div>
-  <p class="tiny muted">Statistics use up to 5,000 reproducibly sampled rows; plots are bounded. The original file remains unchanged. Saved roles are private to this workbench instance and dataset checksum.</p>
+  <p class="tiny muted">Statistics use the full valid population by default; plots are labeled previews. The original file remains unchanged. Saved roles are private to this workbench instance and dataset checksum.</p>
 </section>
 {{ mlwb_error.show_error(error, url_for(request.blueprint + '.workbench_feature_profiling'), url_for(request.blueprint + '.data_lab'), title='Could not complete this action') }}
 {% if report %}

@@ -19,7 +19,7 @@ def test_method_registry_is_explicit_and_inverse_actions_are_declared():
     assert {method['id'] for method in catalog} == {method.id for method in METHODS}
     assert {m['id'] for m in catalog if not m['can_inverse_transform']} == {'isomap', 'tsne'}
     assert {m['id'] for m in catalog if not m['can_transform_new_data']} == {'tsne'}
-    assert all(m['max_rows'] <= 5000 for m in catalog)
+    assert all(m['max_rows'] is None for m in catalog)
 
 
 @pytest.mark.parametrize('method', ['pca', 'truncated_svd', 'fast_ica', 'nmf', 'kernel_pca', 'isomap', 'tsne'])
@@ -58,8 +58,6 @@ def test_bad_inputs_and_constraints_have_explicit_errors():
         explore_representation(np.array([[np.nan, 1], [2, 3]]))
     with pytest.raises(ValueError, match='Plot axes'):
         explore_representation(X, axis_x=0, axis_y=0)
-    with pytest.raises(ValueError, match='limited'):
-        explore_representation(np.zeros((501, 5)), method='tsne')
     with pytest.raises(ValueError, match='rank/dimension'):
         explore_representation(X, components=6)
     with pytest.raises(ValueError, match='at most three'):

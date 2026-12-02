@@ -123,13 +123,13 @@ def _pair_preview(frame: pd.DataFrame, left: str, right: str, roles: Mapping[str
 def explore_features(
     path: str, *, source_sha256: str, overrides: Mapping[str, str] | None = None,
     selected: str | None = None, left: str | None = None, right: str | None = None,
-    max_rows: int = 5000,
+    max_rows: int | None = None,
 ) -> dict[str, Any]:
-    if not 1 <= max_rows <= 20_000:
-        raise ValueError('max_rows must be 1–20,000')
+    if max_rows is not None and (type(max_rows) is not int or max_rows < 1):
+        raise ValueError('max_rows must be a positive integer or None')
     # Existing A2 profile is authoritative for inference, quality and relationships.
-    profile = profile_file(path, max_rows=max_rows, relationship_rows=max_rows,
-                           max_relationship_columns=20, max_relationship_pairs=0)
+    profile = profile_file(path, max_rows=max_rows, relationship_rows=max_rows or 0,
+                           max_relationship_columns=None, max_relationship_pairs=0)
     if profile.source_sha256 != source_sha256:
         raise ValueError('Dataset changed since workbench selection; reload the dataset')
     record = inspect_file(path)
@@ -183,7 +183,7 @@ def explore_features(
 def explore_cached_views(
     path: str, *, source_sha256: str, baseline: Mapping[str, Any],
     selected: str | None, left: str | None, right: str | None,
-    max_rows: int = 5000,
+    max_rows: int | None = None,
 ) -> dict[str, Any]:
     """Refresh selection-specific plots without rerunning A2 relationships.
 
@@ -191,8 +191,8 @@ def explore_cached_views(
     workbench and its role overrides. No sampled source rows are saved to SQLite.
     Source bytes are inspected anew; callers revalidate after this scan.
     """
-    if not 1 <= max_rows <= 20_000:
-        raise ValueError('max_rows must be 1–20,000')
+    if max_rows is not None and (type(max_rows) is not int or max_rows < 1):
+        raise ValueError('max_rows must be a positive integer or None')
     if (baseline.get('schema') != 'ml-lab.workbench-feature-explorer@1'
             or not isinstance(baseline.get('columns'), list)
             or not isinstance(baseline.get('relationships'), list)):

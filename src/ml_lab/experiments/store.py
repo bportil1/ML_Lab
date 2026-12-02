@@ -438,8 +438,14 @@ class ExperimentStore:
             raise ExperimentNotFound(f"Unknown run: {run_id}")
         return self._run_from_row(row)
 
-    def list_runs(self, experiment_id: str, *, limit: int = 100, offset: int = 0) -> list[dict[str, Any]]:
-        limit, offset = _pagination(limit, offset)
+    def list_runs(self, experiment_id: str, *, limit: int | None = 100, offset: int = 0) -> list[dict[str, Any]]:
+        # SQLite LIMIT -1 explicitly requests all rows, while preserving
+        # normal paginated callers and offset validation.
+        if limit is None:
+            _, offset = _pagination(1, offset)
+            limit = -1
+        else:
+            limit, offset = _pagination(limit, offset)
         with self._connection() as db:
             if db.execute("SELECT 1 FROM experiments WHERE experiment_id = ?", (experiment_id,)).fetchone() is None:
                 raise ExperimentNotFound(f"Unknown experiment: {experiment_id}")

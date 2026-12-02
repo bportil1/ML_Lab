@@ -30,7 +30,7 @@
       <div class="form-row">
         <label>Rows/file <input class="medium-input" type="number" min="0" name="max_rows" value="{{ max_rows }}"></label>
         <label>Relationship rows <input class="medium-input" type="number" min="0" name="relationship_rows" value="{{ relationship_rows }}"></label>
-        <label>Relationship columns <input class="small-input" type="number" min="2" max="200" name="max_relationship_columns" value="{{ max_relationship_columns }}"></label>
+        <label>Relationship columns (0 = all) <input class="small-input" type="number" min="0" name="max_relationship_columns" value="{{ max_relationship_columns }}"></label>
       </div>
       <p class="tiny muted">Set rows/file to 0 to profile all valid rows. Relationship analysis remains separately bounded and excludes constant and identifier-like columns.</p>
     </details>

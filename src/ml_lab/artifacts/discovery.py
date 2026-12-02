@@ -488,6 +488,7 @@ def discover_internal_artifacts(project_root: str | Path, *,
     root = _root(project_root)
     found: list[DiscoveredArtifact] = []
     issues: list[DiscoveryIssue] = []
+    typed_streams: list[str] = []
     for base in _SCAN_ROOTS:
         prefix = root / base
         if not prefix.exists() and not prefix.is_symlink():
@@ -498,12 +499,25 @@ def discover_internal_artifacts(project_root: str | Path, *,
         if not prefix.is_dir():
             issues.append(DiscoveryIssue(base, "unsafe", "non-directory discovery root"))
             continue
-        for directory, subdirs, filenames in os.walk(prefix, followlinks=False):
+        def scan_error(exc):
+            path = Path(exc.filename or prefix)
+            issues.append(DiscoveryIssue(path.relative_to(root).as_posix(), 'incomplete',
+                                         f'cannot scan publication directory: {type(exc).__name__}'))
+        for directory, subdirs, filenames in os.walk(prefix, followlinks=False, onerror=scan_error):
             subdirs[:] = sorted(name for name in subdirs
                                 if not (Path(directory) / name).is_symlink() and
                                 name not in {".git", ".venv", "node_modules", "__pycache__"})
             for filename in sorted(filenames):
                 relative = (Path(directory).relative_to(root) / filename).as_posix()
+                if (Path(relative).parts[:2] == ('artifacts', 'xml_typed_records') and
+                        _SHA.fullmatch(Path(filename).stem) and filename.endswith('.jsonl')):
+                    typed_streams.append(relative)
+                # Recognized producer staging files are never ready artifacts.
+                if ((Path(relative).parts[:2] == ('artifacts', 'hia_analysis') and filename.startswith('.pending-')) or
+                    (Path(relative).parts[:2] in (('artifacts', 'xml_typed_records'), ('artifacts', 'xml_typed_previews'))
+                     and filename.startswith('.typed-') and filename.endswith('.tmp'))):
+                    issues.append(DiscoveryIssue(relative, 'incomplete', 'uncommitted producer staging file; no automatic cleanup'))
+                    continue
                 from .producer_adapters import adapter_for
                 try:
                     adapter = adapter_for(relative)
@@ -516,6 +530,11 @@ def discover_internal_artifacts(project_root: str | Path, *,
                               "unsafe" if "symlink" in str(exc).lower() or "unsafe" in str(exc).lower() else
                               "incomplete")
                     issues.append(DiscoveryIssue(relative, status, str(exc)))
+    referenced = {member.path for artifact in found for member in artifact.descriptor.files}
+    for stream in typed_streams:
+        if stream not in referenced:
+            issues.append(DiscoveryIssue(stream, 'incomplete',
+                                         'typed record stream has no discovered manifest; preserve for manual investigation'))
     if include_experiments:
         extra, extra_issues = _experiment_artifacts(root)
         found.extend(extra)

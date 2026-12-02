@@ -3,14 +3,14 @@ from pathlib import Path
 
 from flask import Blueprint, render_template, request, make_response
 
-from ml_lab.artifacts import (discover_internal_artifacts, resolve_internal_artifact,
+from ml_lab.artifacts import (inspect_artifact_lifecycle, resolve_internal_artifact,
                               resolve_xml_collection_hia_bridge)
 
 
 def install_artifact_routes(blueprint: Blueprint, *, project_root: Path) -> None:
     @blueprint.get('/workbench/artifacts')
     def workbench_artifacts():
-        report = selected = structure = analysis = None
+        report = selected = structure = analysis = lifecycle = None
         error = None
         status = 200
         path = request.args.get('primary_path')
@@ -18,7 +18,8 @@ def install_artifact_routes(blueprint: Blueprint, *, project_root: Path) -> None
         inspect = request.args.get('inspect') == 'structure'
         try:
             if path is None and identity is None and not inspect:
-                report = discover_internal_artifacts(project_root).to_dict()
+                lifecycle = inspect_artifact_lifecycle(project_root)
+                report = lifecycle["inventory"]
             else:
                 if not path or not identity:
                     raise ValueError('Select a publication from the artifact inventory.')
@@ -47,6 +48,6 @@ def install_artifact_routes(blueprint: Blueprint, *, project_root: Path) -> None
             error = str(exc)
             status = 400
         response = make_response(render_template('ml_lab_ui/artifacts.html', report=report,
-                                 selected=selected, structure=structure, analysis=analysis, error=error), status)
+                                 selected=selected, structure=structure, analysis=analysis, lifecycle=lifecycle, error=error), status)
         response.headers['Cache-Control'] = 'no-store'
         return response
