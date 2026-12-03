@@ -1,0 +1,5 @@
+{% import 'ml_lab_ui/_feature_inspection_macros.html' as detail %}
+<div data-feature-fragment data-selected="{{ report.selected or '' }}" data-left="{{ report.left or '' }}" data-right="{{ report.right or '' }}">
+{{ detail.feature_detail(report) }}
+{{ detail.pair_detail(report) }}
+</div>

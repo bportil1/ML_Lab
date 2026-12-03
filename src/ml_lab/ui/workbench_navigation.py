@@ -81,7 +81,7 @@ def section_for_request(endpoint: str | None, view_args: dict | None, family: st
         # until the user enters Data or one of its existing workflow routes.
         return None
     if name in {"workbench_feature_profiling", "workbench_feature_profiling_json",
-                "workbench_feature_role", "profile_view", "profile_job_view",
+                "workbench_feature_role", "workbench_feature_inspect", "profile_view", "profile_job_view",
                 "profile_json", "profile_job_status"}:
         return "profiling"
     if name in {"workbench_representation", "workbench_autoencoder"}:

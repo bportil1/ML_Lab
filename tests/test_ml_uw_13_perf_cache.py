@@ -75,7 +75,7 @@ def test_cached_views_validate_source_and_scoping(tmp_path):
 
 def test_sparse_contingency_keeps_existing_counts_without_dense_crosstab(monkeypatch):
     # 5000 unique row and column labels would create a 25 million-cell
-    # crosstab, despite the workbench showing no more than 8 x 8 cells.
+    # crosstab; the complete sparse representation avoids this allocation.
     frame = pd.DataFrame({
         'left': [f'left-{i}' for i in range(5000)],
         'right': [f'right-{i}' for i in range(5000)],
@@ -89,9 +89,10 @@ def test_sparse_contingency_keeps_existing_counts_without_dense_crosstab(monkeyp
     output = _pair_preview(frame, 'left', 'right', {'left': 'discrete', 'right': 'discrete'})
     assert output['kind'] == 'contingency'
     assert output['max_cell'] == 1
-    assert output['truncated'] is True
-    assert len(output['rows']) == 8
-    assert all(len(row['cells']) == 8 for row in output['rows'])
+    assert output['truncated'] is False
+    assert len(output['x_categories']) == len(output['y_categories']) == 5000
+    assert len(output['entries']) == 5000
+    assert sum(item['count'] for item in output['entries']) == 5000
 
 
 def test_sparse_contingency_matches_reference_including_offscreen_maximum():
@@ -102,9 +103,10 @@ def test_sparse_contingency_matches_reference_including_offscreen_maximum():
     expected = pd.crosstab(frame['left'], frame['right'])
     output = _pair_preview(frame, 'left', 'right', {'left': 'discrete', 'right': 'discrete'})
     assert output['max_cell'] == int(expected.max().max())
-    for row in output['rows']:
-        for category, value in zip(output['y_categories'], row['cells']):
-            assert value == int(expected.loc[row['label'], category])
+    observed = {(item['left'], item['right']): item['count'] for item in output['entries']}
+    for left in output['x_categories']:
+        for right in output['y_categories']:
+            assert observed.get((left, right), 0) == int(expected.loc[left, right])
 
 
 def test_sqlite_cache_bounds_keep_baseline_after_many_selection_changes(tmp_path):

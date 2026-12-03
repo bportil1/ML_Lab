@@ -1,8 +1,7 @@
-"""Bounded views over the existing A2 DataProfile engine, not a second profiler.
+"""Contextual views over the existing A2 DataProfile engine.
 
-Builds UI-only distributions and type-aware pair previews on the same
-reproducible reservoir sample. Source bytes and persisted profile artifacts
-are not modified. No UI, Flask or PAH dependency.
+Full valid population by default; optional caller-selected row sampling only.
+Source bytes and persisted profile artifacts are not modified.
 """
 from __future__ import annotations
 
@@ -13,10 +12,7 @@ import numpy as np
 import pandas as pd
 
 from .intake import inspect_file
-from .profiling import _load_frame, profile_file
-
-MAX_PLOT_POINTS = 240
-MAX_CATEGORIES = 8
+from .profiling import _load_frame, profile_file, relationship_eligible
 
 
 def suggested_role(column: Any) -> str:
@@ -44,17 +40,18 @@ def _numeric(series: pd.Series) -> pd.Series:
 def _histogram(series: pd.Series) -> dict[str, Any]:
     nums = _numeric(series).dropna()
     if nums.empty:
-        return {'kind': 'empty', 'bins': []}
+        return {'kind': 'empty', 'bins': [], 'count': 0}
     counts, edges = np.histogram(nums.to_numpy(dtype=float), bins=min(12, max(1, int(math.sqrt(len(nums))))))
-    return {'kind': 'histogram', 'bins': [
-        {'label': f'{edges[i]:.4g}–{edges[i+1]:.4g}', 'count': int(count)}
+    return {'kind': 'histogram', 'count': len(nums), 'bins': [
+        {'label': f'{edges[i]:.4g}–{edges[i+1]:.4g}', 'count': int(count),
+         'lower': float(edges[i]), 'upper': float(edges[i+1])}
         for i, count in enumerate(counts)
     ]}
 
 
 def _categories(series: pd.Series) -> dict[str, Any]:
-    counts = series.dropna().astype(str).value_counts().head(12)
-    return {'kind': 'categories', 'bins': [
+    counts = series.dropna().astype(str).value_counts()
+    return {'kind': 'categories', 'count': int(counts.sum()), 'bins': [
         {'label': str(value), 'count': int(count)} for value, count in counts.items()
     ]}
 
@@ -76,7 +73,7 @@ def _pair_preview(frame: pd.DataFrame, left: str, right: str, roles: Mapping[str
         result['message'] = 'No complete observations are available for this pair.'
         return result
     if a == b == 'continuous':
-        points = pair.sample(n=min(len(pair), MAX_PLOT_POINTS), random_state=42) if len(pair) > MAX_PLOT_POINTS else pair
+        points = pair
         x = points[left].astype(float)
         y = points[right].astype(float)
         xlo, xhi = float(x.min()), float(x.max())
@@ -91,33 +88,43 @@ def _pair_preview(frame: pd.DataFrame, left: str, right: str, roles: Mapping[str
     if a == b == 'discrete':
         xvals = pair[left].astype(str)
         yvals = pair[right].astype(str)
-        xcats = list(xvals.value_counts().head(MAX_CATEGORIES).index)
-        ycats = list(yvals.value_counts().head(MAX_CATEGORIES).index)
-        # A full crosstab allocates a dense (#unique left x #unique right)
-        # matrix, although the UI displays only 8x8 cells. Keep counts sparse.
-        # Retain the global max_cell, including omitted categories, so the
-        # existing display scaling and visible cell values are unchanged.
+        xcats = list(xvals.value_counts().index)
+        ycats = list(yvals.value_counts().index)
+        # Store every nonzero combination; omitted combinations are exact zeros.
+        # Do not allocate a dense Cartesian product of high-cardinality axes.
         sparse = pd.DataFrame({'left': xvals, 'right': yvals}).groupby(
             ['left', 'right'], sort=False
         ).size()
-        result.update(kind='contingency', x_categories=xcats, y_categories=ycats,
+        result.update(kind='contingency', encoding='sparse_nonzero@1',
+                      x_categories=xcats, y_categories=ycats,
                       max_cell=int(sparse.max()),
-                      rows=[{'label': xcat, 'cells': [int(sparse.get((xcat, ycat), 0))
-                             for ycat in ycats]} for xcat in xcats],
-                      truncated=xvals.nunique() > MAX_CATEGORIES or yvals.nunique() > MAX_CATEGORIES)
+                      entries=[{'left': x, 'right': y, 'count': int(n)}
+                               for (x, y), n in sparse.items()],
+                      truncated=False)
         return result
     category, numeric = (left, right) if a == 'discrete' else (right, left)
     cats = pair[category].astype(str)
-    top = list(cats.value_counts().head(MAX_CATEGORIES).index)
     groups = []
-    for label in top:
-        values = pair.loc[cats == label, numeric].astype(float)
+    for label, group in pair.groupby(cats, sort=False):
+        values = group[numeric].astype(float)
         groups.append({'label': label, 'count': len(values),
                        'q1': float(values.quantile(.25)), 'median': float(values.median()),
                        'q3': float(values.quantile(.75))})
+    groups.sort(key=lambda item: -item['count'])
     result.update(kind='groups', category=category, numeric=numeric, groups=groups,
-                  truncated=len(cats.unique())>MAX_CATEGORIES)
+                  truncated=False)
     return result
+
+
+def _view_choices(roles, selected, left, right):
+    names = list(roles)
+    preferred = [n for n in names if roles[n] in {'continuous', 'discrete'}]
+    ordered = preferred + [n for n in names if n not in preferred]
+    default = ordered[0] if ordered else None
+    return (selected if selected in roles else default,
+            left if left in roles else default,
+            right if right in roles and right != (left if left in roles else default)
+            else next((n for n in ordered if n != (left if left in roles else default)), None))
 
 
 def explore_features(
@@ -157,14 +164,12 @@ def explore_features(
             zero_rate = (float(observed.isin({'false', 'no', 'n', '0'}).mean())
                          if len(observed) else None)
         item.update(default_role=default, role=role,
+                    relationship_eligible=relationship_eligible(col),
                     overridden=col.name in overrides,
                     variance=col.numeric_summary.get('variance'),
                     zero_rate=zero_rate)
         columns.append(item)
-    names = list(role_map)
-    selected = selected if selected in role_map else (names[0] if names else None)
-    left = left if left in role_map else (names[0] if names else None)
-    right = right if right in role_map and right != left else (next((n for n in names if n != left), None))
+    selected, left, right = _view_choices(role_map, selected, left, right)
     distribution = None
     if selected is not None:
         role = role_map[selected]
@@ -188,7 +193,7 @@ def explore_cached_views(
     """Refresh selection-specific plots without rerunning A2 relationships.
 
     ``baseline`` must come from the same verified cache identity as the active
-    workbench and its role overrides. No sampled source rows are saved to SQLite.
+    workbench and its role overrides. The source table itself is not saved to SQLite.
     Source bytes are inspected anew; callers revalidate after this scan.
     """
     if max_rows is not None and (type(max_rows) is not int or max_rows < 1):
@@ -203,11 +208,7 @@ def explore_cached_views(
     frame, _, _ = _load_frame(record, max_rows=max_rows, random_state=42)
     roles = {column['name']: column['role'] for column in baseline['columns']}
     names = list(roles)
-    selected = selected if selected in roles else (names[0] if names else None)
-    left = left if left in roles else (names[0] if names else None)
-    right = right if right in roles and right != left else next(
-        (name for name in names if name != left), None
-    )
+    selected, left, right = _view_choices(roles, selected, left, right)
     if list(frame.columns) != names:
         raise ValueError('Cached profile columns disagree with verified source; recompute')
     distribution = None

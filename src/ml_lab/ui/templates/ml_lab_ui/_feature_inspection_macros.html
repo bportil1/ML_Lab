@@ -1,0 +1,57 @@
+{% macro feature_detail(report) %}
+<div data-feature-detail="feature">
+{% set matches = report.columns|selectattr('name','equalto',report.selected)|list %}
+{% if matches %}{% set col=matches[0] %}
+  <h3>{{ col.name }}</h3>
+  <p class="muted">{{ col.inferred_type }} · {{ col.role }} display · {{ col.non_missing_count }} observed · {{ col.missing_count }} missing · {{ col.unique_count }} distinct values</p>
+  {% if col.numeric_summary %}<dl class="mlwb-feature-stats">
+    {% for key,label in [('min','Minimum'),('max','Maximum'),('mean','Mean'),('std','Standard deviation'),('variance','Variance'),('q1','Q1'),('median','Median'),('q3','Q3'),('skew','Skewness')] %}
+    {% if col.numeric_summary.get(key) is not none %}<div><dt>{{ label }}</dt><dd>{{ '%.6g'|format(col.numeric_summary[key]) }}</dd></div>{% endif %}
+    {% endfor %}
+  </dl>{% endif %}
+  {% if col.detail_summary %}<dl class="mlwb-feature-stats">{% for key,value in col.detail_summary.items() %}<div><dt>{{ key|replace('_',' ') }}</dt><dd>{{ value }}</dd></div>{% endfor %}</dl>{% endif %}
+{% endif %}
+{% if report.distribution and report.distribution.bins %}<p class="muted">{{ report.distribution.count }} observations represented. {{ 'Histogram bins summarize every finite numeric observation.' if report.distribution.kind == 'histogram' else 'Frequency counts include every observed category.' }}</p>{% endif %}
+  {% if report.distribution and report.distribution.bins %}
+    <div class="viz-list">{% set top = report.distribution.bins|map(attribute='count')|max %}
+      {% for bin in report.distribution.bins %}<div class="viz-row"><div class="viz-label"><strong>{{ bin.label }}</strong><span>{{ bin.count }}</span></div>
+      <progress class="viz-progress category" max="{{ top if top else 1 }}" value="{{ bin.count }}">{{ bin.count }}</progress></div>{% endfor %}
+    </div>
+  {% else %}<p class="muted">No compatible distribution for this role or no observed values.</p>{% endif %}
+</div>
+{% endmacro %}
+{% macro pair_detail(report) %}
+<div data-feature-detail="pair">
+{% if report.left and report.right %}
+<h3>{{ report.left }} × {{ report.right }}</h3>
+{% set matches=report.relationships|selectattr('left','equalto',report.left)|selectattr('right','equalto',report.right)|list + report.relationships|selectattr('left','equalto',report.right)|selectattr('right','equalto',report.left)|list %}
+{% if matches %}{% set rel=matches[0] %}
+<p class="muted">{{ rel.pair_count }} paired non-missing rows before estimator-specific conversion. A2 metrics use inferred types, independently of the display role.</p>
+<dl class="mlwb-feature-stats">{% for key,label in [('pearson','Pearson r'),('spearman','Spearman ρ'),('mutual_information','MI (nats)'),('normalized_mutual_information','Normalized MI (unitless)')] %}
+<div><dt>{{ label }}</dt><dd>{{ '%.6g'|format(rel[key]) if rel[key] is not none else 'Not estimated' }}</dd></div>{% endfor %}</dl>
+{% else %}<p class="muted">No A2 estimate for this pair (ineligible or fewer than three paired non-missing observations).</p>{% endif %}
+{% endif %}
+  {% if report.pair %}
+    <p class="muted">{{ report.pair.left }} ({{ report.pair.roles[0] }}) vs {{ report.pair.right }} ({{ report.pair.roles[1] }}): {{ report.pair.count }} complete paired observations.</p>
+    {% if report.pair.kind == 'scatter' %}
+    <svg class="mlwb-feature-scatter" role="img" aria-label="Scatter plot of {{ report.pair.left }} versus {{ report.pair.right }}" viewBox="0 0 600 330" xmlns="http://www.w3.org/2000/svg">
+      <line x1="36" y1="282" x2="562" y2="282" stroke="currentColor"/><line x1="36" y1="34" x2="36" y2="282" stroke="currentColor"/>
+      {% for dot in report.pair.points %}<circle cx="{{ dot.x }}" cy="{{ dot.y }}" r="2.2" fill="currentColor" opacity=".5"/>{% endfor %}
+      <text x="300" y="320" text-anchor="middle" fill="currentColor" font-size="12">{{ report.pair.left }} ({{ '%.4g'|format(report.pair.x_min) }}–{{ '%.4g'|format(report.pair.x_max) }})</text>
+      <text x="40" y="20" fill="currentColor" font-size="12">{{ report.pair.right }} ({{ '%.4g'|format(report.pair.y_min) }}–{{ '%.4g'|format(report.pair.y_max) }})</text>
+    </svg>
+    <p class="tiny muted">All {{ report.pair.points|length }} complete numeric observations are represented; overlapping points may coincide.</p>
+    {% elif report.pair.kind == 'groups' %}
+      <div class="table-wrap"><table><thead><tr><th>{{ report.pair.category }}</th><th>Count</th><th>Q1</th><th>Median</th><th>Q3</th></tr></thead><tbody>
+      {% for group in report.pair.groups %}<tr><td>{{ group.label }}</td><td>{{ group.count }}</td><td>{{ '%.4g'|format(group.q1) }}</td><td>{{ '%.4g'|format(group.median) }}</td><td>{{ '%.4g'|format(group.q3) }}</td></tr>{% endfor %}
+      </tbody></table></div>
+    {% elif report.pair.kind == 'contingency' %}
+      <p class="muted">Complete frequency table of observed combinations. Unlisted combinations of the {{ report.pair.x_categories|length }} and {{ report.pair.y_categories|length }} observed categories have count zero.</p>
+      <div class="table-wrap"><table><thead><tr><th>{{ report.pair.left }}</th><th>{{ report.pair.right }}</th><th>Count</th></tr></thead><tbody>
+      {% for entry in report.pair.entries %}<tr><td>{{ entry.left }}</td><td>{{ entry.right }}</td><td>{{ entry.count }}</td></tr>{% endfor %}
+      </tbody></table></div>
+    {% else %}<p class="muted">{{ report.pair.message }}</p>{% endif %}
+
+  {% endif %}
+</div>
+{% endmacro %}

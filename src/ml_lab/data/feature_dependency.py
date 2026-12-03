@@ -14,7 +14,7 @@ METRIC_LABELS = {
     'pearson': 'Pearson',
     'spearman': 'Spearman',
 }
-MATRIX_LIMITS = (8, 12, 20)
+MATRIX_LIMITS = (8, 12, 20)  # legacy callers only; not an operation ceiling
 
 
 def dependency_matrix(
@@ -25,16 +25,18 @@ def dependency_matrix(
         raise ValueError('Unknown dependency metric')
     if limit is not None and (type(limit) is not int or limit < 1):
         raise ValueError('Matrix size must be a positive integer or None')
-    # Include only source-inferred A2 candidates for which a relationship was
-    # attempted and returned. No identifiers/exclusions are silently coerced.
+    # Keep eligible columns even if no pair has enough overlapping observations.
+    # Older reports without eligibility evidence use the historical linked set.
     linked = {str(item[side]) for item in relationships for side in ('left', 'right')}
-    names = [str(column['name']) for column in columns if column['name'] in linked]
-    names = names[:limit]
+    eligible = [str(column['name']) for column in columns
+                if column.get('relationship_eligible', column['name'] in linked)]
+    names = eligible[:limit]
+    visible = set(names)
     by_pair = {frozenset((str(item['left']), str(item['right']))): item
                for item in relationships if item['left'] != item['right']}
     amplitudes = [abs(float(item[metric])) for item in relationships
                   if item.get(metric) is not None and
-                  item['left'] in names and item['right'] in names
+                  item['left'] in visible and item['right'] in visible
                   and math.isfinite(float(item[metric]))]
     peak = max(amplitudes, default=0.0)
     rows = []
@@ -57,7 +59,7 @@ def dependency_matrix(
     return {
         'metric': metric, 'metric_label': METRIC_LABELS[metric],
         'limit': limit, 'names': names, 'rows': rows,
-        'eligible_column_count': len(linked),
-        'omitted_count': max(0, len(linked) - len(names)),
+        'eligible_column_count': len(eligible),
+        'omitted_count': len(eligible) - len(names),
         'peak_magnitude': peak,
     }

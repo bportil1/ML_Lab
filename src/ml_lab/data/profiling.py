@@ -328,6 +328,13 @@ def _discretize(series: pd.Series, inferred_type: str) -> pd.Series:
     return values.astype("object")
 
 
+def relationship_eligible(profile: ColumnProfile) -> bool:
+    """A2 candidate eligibility, independent of whether any pair has support."""
+    return (not profile.constant and not profile.likely_identifier
+            and profile.inferred_type in {"integer", "float", "boolean", "categorical"}
+            and profile.non_missing_count >= 3)
+
+
 def _relationships(
     frame: pd.DataFrame,
     columns: list[ColumnProfile],
@@ -338,14 +345,7 @@ def _relationships(
     random_state: int,
 ) -> tuple[list[RelationshipProfile], list[str], int]:
     warnings: list[str] = []
-    candidates = [
-        profile
-        for profile in columns
-        if not profile.constant
-        and not profile.likely_identifier
-        and profile.inferred_type in {"integer", "float", "boolean", "categorical"}
-        and profile.non_missing_count >= 3
-    ]
+    candidates = [profile for profile in columns if relationship_eligible(profile)]
     candidates.sort(key=lambda item: (item.missing_rate, item.position))
     if max_columns is not None and len(candidates) > max_columns:
         warnings.append(f"relationship profiling limited to {max_columns} of {len(candidates)} eligible columns")

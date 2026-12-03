@@ -1,7 +1,7 @@
 """Bounded, optional profile-preview cache inside this project's existing DB.
 
-Only JSON summaries and up to 240 scatter dots are stored; never raw CSV rows,
-model data or source tables. Cache is deliberately not a cross-project service.
+Derived JSON summaries and selected view geometry are stored locally; never
+source tables or model data. Cache is deliberately not a cross-project service.
 The dataset's full checksum and provenance are reverified by the caller before
 any cache read. v3 rollback compatibility is preserved by an optional table.
 """
@@ -14,7 +14,7 @@ from typing import Any, Mapping
 from .store import ExperimentStore, _utcnow
 from .workbench import WorkbenchConflict
 
-_CACHE_VERSION = 'iaw11-v2-full-population'
+_CACHE_VERSION = 'wcs06-v3-complete-feature-views'
 _MAX_PER_INSTANCE = 24
 
 

@@ -24,37 +24,40 @@ def install_feature_routes(blueprint: Blueprint, *, project_root: Path, workbenc
         feature_report_key, feature_baseline_key, load_feature_report, save_feature_report,
     )
 
-    def build_report(store, context):
+    def build_report(store, context, *, include_matrix=True, values=None, allow_legacy_limit=False):
+        values = request.values if values is None else values
         if context['status'] != 'ready':
             raise WorkbenchInstanceError('Select or repair a dataset in Data before profiling')
         selected = context['active_dataset']
         source, _ = _project_file(store, selected['path'])
         overrides = feature_roles(store, context)
         names = selected['column_names']
-        choice = request.values.get('selected')
-        left = request.values.get('left')
-        right = request.values.get('right')
-        choice = choice if choice in names else (names[0] if names else None)
-        left = left if left in names else (names[0] if names else None)
-        right = right if right in names and right != left else next((n for n in names if n != left), None)
-        metric = request.values.get('metric', 'normalized_mutual_information')
+        choice = values.get('selected')
+        left = values.get('left')
+        right = values.get('right')
+        choice = choice if choice in names else None
+        left = left if left in names else None
+        right = right if right in names and right != left else None
+        metric = values.get('metric', 'normalized_mutual_information')
         if metric not in METRIC_LABELS:
             raise ValueError('Unknown dependency metric')
         try:
-            raw_limit = request.values.get('matrix_limit', '')
+            raw_limit = values.get('matrix_limit', '')
             limit = None if raw_limit in ('', 'None', 'all') else int(raw_limit)
         except ValueError as exc:
             raise ValueError('Invalid matrix size') from exc
         if limit is not None and limit < 1:
             raise ValueError('Matrix size must be a positive integer or blank')
+        if not allow_legacy_limit:
+            limit = None
         key = feature_report_key(context, selected=choice, left=left, right=right, overrides=overrides)
-        refreshed = request.values.get('refresh') == '1'
+        refreshed = values.get('refresh') == '1'
         baseline_key = feature_baseline_key(context, overrides=overrides)
         report = None if refreshed else load_feature_report(store, context, key)
         cache_status = 'hit' if report is not None else 'computed'
         if report is None:
-            # The baseline holds only computed summary/relationship JSON, not
-            # sample rows. Each new plot reads a bounded deterministic sample.
+            # Reuse the scientific baseline; each new view reads verified
+            # source observations without rerunning A2 relationships.
             baseline = None if refreshed else load_feature_report(store, context, baseline_key)
             if baseline is not None and isinstance(baseline.get('columns'), list):
                 report = explore_cached_views(
@@ -68,7 +71,7 @@ def install_feature_routes(blueprint: Blueprint, *, project_root: Path, workbenc
                     selected=choice, left=left, right=right,
                 )
             # Hash/provenance verification before cache access and again after
-            # sampling: never store a snapshot of changing source bytes.
+            # computation: never store a snapshot of changing source bytes.
             confirmed = get_workbench_instance(store, context['instance_id'])
             if (confirmed['status'] != 'ready'
                     or confirmed['generation'] != context['generation']
@@ -88,12 +91,21 @@ def install_feature_routes(blueprint: Blueprint, *, project_root: Path, workbenc
                 )
         else:
             stored = True
-        # Filter/sort/presentation runs entirely on cached A2 numbers. Matrix
-        # metric/size changes never redo statistical tests or scan the CSV.
-        report['matrix'] = dependency_matrix(
-            report['relationships'], report['columns'], metric=metric, limit=limit,
-        )
+        # Even a cache hit must still refer to the active revision.
+        confirmed = get_workbench_instance(store, context['instance_id'])
+        if (confirmed['status'] != 'ready' or confirmed['generation'] != context['generation']
+                or confirmed['experiment_id'] != context['experiment_id']
+                or confirmed['experiment_revision'] != context['experiment_revision']
+                or confirmed['active_dataset']['sha256'] != selected['sha256']
+                or confirmed['active_dataset']['path'] != selected['path']
+                or feature_roles(store, confirmed) != overrides):
+            raise WorkbenchConflict('Dataset or workbench changed during profiling; reload')
+        if include_matrix:
+            report['matrix'] = dependency_matrix(
+                report['relationships'], report['columns'], metric=metric, limit=limit,
+            )
         report['cache'] = {'status': cache_status, 'stored': stored}
+        report['profile_key'] = baseline_key
         return report
 
     @blueprint.get('/workbench/feature-profiling')
@@ -111,11 +123,76 @@ def install_feature_routes(blueprint: Blueprint, *, project_root: Path, workbenc
             context=context, report=report, error=error,
         ), (409 if error else 200)
 
-    @blueprint.get('/workbench/feature-profiling/json')
+    def verify_inspection_pin(store, context, payload):
+        if (context['status'] != 'ready'
+                or payload.get('instance_id') != context['instance_id']
+                or payload.get('generation') != str(context['generation'])
+                or payload.get('revision') != str(context['experiment_revision'])
+                or payload.get('source_sha256') != context['active_dataset']['sha256']
+                or payload.get('profile_key') != feature_baseline_key(
+                    context, overrides=feature_roles(store, context))):
+            raise WorkbenchConflict('Active dataset or display roles changed; reopen Feature Profiling')
+        names = context['active_dataset']['column_names']
+        for key in ('selected', 'left', 'right'):
+            if payload.get(key) is not None and (not isinstance(payload[key], str) or payload[key] not in names):
+                raise ValueError('Unknown feature in inspection request')
+        if payload.get('left') is not None and payload.get('left') == payload.get('right'):
+            raise ValueError('Relationship inspection requires two distinct features')
+
+    @blueprint.route('/workbench/feature-profiling/json', methods=['GET', 'POST'])
     def workbench_feature_profiling_json():
         context = workbench_context()
+        store = ExperimentStore(project_root)
         try:
-            return jsonify(build_report(ExperimentStore(project_root), context))
+            if request.method == 'POST':
+                payload = request.get_json(silent=True)
+                if not isinstance(payload, dict):
+                    raise ValueError('Expected a JSON export request')
+                verify_inspection_pin(store, context, payload)
+                metric = payload.get('metric', 'normalized_mutual_information')
+                if not isinstance(metric, str) or metric not in METRIC_LABELS:
+                    raise ValueError('Unknown dependency metric')
+                values = {key: payload.get(key) for key in ('selected', 'left', 'right')}
+                values['metric'] = metric
+                report = build_report(store, context, values=values)
+                if report['profile_key'] != payload['profile_key']:
+                    raise WorkbenchConflict('Display roles changed; reopen Feature Profiling')
+                return jsonify(report)
+            # Preserve explicit legacy JSON limit requests; the workbench export
+            # never supplies a limiting value.
+            if 'profile_key' in request.args:
+                verify_inspection_pin(store, context, request.args)
+            report = build_report(store, context, allow_legacy_limit=True)
+            if 'profile_key' in request.args and report['profile_key'] != request.args['profile_key']:
+                raise WorkbenchConflict('Display roles changed; reopen Feature Profiling')
+            return jsonify(report)
+        except (OSError, ValueError) as exc:
+            return jsonify({'error': str(exc)}), 409
+
+    @blueprint.post('/workbench/feature-profiling/inspect')
+    def workbench_feature_inspect():
+        # Read-only inspection; POST avoids URI-length limits for canonical paths.
+        # Do not loosen explicit host-wide request policies.
+        context = workbench_context()
+        store = ExperimentStore(project_root)
+        try:
+            payload = request.get_json(silent=True)
+            if not isinstance(payload, dict):
+                raise ValueError('Expected a JSON inspection request')
+            verify_inspection_pin(store, context, payload)
+            matrix_only = payload.get('view') == 'matrix'
+            values = {key: payload.get(key) for key in ('selected', 'left', 'right')}
+            if matrix_only:
+                metric = payload.get('metric')
+                if not isinstance(metric, str) or metric not in METRIC_LABELS:
+                    raise ValueError('Unknown dependency metric')
+                values['metric'] = metric
+            report = build_report(store, context, include_matrix=matrix_only, values=values)
+            if report['profile_key'] != payload['profile_key']:
+                raise WorkbenchConflict('Display roles changed; reopen Feature Profiling')
+            if matrix_only:
+                return jsonify(report['matrix'])
+            return render_template('ml_lab_ui/_feature_inspection.html', report=report)
         except (OSError, ValueError) as exc:
             return jsonify({'error': str(exc)}), 409
 
