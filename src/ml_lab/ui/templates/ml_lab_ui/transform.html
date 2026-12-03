@@ -205,8 +205,8 @@
     <strong>Preview required before Apply.</strong><span class="tiny muted">Run Preview transformation to validate column references, recipe order, coercions, and structural effects before writing a derived dataset.</span>
     {% endif %}
   </div>
-  <label class="check"><input type="checkbox" name="overwrite" value="1" {% if request.form.get('overwrite') == '1' %}checked{% endif %}> Explicitly allow replacement of an existing <em>derived</em> output</label>
-  <div class="button-row"><button class="button secondary" type="submit" name="mode" value="preview">Preview transformation</button><button class="button" type="submit" name="mode" value="apply" data-transform-apply {% if not result or applied %}disabled{% endif %}>Apply to derived dataset</button></div>
+  <p class="muted">Applying writes the derived dataset and replaces an existing derived output at the chosen path. The original source is protected.</p>
+  <div class="button-row"><button class="button secondary" type="submit" name="mode" value="preview">Preview transformation</button><button class="button" type="submit" name="mode" value="apply_replace" data-transform-apply {% if not result or applied %}disabled{% endif %}>Create or replace derived dataset</button></div>
 </section>
 </form>
 

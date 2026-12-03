@@ -875,7 +875,8 @@
     const status = panel?.querySelector("[data-xml-materialize-status]");
     const button = panel?.querySelector("[data-xml-materialize]");
     const output = panel?.querySelector("[data-xml-materialize-output]")?.value?.trim() || "";
-    const overwrite = Boolean(panel?.querySelector("[data-xml-materialize-overwrite]")?.checked);
+    // Replacement is authorized only by the explicit materialization button.
+    const overwrite = true;
     if (button) button.disabled = true;
     if (status) status.textContent = "Reading the full XML extraction and writing the derived dataset…";
     try {

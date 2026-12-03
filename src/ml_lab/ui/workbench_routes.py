@@ -196,6 +196,8 @@ def install_workbench_routes(
             WorkbenchConflict, describe_selection, select_workbench_dataset,
         )
 
+        from ml_lab.experiments.datasets import automatic_predictor_metadata
+
         values = request.form if request.method == "POST" else request.args
         path = values.get("path", "").strip()
         context = workbench_context()
@@ -234,6 +236,7 @@ def install_workbench_routes(
         return render_template(
             "ml_lab_ui/workbench_dataset_select.html", version=__version__,
             source_path=path, context=context, preview=preview,
+            metadata_columns=automatic_predictor_metadata(project_root / preview["path"]) if preview else (),
             updated=updated, error=error,
         ), status
 

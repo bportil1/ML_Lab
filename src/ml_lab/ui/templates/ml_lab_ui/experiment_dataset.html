@@ -34,10 +34,16 @@
   {% else %}<label>Experiment name <input name="experiment_name" value="Dataset: {{ preview.path.split('/')[-1] }}"></label>{% endif %}
   <h2>Column mapping</h2>
   <p class="muted compact">Choose one or more features; optional targets are reserved for supervised tasks. Feature and target selections cannot overlap.</p>
-  <div class="table-wrap"><table><thead><tr><th>Column</th><th>Inferred dtype</th><th>Feature</th><th>Target</th></tr></thead><tbody>
+  <p class="muted">Select all predictors includes every eligible column, excluding selected targets and declared metadata. Metadata can still be selected manually.</p>
+    <div class="button-row" data-predictor-controls>
+      <button class="button mini secondary" type="button" data-predictor-action="all">Select all predictors</button>
+      <button class="button mini secondary" type="button" data-predictor-action="clear">Clear selection</button>
+      <span class="muted" data-predictor-count role="status" aria-live="polite"></span>
+    </div>
+    <div class="table-wrap"><table data-predictor-table><thead><tr><th>Column</th><th>Inferred dtype</th><th>Feature</th><th>Target</th></tr></thead><tbody>
   {% for col in preview.column_names %}
-  <tr><td>{{ col }}</td><td><code>{{ preview.dtypes[loop.index0] }}</code></td>
-    <td><input type="checkbox" name="features" value="{{ col }}" aria-label="{{ col }} feature" {% if col in default_features %}checked{% endif %}></td>
+  <tr><td>{{ col }}{% if col in (metadata_columns|default([])) %} <small class="muted">metadata</small>{% endif %}</td><td><code>{{ preview.dtypes[loop.index0] }}</code></td>
+    <td><input type="checkbox" name="features" data-predictor {% if col in (metadata_columns|default([])) %}data-predictor-metadata{% endif %} value="{{ col }}" aria-label="{{ col }} feature" {% if col in default_features %}checked{% endif %}></td>
     <td><input type="checkbox" name="targets" value="{{ col }}" aria-label="{{ col }} target" {% if col in default_targets %}checked{% endif %}></td>
   </tr>{% endfor %}</tbody></table></div>
   <div class="button-row"><button class="button" type="submit">{% if experiment %}Use selected dataset in new revision{% else %}Create experiment with dataset{% endif %}</button></div>
@@ -53,4 +59,3 @@
 </section>{% endif %}
 {% endif %}
 {% endblock %}
-{% block scripts %}<script defer src="{{ url_for(request.blueprint + '.static', filename='ml_lab_experiment_dataset.js') }}"></script>{% endblock %}

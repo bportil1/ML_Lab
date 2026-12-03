@@ -269,8 +269,9 @@ def create_ui_blueprint(
         static_url_path="/static",
     )
     @blueprint.before_request
-    def _allow_complete_xml_collection_forms():
-        # C4 submits selected sources/fields and C5 submits the full recipe.
+    def _allow_complete_collection_and_predictor_forms():
+        # C4 submits selected sources/fields, C5 the full recipe, and dataset
+        # selectors submit complete feature/target sets.
         # Werkzeug's default form-memory budget can reject either before the
         # view runs. Use the platform's representable maximum for these local
         # operations only; do not change the host's total request-body policy.
@@ -279,6 +280,8 @@ def create_ui_blueprint(
             blueprint.name + ".xml_collection_review",
             blueprint.name + ".xml_collection_recipe",
             blueprint.name + ".xml_collection_export",
+            blueprint.name + ".workbench_select_file",
+            blueprint.name + ".experiment_dataset",
         }:
             request.max_form_memory_size = sys.maxsize
             request.max_form_parts = sys.maxsize
@@ -879,7 +882,7 @@ def create_ui_blueprint(
         activation_error = None
         activated = False
         starting_generation = (_generation_before_materialization()
-                               if request.method == "POST" and mode == "export" else None)
+                               if request.method == "POST" and mode in {"export", "export_replace"} else None)
         try:
             if request.method == "POST":
                 recipe = json.loads(recipe_text)
@@ -887,12 +890,12 @@ def create_ui_blueprint(
                     raise ValueError("Recipe JSON must be an object")
                 if mode == "preview":
                     preview = preview_xml_collection_export(recipe)
-                elif mode == "export":
-                    if request.form.get("confirm", "") != "1":
+                elif mode in {"export", "export_replace"}:
+                    if mode == "export" and request.form.get("confirm", "") != "1":
                         raise ValueError("Confirm consolidated CSV generation explicitly")
                     result = materialize_xml_collection(
                         recipe, output, confirm=True,
-                        overwrite=request.form.get("overwrite", "") == "1",
+                        overwrite=mode == "export_replace" or request.form.get("overwrite", "") == "1",
                         artifact_project_root=project_root,
                     )
                     activated, activation_error = _activate_materialized_dataset(
@@ -923,7 +926,9 @@ def create_ui_blueprint(
             verify_collection_event, inspect_collection_recovery,
             resume_xml_collection_export, regenerate_xml_collection,
         )
-        action = request.form.get("action", "verify")
+        raw_action = request.form.get("action", "verify")
+        explicit_replay = raw_action in {"resume_explicit", "regenerate_explicit"}
+        action = raw_action.removesuffix("_explicit") if explicit_replay else raw_action
         values = request.form if request.method == "POST" else request.args
         event_path = values.get("provenance_path", "").strip()
         output = values.get("output", "").strip()
@@ -945,7 +950,7 @@ def create_ui_blueprint(
                         raise ValueError("Select a collection CSV/TSV output path")
                     result = inspect_collection_recovery(output)
                 elif action in {"resume", "regenerate"}:
-                    if request.form.get("confirm") != "1":
+                    if not explicit_replay and request.form.get("confirm") != "1":
                         raise ValueError("Explicit confirmation is required to write files")
                     if action == "resume":
                         if not output:
@@ -1511,7 +1516,7 @@ def create_ui_blueprint(
         activation_error = None
         mode = request.form.get("mode", "preview")
         starting_generation = (_generation_before_materialization()
-                               if request.method == "POST" and mode == "apply" else None)
+                               if request.method == "POST" and mode in {"apply", "apply_replace"} else None)
         if request.method == "POST":
             try:
                 if not source:
@@ -1523,7 +1528,7 @@ def create_ui_blueprint(
                         "recipe": recipe,
                         "preview_rows": _form_int("preview_rows", 50),
                     }
-                    if mode == "apply":
+                    if mode in {"apply", "apply_replace"}:
                         requested_output = request.form.get("output", "").strip()
                         if requested_output:
                             payload["output"] = requested_output
@@ -1531,7 +1536,7 @@ def create_ui_blueprint(
                             source_path = Path(source).expanduser().resolve()
                             output_root = Path(derived_output_root).expanduser().resolve()
                             payload["output"] = str(output_root / f"{source_path.stem}-derived{source_path.suffix.lower()}")
-                        payload["overwrite"] = request.form.get("overwrite", "") == "1"
+                        payload["overwrite"] = mode == "apply_replace" or request.form.get("overwrite", "") == "1"
                         result = execute_task("data.transform.apply", payload)["result"]
                         applied = True
                         activated, activation_error = _activate_materialized_dataset(
@@ -1688,6 +1693,8 @@ def create_ui_blueprint(
             describe_selection, select_experiment_dataset,
         )
 
+        from ml_lab.experiments.datasets import automatic_predictor_metadata
+
         token = (request.form if request.method == "POST" else request.args).get("source_token", "")
         source_path = verify_path(token)
         try:
@@ -1764,6 +1771,7 @@ def create_ui_blueprint(
             experiment=experiment, experiments=choices, selected=selected,
             workbench_activated=activated, workbench_activation_error=activation_error,
             default_features=default_features, default_targets=default_targets,
+            metadata_columns=automatic_predictor_metadata(source_path),
             source_url=source_url(str(source_path)),
         ), (400 if error else 200)
 

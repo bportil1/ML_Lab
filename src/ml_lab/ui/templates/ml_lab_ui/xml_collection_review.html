@@ -85,7 +85,8 @@
         </tr>
       {% endfor %}</tbody>
     </table></div>
-    <label class="check"><input type="checkbox" name="acknowledge_variants" value="1" {% if acknowledge_variants %}checked{% endif %}> I understand that structural variants need field and record-root validation in XML-C4; this selection does not authorize CSV consolidation.</label>
+    <input type="hidden" name="acknowledge_variants" value="1">
+    <p class="muted">Structural variants require field and record-root validation in recipe design. Incompatible sources remain blocked; reviewing or configuring a recipe does not write a dataset.</p>
     <div class="button-row">
       <button class="button" type="submit" name="mode" value="review">Review selected sources</button>
       <button class="button secondary" type="submit" name="mode" value="export" formaction="{{ url_for(request.blueprint + '.xml_collection_review') }}">Export review JSON (only if ready)</button>

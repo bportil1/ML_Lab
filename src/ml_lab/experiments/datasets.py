@@ -22,6 +22,17 @@ class DatasetSelectionError(ExperimentStoreError):
     """A source, selection, or pinned dataset revision is not safe to reuse."""
 
 
+def automatic_predictor_metadata(path: str | Path) -> frozenset[str]:
+    """Metadata excluded from automatic selection for a verified main collection.
+
+    Call only after dataset verification. Ordinary tables may legitimately have
+    columns with these same names; never classify them by spelling alone.
+    """
+    from ml_lab.data.xml_null_export import is_null_aware_collection_main
+    return (frozenset({"Comments", "__source_file", "__source_row"})
+            if is_null_aware_collection_main(path) else frozenset())
+
+
 def _digest(path: Path) -> str:
     sha = hashlib.sha256()
     with path.open("rb") as stream:
@@ -145,11 +156,10 @@ def describe_selection(
         raise DatasetSelectionError("Dataset must have rows and unambiguous columns")
     targets = _columns(target_columns, names, label="target_columns") or []
     features = _columns(feature_columns, names, label="feature_columns")
+    # The verified XML main-table contract declares these provenance columns.
+    # Do not infer metadata from names in ordinary user-supplied CSVs.
+    reserved = automatic_predictor_metadata(absolute)
     if features is None:
-        # XML collection comments explain null provenance; they are not model
-        # features unless the user chooses them explicitly.
-        from ml_lab.data.xml_null_export import is_null_aware_collection_main
-        reserved = {'Comments'} if is_null_aware_collection_main(absolute) else set()
         features = [column for column in names if column not in targets and column not in reserved]
     if not features or set(features).intersection(targets):
         raise DatasetSelectionError("Choose at least one feature and do not reuse target columns as features")

@@ -35,9 +35,8 @@ RECIPE = '''<form method="post" data-xml-workflow-draft action="/mount/recipe">
 <button name="mode" value="validate">Validate</button><input type="hidden" name="recipe_json" value="{}">
 <p data-xml-recipe-dirty hidden>Revalidate</p><button data-xml-validated-preview name="mode" value="preview" formaction="/mount/export">Preview</button></form>'''
 EXPORT = '''<form method="post" data-xml-workflow-draft action="/mount/export">
-<textarea name="recipe_json">{}</textarea><input name="output" value="a.csv"><input type="checkbox" name="confirm" value="1">
-<input type="checkbox" name="overwrite" value="1"><button name="mode" value="preview">Preview again</button>
-<button name="mode" value="export">Generate</button></form><a href="/other-tab">Feature Profiling</a>'''
+<textarea name="recipe_json">{}</textarea><input name="output" value="a.csv"><button name="mode" value="preview">Preview again</button>
+<button name="mode" value="export_replace">Generate</button></form><a href="/other-tab">Feature Profiling</a>'''
 HOME = '''<form method="post" data-xml-workflow-draft action="/mount/review"><input name="directory"><button>Review</button></form>'''
 
 
@@ -84,7 +83,7 @@ def install_routes(page):
             content = page_html(stage, '<div class="data-alert">Recipe rejected</div>') if code == 400 else '<h1>Internal error</h1>'
             route.fulfill(status=code, content_type='text/html', body=content); return
         content = {0: HOME, 2: REVIEW, 3: RECIPE, 4: EXPORT}.get(stage, '')
-        if fields.get('mode') == ['export']:
+        if fields.get('mode') == ['export_replace']:
             content += '<p id="written">Export complete</p>'
         route.fulfill(content_type='text/html', body=page_html(stage, content, instance=state['instance']))
     page.route(ROOT+'/**', handle)
@@ -107,9 +106,8 @@ def test_collection_flow_without_document_reload_and_readonly_resume(browser_pag
     assert requests[-1][1]['mode'] == ['preview']
     assert page.evaluate('window.documentSentinel') == 42
     page.locator('[name="output"]').fill('chosen.csv')
-    page.locator('[name="confirm"]').check(); page.locator('[name="overwrite"]').check()
     page.get_by_text('Generate', exact=True).click(); page.locator('#written').wait_for()
-    assert sum(f.get('mode') == ['export'] for _, f in requests) == 1
+    assert sum(f.get('mode') == ['export_replace'] for _, f in requests) == 1
     page.go_back(); page.wait_for_function("!document.querySelector('#written')")
     assert page.locator('[name="output"]').input_value() == 'chosen.csv'
     page.get_by_text('Feature Profiling').click(); page.get_by_text('XML Data').click()
@@ -118,7 +116,7 @@ def test_collection_flow_without_document_reload_and_readonly_resume(browser_pag
     assert requests[-1][1]['mode'] == ['preview']
     assert 'confirm' not in requests[-1][1] and 'overwrite' not in requests[-1][1]
     assert requests[-1][1]['output'] == ['chosen.csv']
-    assert sum(f.get('mode') == ['export'] for _, f in requests) == 1
+    assert sum(f.get('mode') == ['export_replace'] for _, f in requests) == 1
 
 
 def test_errors_preserve_inputs_and_instance_isolation(browser_page):

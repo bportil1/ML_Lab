@@ -165,8 +165,8 @@
   <div class="xml-field-toolbar">
     <label>Find field <input class="table-search" type="search" placeholder="relative path or attribute" data-xml-field-search></label>
     <button class="button mini secondary" type="button" data-xml-select-identifiers>Select likely IDs</button>
-    <button class="button mini secondary" type="button" data-xml-select-all-fields>Select all</button>
-    <button class="button mini secondary" type="button" data-xml-clear-fields>Clear fields</button>
+    <button class="button mini secondary" type="button" data-xml-select-all-fields>Select all predictors</button>
+    <button class="button mini secondary" type="button" data-xml-clear-fields>Clear selection</button>
   </div>
   <div class="tiny muted" data-xml-field-status></div>
   <div class="table-wrap xml-field-table-wrap">
@@ -245,8 +245,8 @@
           <div class="path-suggestion-menu" data-path-suggestion-menu hidden></div>
         </div>
       </label>
-      <label class="check"><input type="checkbox" data-xml-materialize-overwrite> Explicitly overwrite existing XML extraction artifacts</label>
-      <button class="button" type="button" data-xml-materialize disabled>Create dataset</button>
+      <p class="muted">This action replaces existing extraction artifacts at the selected output path. Source XML remains unchanged.</p>
+      <button class="button" type="button" data-xml-materialize disabled>Create or replace dataset</button>
     </div>
     <div class="tiny muted" data-xml-materialize-status>Confirm the current extraction preview before creating a dataset.</div>
     <div class="xml-materialize-result" data-xml-materialize-result hidden>

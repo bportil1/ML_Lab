@@ -7,7 +7,7 @@
   <p class="eyebrow">XML Data · XML-C5</p>
   <h1>Consolidated XML collection export</h1>
   <p class="lede">The validated recipe flows here from shared-recipe design. Review sampled rows, then explicitly authorize a combined CSV/TSV. You can also paste a saved recipe JSON. Source XML files remain unchanged.</p>
-  <p class="muted">Consolidated exports include a <code>Comments</code> metadata column identifying the XML reason for each null. CSV/TSV uses <code>\N</code> for null and <code>\E</code> for an empty string (literal backslashes are escaped); ML_Lab reimports these values using the checksummed export manifest. Comments are excluded from model features unless explicitly selected.</p>
+  <p class="muted">Consolidated exports include a <code>Comments</code> metadata column identifying the XML reason for each null. CSV/TSV uses <code>\N</code> for null and <code>\E</code> for an empty string (literal backslashes are escaped); ML_Lab reimports these values using the checksummed export manifest. Comments and source provenance columns are excluded from automatic model feature selection unless explicitly selected.</p>
 </div></section>
 {% if error %}<div class="alert data-alert" role="alert">{{ error }}</div>{% endif %}
 <form method="post" data-xml-workflow-draft action="{{ url_for(request.blueprint + '.xml_collection_export') }}">
@@ -22,9 +22,8 @@
     <h2>2. Export destination</h2>
     <label for="xml-c5-output">Output CSV or TSV path</label>
     <input id="xml-c5-output" name="output" value="{{ output }}" required>
-    <label class="check"><input type="checkbox" name="overwrite" value="1"> Replace existing output and related artifacts (rollback attempted on error)</label>
-    <label class="check"><input type="checkbox" name="confirm" value="1"> I approve creating the consolidated dataset, materialization manifest, and authoritative multi-file provenance event</label>
-    <button class="button" type="submit" name="mode" value="export">Generate consolidated dataset</button>
+    <button class="button" type="submit" name="mode" value="export_replace">Generate or replace consolidated dataset</button>
+    <p class="muted">This action writes the dataset, manifest and provenance. Existing output and related artifacts at the destination are replaced if present; rollback is attempted on error. Original XML sources remain unchanged.</p>
   </section>
 </form>
 {% if preview %}

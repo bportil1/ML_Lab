@@ -45,10 +45,15 @@
   <section class="panel">
     <h2>2. Select shared fields</h2>
     <p class="muted">Fields are the canonical union across selected XML sources. Absent paths are assigned null by default; the validated recipe retains the canonical field identity and the reason for source-wide absence. Empty elements and explicit nils remain distinct in null-provenance inspection.</p>
-    <div class="table-wrap"><table class="interactive-table" data-page-size="50">
+    <div class="button-row" data-predictor-controls>
+      <button class="button mini secondary" type="button" data-predictor-action="all">Select all predictors</button>
+      <button class="button mini secondary" type="button" data-predictor-action="clear">Clear selection</button>
+      <span class="muted" data-predictor-count role="status" aria-live="polite"></span>
+    </div>
+    <div class="table-wrap"><table class="interactive-table" data-page-size="50" data-predictor-table>
       <thead><tr><th>Use</th><th>Field / path</th><th>Type</th><th>Present in</th><th>Absent in</th><th>Repeated in</th></tr></thead>
       <tbody>{% for field in catalog.fields %}<tr>
-        <td><input type="checkbox" name="field" value="{{ field.field_id }}" {% if field.field_id in fields %}checked{% endif %} aria-label="Select {{ field.field_id }}"></td>
+        <td><input type="checkbox" name="field" data-predictor value="{{ field.field_id }}" {% if field.field_id in fields %}checked{% endif %} aria-label="Select {{ field.field_id }}"></td>
         <td><code>{{ field.relative_path }}</code></td><td>{{ field.kind }}</td>
         <td>{{ field.present_in|length }}</td><td>{{ field.missing_in|length }}</td><td>{{ field.repeated_in|length }}</td>
       </tr>{% endfor %}</tbody></table></div>
