@@ -6,12 +6,12 @@
   <div>
     <p class="eyebrow">Tabular Data · A1/A2.1</p>
     <h1>Tabular Data: CSV/TSV intake and profiling</h1>
-    <p class="lede">Inspect CSV/TSV files and directories, run tabular profiles with visible status, and browse source tables. XML analysis belongs exclusively in XML Data; cleaning and provenance tools are under Postcollection Utilities.</p>
+    <p class="lede">Inspect CSV/TSV files and directories, run tabular profiles with visible status, and browse source tables. Open a source to inspect, clean, trace or select it for analysis. XML extraction belongs in XML Data.</p>
   </div>
   <span class="badge ready">ready</span>
 </section>
 
-<div class="tip">Tabular inspection and profiling are read-only. Transformations and provenance are available in Postcollection Utilities.</div>
+<div class="tip">Tabular inspection and profiling are read-only. Transformations create derived datasets without changing the original source.</div>
 <section class="panel data-input-panel">
   <form method="post" action="{{ url_for(request.blueprint + '.data_lab') }}">
     <label for="paths"><strong>Files or directories</strong></label>
@@ -39,6 +39,16 @@
       <button class="button" type="submit" formaction="{{ url_for(request.blueprint + '.start_profile_job') }}">Profile data</button>
     </div>
   </form>
+</section>
+
+<section class="panel" id="dataset-actions">
+  <h2>Existing datasets</h2>
+  <p class="muted compact">Open a source from the inventory to work with its actual columns, provenance and experiment selection. For a dataset already on disk, choose an action directly.</p>
+  <div class="button-row">
+    <a class="button secondary" href="{{ url_for(request.blueprint + '.data_transform') }}">Transform and clean</a>
+    <a class="button secondary" href="{{ url_for(request.blueprint + '.data_provenance') }}">Trace provenance</a>
+    <a class="button secondary" href="{{ url_for(request.blueprint + '.data_compare') }}">Compare datasets</a>
+  </div>
 </section>
 
 {% if error %}<div class="alert data-alert">{{ error }}</div>{% endif %}

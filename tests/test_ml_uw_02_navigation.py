@@ -49,10 +49,13 @@ def test_stable_routes_and_prefix(tmp_path):
     home = client.get(start.headers['Location'])
     assert home.status_code == 200
     html = home.get_data(as_text=True)
-    for suffix in ('data', 'data/xml/workbench', 'workbench/postcollection', 'workbench/feature-profiling', 'workbench/representation',
+    for suffix in ('data', 'data/xml/workbench', 'data/transform', 'data/provenance', 'workbench/feature-profiling', 'workbench/representation',
                    'workbench/comparison', 'workbench/general-ml-tools'):
         assert '/tools/ml-lab/' + suffix in html
     assert '/tools/ml-lab/api/workbench/context' in html
+    retired = client.get('/tools/ml-lab/workbench/postcollection')
+    assert retired.status_code == 302
+    assert retired.headers['Location'] == '/tools/ml-lab/data#dataset-actions'
     for route in ('/tools/ml-lab/data', '/tools/ml-lab/data/compare',
                   '/tools/ml-lab/data/transform', '/tools/ml-lab/data/provenance',
                   '/tools/ml-lab/experiments/models',

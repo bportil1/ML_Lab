@@ -22,8 +22,7 @@ def _render(active: str, *, subpanels: bool):
         'sections': [{'id': id, 'label': label, 'url': f'/ml/{id}', 'active': id == active}
                      for id, label in zip(ids, labels)],
         'data_subsections': [{'id': id, 'label': label, 'url': f'/ml/data/{id}', 'active': id == 'xml'}
-                             for id, label in [('tabular','Tabular Data'), ('xml','XML Data'),
-                                               ('postcollection','Post-Collection Utilities')]] if subpanels else [],
+                             for id, label in [('tabular','Tabular Data'), ('xml','XML Data')]] if subpanels else [],
         'active_label': next((label for id, label in zip(ids, labels) if id == active), 'Tools'),
         'links': [{'url':f'/ml/{active}/analysis','label':'Structured uncertainty','current':False}]
                  if active != 'data' else [],
@@ -54,7 +53,7 @@ def test_five_stages_are_linked_and_have_one_readiness_line():
     assert 'class="mlwb-secondary-nav mlwb-data-subsections"' in html
     assert 'class="mlwb-primary-link active"' in html
     assert 'aria-current="page"' in html
-    for text in ('Tabular Data', 'XML Data', 'Post-Collection Utilities'):
+    for text in ('Tabular Data', 'XML Data'):
         assert f'>{text}</a>' in html
     assert html.index('>General ML Tools</a>') < html.index('aria-label="Data subsections"')
 

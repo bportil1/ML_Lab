@@ -4,7 +4,7 @@
 <section class="workspace-head"><div>
   <p class="eyebrow">XML Data · unified XML workflow</p>
   <h1>XML extraction workspace</h1>
-  <p class="lede">Start with one XML source or a directory of related XML files. Single-source and collection workflows live here. The original XML documents are preserved; exported CSV/TSV datasets can be explicitly used in the workbench or processed under Postcollection Utilities.</p>
+  <p class="lede">Start with one XML source or a directory of related XML files. Single-source and collection workflows live here. The original XML documents are preserved; exported CSV/TSV datasets can be opened in Tabular Data for cleaning, comparison and analysis.</p>
 </div></section>
 {% if request.args.get('error') == 'invalid_source' %}
 <div class="alert data-alert" role="alert">Select an existing regular XML file. No extraction was started.</div>
@@ -47,5 +47,6 @@
   <h2>After extraction</h2>
   <p>When a consolidated CSV/TSV is created inside the experiment project, use its <strong>Use consolidated dataset</strong> action to verify and activate it. Activation is explicit: existing experiments are retained, and the same selected dataset becomes available to Feature Profiling, Representation, and Comparison.</p>
   <p class="muted">Collection and single-file analysis remain separate extraction modes, but there is now one entry point and one workbench dataset context for their outputs.</p>
+  <a class="button secondary" href="{{ url_for(request.blueprint + '.data_lab', _anchor='dataset-actions') }}">Work with exported tables</a>
 </section>
 {% endblock %}

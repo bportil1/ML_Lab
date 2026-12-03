@@ -1,4 +1,4 @@
-"""ML-UW-16B: Data remains a primary tab; its three children are nested below all five."""
+"""ML-UW-16B: Data remains a primary tab; its two children are nested below all five."""
 from __future__ import annotations
 
 import ast
@@ -10,7 +10,7 @@ from jinja2 import Environment, FileSystemLoader
 UI = Path(__file__).resolve().parents[1] / "src/ml_lab/ui"
 
 
-def test_five_primary_tabs_three_separate_data_children():
+def test_five_primary_tabs_two_separate_data_children():
     source = (UI / "workbench_navigation.py").read_text(encoding="utf-8")
     tree = ast.parse(source)
     top = {node.targets[0].id: ast.literal_eval(node.value)
@@ -20,7 +20,7 @@ def test_five_primary_tabs_three_separate_data_children():
     assert [key for key, _, _ in top["SECTION_SPEC"]] == [
         "data", "profiling", "representation", "comparison", "tools"]
     assert [label for _, label, _ in top["DATA_SUBSECTIONS"]] == [
-        "Tabular Data", "XML Data", "Post-Collection Utilities"]
+        "Tabular Data", "XML Data"]
     assert {key for key, _, _ in top["DATA_SUBSECTIONS"]}.isdisjoint(
         {key for key, _, _ in top["SECTION_SPEC"]})
     template = (UI / "templates/ml_lab_ui/base.html").read_text(encoding="utf-8")
@@ -43,10 +43,10 @@ def test_data_parent_child_route_classification(tmp_path):
         ("app.xml_collection_inventory", "xml"),
         ("app.xml_collection_recipe", "xml"),
         ("app.xml_collection_export", "xml"),
-        ("app.data_transform", "postcollection"),
-        ("app.data_provenance", "postcollection"),
-        ("app.workbench_postcollection", "postcollection"),
-        ("app.experiment_dataset", "postcollection"),
+        ("app.data_transform", "tabular"),
+        ("app.data_provenance", "tabular"),
+        ("app.workbench_postcollection", "tabular"),
+        ("app.experiment_dataset", "tabular"),
     )
     for route, child in cases:
         assert section_for_request(route, None) == "data"
@@ -67,8 +67,10 @@ def test_nested_sidebar_only_on_data_routes(tmp_path):
     for route, active_child in (
         ("/data", "Tabular Data"),
         ("/data/xml/workbench", "XML Data"),
-        ("/workbench/postcollection", "Post-Collection Utilities"),
         ("/data/xml/collection", "XML Data"),
+        ("/data/transform", "Tabular Data"),
+        ("/data/provenance", "Tabular Data"),
+        ("/data/compare", "Tabular Data"),
     ):
         response = client.get("/pah/ml" + route)
         assert response.status_code == 200, route
@@ -79,12 +81,12 @@ def test_nested_sidebar_only_on_data_routes(tmp_path):
         general = html.index('>General ML Tools</a>', primary)
         nested = html.index('class="mlwb-secondary-nav mlwb-data-subsections"')
         assert general < nested
-        for label in ("Tabular Data", "XML Data", "Post-Collection Utilities"):
+        for label in ("Tabular Data", "XML Data"):
             assert html.index('>' + label + '</a>', nested) > nested
-        assert f'>{active_child}</a>' in html[nested:]
+        assert f'aria-current="page">{active_child}</a>' in html[nested:]
         assert '/pah/ml/data/xml/workbench' in html
-        assert '/pah/ml/workbench/postcollection' in html
-    for route in ("/", "/workbench/feature-profiling", "/workbench/representation",
+        assert '/pah/ml/workbench/postcollection' not in html
+    for route in ("/workbench/feature-profiling", "/workbench/representation",
                   "/workbench/comparison", "/workbench/general-ml-tools"):
         response = client.get('/pah/ml' + route)
         assert response.status_code == 200, route

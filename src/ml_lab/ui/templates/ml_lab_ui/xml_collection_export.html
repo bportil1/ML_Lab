@@ -56,7 +56,13 @@
       <p class="muted">This is a read-only publication receipt, not a second manifest or database entry.</p>
     </div>
   {% endif %}
-  <p><a href="{{ collection_provenance_url }}">Verify provenance / inspect recovery / regenerate</a></p>
+  <div class="button-row">
+    {% if exported_source_url %}<a class="button secondary" href="{{ exported_source_url }}">Open exported table</a>{% endif %}
+    <a class="button secondary" href="{{ collection_provenance_url }}">Verify provenance / inspect recovery / regenerate</a>
+    {% if mlwb_navigation is defined and result.artifact_publication and result.artifact_publication.artifact_id and result.artifact_publication.primary_path %}
+    <a class="button secondary" href="{{ url_for(request.blueprint + '.workbench_artifacts', primary_path=result.artifact_publication.primary_path, artifact_id=result.artifact_publication.artifact_id) }}">Inspect publication</a>
+    {% endif %}
+  </div>
   {% if workbench_activated %}
   <div class="tip" role="status"><strong>Active dataset updated.</strong> This consolidated table is now selected throughout Feature Profiling, Representation, Comparison, and General ML Tools.</div>
   <a class="button" href="{{ url_for(request.blueprint + '.workbench_feature_profiling') }}">Continue to Feature Profiling</a>

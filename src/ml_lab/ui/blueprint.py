@@ -908,6 +908,7 @@ def create_ui_blueprint(
                                                provenance_path=result["provenance"]["path"],
                                                output=result["main_dataset"]["path"])
                                        if result else None),
+            exported_source_url=(source_url(result["main_dataset"]["path"]) if result else None),
             workbench_select_url=(workbench_dataset_url(result["main_dataset"]["path"])
                                   if result else None),
         ), (400 if error else 200)
@@ -1415,7 +1416,7 @@ def create_ui_blueprint(
             lineage=lineage,
             lineage_json=(_pretty(lineage) if lineage is not None else None),
             error=error,
-            data_url=url_for(request.blueprint + ".workbench_postcollection"),
+            data_url=url_for(request.blueprint + ".data_lab", _anchor="dataset-actions"),
         )
 
     @blueprint.get("/api/path-suggestions")
@@ -1571,7 +1572,7 @@ def create_ui_blueprint(
             source_table_error=source_table_error,
             provenance_url=(provenance_url(result["derived"]["path"]) if applied and result else None),
             experiment_url=(experiment_dataset_url(result["derived"]["path"]) if applied and result else None),
-            data_url=url_for(request.blueprint + ".workbench_postcollection"),
+            data_url=url_for(request.blueprint + ".data_lab", _anchor="dataset-actions"),
         )
 
     @blueprint.post("/data/profile/start")

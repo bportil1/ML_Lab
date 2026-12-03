@@ -21,8 +21,7 @@ def test_sidebar_order_and_no_legacy_horizontal_bar():
         ('tools', 'General ML Tools'))]
     assert positions == sorted(positions)
     data_children = [contract.index('("' + key + '", "' + title + '"') for key, title in (
-        ('tabular', 'Tabular Data'), ('xml', 'XML Data'),
-        ('postcollection', 'Post-Collection Utilities'))]
+        ('tabular', 'Tabular Data'), ('xml', 'XML Data'))]
     assert data_children == sorted(data_children)
     assert min(data_children) > max(positions)  # Children never enter primary navigation.
     template = (UI / 'templates' / 'ml_lab_ui' / 'base.html').read_text(encoding='utf-8')

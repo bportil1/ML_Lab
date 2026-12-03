@@ -6,7 +6,7 @@ module; keeping this separate avoids touching its frequently modified routes.
 """
 from __future__ import annotations
 
-from flask import Blueprint, render_template, request, url_for
+from flask import Blueprint, redirect, render_template, request, url_for
 from pathlib import Path
 
 from ml_lab import __version__
@@ -26,7 +26,6 @@ SECTION_SPEC = (
 DATA_SUBSECTIONS = (
     ("tabular", "Tabular Data", "data_lab"),
     ("xml", "XML Data", "xml_workbench"),
-    ("postcollection", "Post-Collection Utilities", "workbench_postcollection"),
 )
 
 
@@ -118,10 +117,6 @@ def data_subsection_for_request(endpoint: str | None) -> str | None:
         return None  # contextual Data option, not a fourth intake subsection
     if name.startswith("xml_"):
         return "xml"
-    if name in {"workbench_postcollection", "data_transform", "data_provenance",
-                "data_compare", "workbench_select_file", "workbench_activate_experiment",
-                "experiment_dataset"}:
-        return "postcollection"
     return "tabular"
 
 
@@ -215,21 +210,8 @@ def install_workbench_navigation(blueprint: Blueprint, *, project_root: Path,
 
     @blueprint.get("/workbench/postcollection")
     def workbench_postcollection():
-        """Read-only entry point for tools operating after dataset collection."""
-        options = (
-            ("Transform and clean", "Operate on an existing CSV/TSV dataset, preserving its original source and recipe provenance.", "data_transform"),
-            ("Trace provenance", "Inspect the provenance chain of derived or consolidated datasets.", "data_provenance"),
-            ("Compare datasets", "Compare existing tabular datasets after ingestion or XML materialization.", "data_compare"),
-            ("Experiment dataset setup", "Bind a dataset to an experiment through the existing configuration workflow.", "experiment_dataset"),
-        )
-        return render_template(
-            "ml_lab_ui/workbench_section.html", version=__version__,
-            section_title="Post-Collection Utilities",
-            section_description="Clean, validate, compare and trace already-collected or XML-extracted tabular datasets without re-running source collection.",
-            cards=[{"title": title, "description": description,
-                    "url": url_for(request.blueprint + "." + endpoint), "status": "Available"}
-                   for title, description, endpoint in options],
-        )
+        """Compatibility for old bookmarks; no separate workflow or writes."""
+        return redirect(url_for(request.blueprint + ".data_lab", _anchor="dataset-actions"))
 
     @blueprint.get("/workbench/general-ml-tools")
     def workbench_general_ml_tools():

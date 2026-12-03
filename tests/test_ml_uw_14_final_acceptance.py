@@ -50,7 +50,7 @@ def test_scientific_sections_and_data_area_split_are_preserved():
     primary = ('Data', 'Feature Profiling', 'Representation', 'Comparison', 'General ML Tools')
     positions = [navigation.index(f'"{label}"') for label in primary]
     assert positions == sorted(positions)
-    secondary = ('Tabular Data', 'XML Data', 'Post-Collection Utilities')
+    secondary = ('Tabular Data', 'XML Data')
     child_positions = [navigation.index(f'"{label}"') for label in secondary]
     assert child_positions == sorted(child_positions)
     assert min(child_positions) > max(positions)

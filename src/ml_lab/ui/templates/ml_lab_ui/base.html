@@ -85,11 +85,10 @@
         {# Legacy direct Blueprint factory: keep equivalent navigation without
            relying on the newer workbench context processor or its routes. #}
         {% set legacy_page = (request.endpoint or '').rsplit('.', 1)[-1] %}
-        {% if legacy_page.startswith('xml_') or legacy_page in ['data_lab', 'source_view', 'matrix_editor', 'data_transform', 'data_provenance', 'data_compare'] %}
+        {% if legacy_page.startswith('xml_') or legacy_page in ['data_lab', 'source_view', 'matrix_editor', 'data_transform', 'data_provenance', 'data_compare', 'experiment_dataset'] %}
           {% set data_subsections = [
-            {'id': 'tabular', 'label': 'Tabular Data', 'url': url_for(request.blueprint + '.data_lab'), 'active': not legacy_page.startswith('xml_') and legacy_page not in ['data_transform', 'data_provenance', 'data_compare']},
-            {'id': 'xml', 'label': 'XML Data', 'url': url_for(request.blueprint + '.xml_workbench'), 'active': legacy_page.startswith('xml_')},
-            {'id': 'postcollection', 'label': 'Post-Collection Utilities', 'url': url_for(request.blueprint + '.data_transform'), 'active': legacy_page in ['data_transform', 'data_provenance', 'data_compare']}
+            {'id': 'tabular', 'label': 'Tabular Data', 'url': url_for(request.blueprint + '.data_lab'), 'active': not legacy_page.startswith('xml_')},
+            {'id': 'xml', 'label': 'XML Data', 'url': url_for(request.blueprint + '.xml_workbench'), 'active': legacy_page.startswith('xml_')}
           ] %}
         {% else %}
           {% set data_subsections = [] %}
