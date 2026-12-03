@@ -249,6 +249,14 @@ class ExperimentStore:
                         PRIMARY KEY (instance_id, dataset_sha256, cache_key)
                     )"""
                 )
+            if version in (0, 1, 2, 3):
+                # Optional v3-compatible UI pointer. No dataset bytes or new registry.
+                db.execute("""CREATE TABLE IF NOT EXISTS workbench_structured_view (
+                    instance_id TEXT PRIMARY KEY REFERENCES workbench_instances(instance_id) ON DELETE CASCADE,
+                    generation INTEGER NOT NULL,
+                    mode TEXT NOT NULL CHECK(mode IN ('active','manual','cleared')),
+                    selection_json TEXT NOT NULL
+                )""")
             # Refuse future versions and do not guess schemas.
 
     @property

@@ -15,7 +15,7 @@
   <p><strong>{{ updated.active_dataset.path }}</strong> · {{ updated.active_dataset.rows }} rows · {{ updated.active_dataset.columns }} columns</p>
   <p>Instance generation {{ updated.generation }} · experiment {{ updated.experiment_id }} · revision {{ updated.experiment_revision }}</p>
   <div class="button-row">
-    <a class="button" href="{{ url_for(request.blueprint + '.workbench_feature_profiling') }}">Continue to Feature Profiling</a>
+    <a class="button" href="{{ url_for(request.blueprint + '.workbench_feature_profiling') }}">Continue to Feature Profiling</a> <a class="button secondary" href="{{ url_for(request.blueprint + '.workbench_structured', section='data', use_active='1') }}">Continue to Structural Uncertainty</a>
     <a class="button secondary" href="{{ url_for(request.blueprint + '.workbench_representation') }}">Representation</a>
     <a class="button secondary" href="{{ url_for(request.blueprint + '.workbench_comparison') }}">Comparison</a>
   </div>

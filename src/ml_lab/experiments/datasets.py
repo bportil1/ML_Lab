@@ -164,7 +164,7 @@ def describe_selection(
     if not features or set(features).intersection(targets):
         raise DatasetSelectionError("Choose at least one feature and do not reuse target columns as features")
     lineage = _lineage(store, absolute, identity)
-    return {
+    selection = {
         "schema": _SELECTION_SCHEMA,
         "path": relative,
         "dataset_id": identity["dataset_id"],
@@ -178,6 +178,14 @@ def describe_selection(
         "target_columns": targets,
         "provenance": lineage,
     }
+
+    # Pin the companion manifest independently of the main table and C6 event.
+    selection['collection_manifest'] = None
+    manifest = Path(str(absolute) + '.collection.json')
+    if manifest.exists() or manifest.is_symlink():
+        companion, companion_relative = _project_file(store, manifest)
+        selection['collection_manifest'] = {'path': companion_relative, 'sha256': _digest(companion)}
+    return selection
 
 
 def verify_selection(store: ExperimentStore, selection: Mapping[str, Any]) -> dict[str, Any]:
@@ -196,6 +204,10 @@ def verify_selection(store: ExperimentStore, selection: Mapping[str, Any]) -> di
         if isinstance(exc, DatasetSelectionError):
             raise
         raise DatasetSelectionError("Selected dataset is unavailable or unreadable") from exc
+    # Historical selections predate the companion fingerprint. Preserve them
+    # without mutating archived revisions; new activations can pin the manifest.
+    if 'collection_manifest' not in selection:
+        updated.pop('collection_manifest', None)
     if dict(selection) != updated:
         raise DatasetSelectionError("Selected dataset, schema, or provenance has changed; select a new revision")
     return updated

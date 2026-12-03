@@ -281,6 +281,7 @@ def create_ui_blueprint(
             blueprint.name + ".xml_collection_recipe",
             blueprint.name + ".xml_collection_export",
             blueprint.name + ".workbench_select_file",
+            blueprint.name + ".workbench_structured",
             blueprint.name + ".experiment_dataset",
         }:
             request.max_form_memory_size = sys.maxsize

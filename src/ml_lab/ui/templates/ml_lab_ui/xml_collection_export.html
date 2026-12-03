@@ -64,7 +64,7 @@
   </div>
   {% if workbench_activated %}
   <div class="tip" role="status"><strong>Active dataset updated.</strong> This consolidated table is now selected throughout Feature Profiling, Representation, Comparison, and General ML Tools.</div>
-  <a class="button" href="{{ url_for(request.blueprint + '.workbench_feature_profiling') }}">Continue to Feature Profiling</a>
+  <a class="button" href="{{ url_for(request.blueprint + '.workbench_feature_profiling') }}">Continue to Feature Profiling</a> <a class="button secondary" href="{{ url_for(request.blueprint + '.workbench_structured', section='data', use_active='1') }}">Continue to Structural Uncertainty</a>
   {% elif workbench_activation_error %}
   <div class="alert" role="alert">Dataset generated, but workbench selection was not updated: {{ workbench_activation_error }}</div>
   {% endif %}

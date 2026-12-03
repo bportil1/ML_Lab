@@ -9,6 +9,9 @@
   function markStaleForms(context) {
     const generation = context && context.generation;
     const active = context && context.status === 'ready' ? context.active_dataset : null;
+    document.querySelectorAll('[data-mlwb-structured-view-generation]').forEach(banner => {
+      banner.hidden = String(generation) === banner.dataset.mlwbStructuredViewGeneration;
+    });
     const forms = document.querySelectorAll('form input[name="expected_generation"]');
     forms.forEach(input => {
       const form = input.form;
@@ -57,7 +60,14 @@
           const dataset = context.active_dataset;
           const source = typeof dataset.path === 'string' ? dataset.path : '';
           const name = source.split(/[\\/]/).filter(Boolean).pop();
-          node.textContent = 'Active dataset: ' + (name || 'selected') + ' · rev ' + context.experiment_revision;
+          const logical = context.logical_dataset;
+          const structure = logical?.structural_status;
+          const description = structure === 'verified_collection' ? ' · XML collection / main rows'
+            : structure === 'unavailable' ? ' · hierarchy unavailable'
+            : structure === 'flat_table' ? ' · table rows' : '';
+          node.textContent = 'Active dataset: ' + (name || 'selected') + ' · rev ' + context.experiment_revision + description;
+          node.title = source + (logical?.manifest_path ? ' · ' + logical.manifest_path : '') +
+            (logical?.error ? ' · ' + logical.error : '');
         } else if (status === 'stale') {
           node.textContent = 'Active dataset unavailable — source changed; reselect in Data';
         } else {

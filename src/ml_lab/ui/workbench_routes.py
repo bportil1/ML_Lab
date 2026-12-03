@@ -33,7 +33,7 @@ def install_workbench_routes(
         )
 
         store = store if store is not None else ExperimentStore(project_root)
-        identifier = request.cookies.get(cookie_name, "")
+        identifier = getattr(g, "ml_lab_workbench_instance_id", None) or request.cookies.get(cookie_name, "")
         try:
             context = get_workbench_instance(store, identifier)
         except WorkbenchInstanceNotFound:
@@ -58,7 +58,7 @@ def install_workbench_routes(
             raise WorkbenchConflict("The active dataset changed during export; use the selection link to choose this output")
         selected = describe_selection(store, path)
         active = current.get("active_dataset")
-        if active and all(active[key] == selected[key] for key in
+        if active and active.get("collection_manifest") == selected.get("collection_manifest") and all(active[key] == selected[key] for key in
                           ("path", "dataset_id", "sha256", "provenance", "column_names")):
             # Preserve an intentionally customized feature/target selection
             # when the output identity and provenance have not changed.
@@ -108,7 +108,9 @@ def install_workbench_routes(
     @blueprint.get("/api/workbench/context")
     def workbench_context_api():
         """Get the active pinned dataset, revalidating its source before use."""
-        return jsonify(workbench_context())
+        from .active_logical_dataset import logical_summary
+        context = workbench_context()
+        return jsonify({**context, "logical_dataset": logical_summary(project_root, context)})
 
     @blueprint.get("/api/workbench/preflight")
     def workbench_preflight_api():

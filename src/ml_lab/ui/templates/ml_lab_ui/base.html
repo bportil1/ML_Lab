@@ -32,6 +32,7 @@
           data-mlwb-context-url="{{ url_for(request.blueprint + '.workbench_context_api') }}">
       Active dataset: checking…
     </span>
+    <a class="button mini secondary" href="{{ url_for(request.blueprint + '.data_lab') }}">Change dataset</a>
     {% else %}<span class="mlwb-dataset-status">Dataset context unavailable in legacy UI</span>{% endif %}
 
     <span class="mode">local · optional UI</span>

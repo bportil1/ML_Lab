@@ -29,7 +29,7 @@
   <p class="tiny muted">The source and its lineage have been verified. Changing the active selection affects this browser workbench instance only; training runs and existing model configurations are not changed. Another tab may change this workbench generation, in which case confirmation must be repeated.</p>
   {% if context.experiment_id == experiment.experiment_id and context.experiment_revision == experiment.revision %}
     <p class="tiny muted">This revision is already active. Confirming it is unnecessary.</p>
-    <a class="button" href="{{ url_for(request.blueprint + '.workbench_feature_profiling') }}">Continue to Feature Profiling</a>
+    <a class="button" href="{{ url_for(request.blueprint + '.workbench_feature_profiling') }}">Continue to Feature Profiling</a> <a class="button secondary" href="{{ url_for(request.blueprint + '.workbench_structured', section='data', use_active='1') }}">Continue to Structural Uncertainty</a>
   {% else %}
   <form method="post" action="{{ url_for(request.blueprint + '.workbench_activate_experiment') }}">
     <input type="hidden" name="experiment_id" value="{{ experiment.experiment_id }}">
