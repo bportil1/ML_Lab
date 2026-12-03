@@ -299,6 +299,9 @@ def create_ui_blueprint(
         return {
             "workspace_tools": tool_records(),
             "workspace_scope": project_scope(project_root, blueprint.name),
+            # Per registered instance, not just per project path. A restart
+            # invalidates browser drafts; no browser state grants authorization.
+            "xml_workflow_instance": hashlib.sha256(token_secret).hexdigest(),
             "workspace_active_tool": active_tool(own_endpoint, request.args.get("family")),
         }
 

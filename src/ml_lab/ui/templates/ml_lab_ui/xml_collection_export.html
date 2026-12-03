@@ -10,7 +10,7 @@
   <p class="muted">Consolidated exports include a <code>Comments</code> metadata column identifying the XML reason for each null. CSV/TSV uses <code>\N</code> for null and <code>\E</code> for an empty string (literal backslashes are escaped); ML_Lab reimports these values using the checksummed export manifest. Comments are excluded from model features unless explicitly selected.</p>
 </div></section>
 {% if error %}<div class="alert data-alert" role="alert">{{ error }}</div>{% endif %}
-<form method="post" action="{{ url_for(request.blueprint + '.xml_collection_export') }}">
+<form method="post" data-xml-workflow-draft action="{{ url_for(request.blueprint + '.xml_collection_export') }}">
   <section class="panel">
     <h2>1. Load validated XML-C4 recipe</h2>
     <label for="xml-c5-recipe">Shared recipe JSON (exported from XML-C4)</label>

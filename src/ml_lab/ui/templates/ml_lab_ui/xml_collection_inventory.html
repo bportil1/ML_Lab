@@ -10,7 +10,7 @@
   <p class="lede">Analyze a directory of XML files as a collection. Discover sources, compare normalized structure, identify candidate groups, then continue through review, shared-recipe validation, combined preview, and consolidated CSV/TSV export.</p>
 </div></section>
 <section class="panel data-input-panel">
-  <form method="post">
+  <form method="post" data-xml-workflow-draft>
     <label for="xml-collection-directory"><strong>XML directory</strong></label>
     <div class="path-input-shell" data-path-input>
       <input id="xml-collection-directory" type="text" name="directory" value="{{ directory }}" placeholder="/path/to/xml_collection" data-path-autocomplete data-path-kind="directory" data-path-suggestions-url="{{ url_for(request.blueprint + '.path_suggestions') }}" autocomplete="off">
@@ -75,7 +75,17 @@
       <td>{{ group.shared_record_root_candidates|join(', ') or 'Review needed' }}</td>
       <td>
         <button class="button mini secondary" type="button" data-xml-open-group="{{ group.group_id }}">View structure</button>
-        <a class="button mini secondary" href="{{ url_for(request.blueprint + '.xml_collection_review', directory=directory, recursive=('1' if recursive else '0'), include_hidden=('1' if include_hidden else '0'), include_glob=include_glob, exclude_glob=exclude_glob, max_files=max_files, min_shared_fraction=minimum_similarity) }}">Review collection</a>
+        <form method="post" action="{{ url_for(request.blueprint + '.xml_collection_review') }}" class="inline-form">
+          <input type="hidden" name="mode" value="inspect">
+          <input type="hidden" name="directory" value="{{ directory }}">
+          <input type="hidden" name="include_glob" value="{{ include_glob }}">
+          <input type="hidden" name="exclude_glob" value="{{ exclude_glob }}">
+          <input type="hidden" name="max_files" value="{{ max_files if max_files is not none else '' }}">
+          <input type="hidden" name="min_shared_fraction" value="{{ minimum_similarity }}">
+          {% if recursive %}<input type="hidden" name="recursive" value="1">{% endif %}
+          {% if include_hidden %}<input type="hidden" name="include_hidden" value="1">{% endif %}
+          <button class="button mini secondary" type="submit">Review collection</button>
+        </form>
         {% if group.members|length > 1 and group.classification != "review_required" %}
         <form method="post" action="{{ url_for(request.blueprint + '.xml_collection_recipe') }}" class="inline-form">
           <input type="hidden" name="directory" value="{{ directory }}">
@@ -94,7 +104,17 @@
       </td></tr>
     {% endfor %}</tbody>
   </table></div>
-  <div class="button-row"><a class="button" href="{{ url_for(request.blueprint + '.xml_collection_review', directory=directory, recursive=('1' if recursive else '0'), include_hidden=('1' if include_hidden else '0'), include_glob=include_glob, exclude_glob=exclude_glob, max_files=max_files, min_shared_fraction=minimum_similarity) }}">Continue to compatibility review</a></div>
+  <div class="button-row"><form method="post" action="{{ url_for(request.blueprint + '.xml_collection_review') }}" class="inline-form">
+          <input type="hidden" name="mode" value="inspect">
+          <input type="hidden" name="directory" value="{{ directory }}">
+          <input type="hidden" name="include_glob" value="{{ include_glob }}">
+          <input type="hidden" name="exclude_glob" value="{{ exclude_glob }}">
+          <input type="hidden" name="max_files" value="{{ max_files if max_files is not none else '' }}">
+          <input type="hidden" name="min_shared_fraction" value="{{ minimum_similarity }}">
+          {% if recursive %}<input type="hidden" name="recursive" value="1">{% endif %}
+          {% if include_hidden %}<input type="hidden" name="include_hidden" value="1">{% endif %}
+          <button class="button" type="submit">Continue to compatibility review</button>
+        </form></div>
 </section>
 {% if comparison.union_structure and comparison.union_structure.groups %}
 <section class="panel inventory-panel xml-group-viewer" data-xml-group-viewer id="xml-group-structure">

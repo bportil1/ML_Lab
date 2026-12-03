@@ -24,7 +24,7 @@
 <section class="panel">
   <h2>XML collection</h2>
   <p>Compare a directory of XML sources, choose a structural group, build one shared extraction recipe, preview combined records, and explicitly export CSV/TSV.</p>
-  <form method="post" action="{{ url_for(request.blueprint + '.xml_collection_review') }}">
+  <form method="post" data-xml-workflow-draft action="{{ url_for(request.blueprint + '.xml_collection_review') }}">
     <input type="hidden" name="mode" value="inspect">
     <label for="xml-collection-root">XML directory</label>
     <div class="path-input-shell" data-path-input>

@@ -74,6 +74,7 @@
   }
 
   refreshContext();
+  document.addEventListener('mlwb:xml-view', refreshContext);
   window.addEventListener('pageshow', refreshContext);
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') refreshContext();

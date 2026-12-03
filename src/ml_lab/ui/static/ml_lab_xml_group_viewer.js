@@ -180,8 +180,11 @@
       decodedSegment, compactQName, namespaceFor, rootOf };
   }
   if (typeof document === "undefined") return;
+  const mounted = new WeakSet();
+  function mountCurrentView() {
   const json = document.querySelector("[data-xml-group-union]");
-  if (!json) return;
+  if (!json || mounted.has(json)) return;
+  mounted.add(json);
   let union;
   try { union = JSON.parse(json.textContent || "{}"); }
   catch (_error) {
@@ -411,4 +414,7 @@
       });
     }
   }
+  }
+  mountCurrentView();
+  document.addEventListener("mlwb:xml-view", mountCurrentView);
 })();

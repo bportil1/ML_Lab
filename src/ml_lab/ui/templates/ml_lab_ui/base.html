@@ -14,6 +14,9 @@
   <script defer src="{{ url_for(request.blueprint + '.static', filename='ml_lab_pypique_preflight.js') }}"></script>
   <script defer src="{{ url_for(request.blueprint + '.static', filename='ml_lab_path_input.js') }}"></script>
   <script defer src="{{ url_for(request.blueprint + '.static', filename='ml_lab_workbench_context.js') }}"></script>
+  {% if xml_workflow_instance is defined %}
+  <script defer src="{{ url_for(request.blueprint + '.static', filename='ml_lab_xml_workflow.js') }}"></script>
+  {% endif %}
   {% block styles %}{% endblock %}
 </head>
 <body class="pah-module mlwb-page" data-pah-module-root data-workspace-scope="{{ workspace_scope }}" data-workspace-current="{{ workspace_active_tool }}" data-workspace-context-url="{{ url_for(request.blueprint + '.workspace_context') }}">
@@ -140,6 +143,13 @@
       {% endif %}
     </aside>
     <main class="shell mlwb-main scientific-workspace-main" id="mlwb-main" tabindex="-1">
+      {% if xml_workflow_instance is defined and request.endpoint in [request.blueprint + '.xml_workbench', request.blueprint + '.xml_collection_inventory', request.blueprint + '.xml_collection_review', request.blueprint + '.xml_collection_recipe', request.blueprint + '.xml_collection_export', request.blueprint + '.xml_collection_provenance'] %}
+      <div data-xml-workflow data-instance="{{ xml_workflow_instance }}"
+           data-stage="{{ request.endpoint.rsplit('.', 1)[-1] }}"
+           data-routes='{{ [url_for(request.blueprint + '.xml_workbench'), url_for(request.blueprint + '.xml_collection_inventory'), url_for(request.blueprint + '.xml_collection_review'), url_for(request.blueprint + '.xml_collection_recipe'), url_for(request.blueprint + '.xml_collection_export'), url_for(request.blueprint + '.xml_collection_provenance')]|tojson }}'
+           data-viewer-url="{{ url_for(request.blueprint + '.static', filename='ml_lab_xml_group_viewer.js') }}">
+      </div>
+      {% endif %}
       {% block content %}{% endblock %}
     </main>
   </div>

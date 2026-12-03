@@ -9,7 +9,7 @@
   <p class="lede">Verify recorded source/output hashes, inspect recovery checkpoints, or explicitly replay a validated extraction. A checkpoint never certifies an incomplete dataset.</p>
 </div></section>
 {% if error %}<div class="alert data-alert" role="alert">{{ error }}</div>{% endif %}
-<form method="post" action="{{ url_for(request.blueprint + '.xml_collection_provenance') }}">
+<form method="post" data-xml-workflow-draft action="{{ url_for(request.blueprint + '.xml_collection_provenance') }}">
   <section class="panel">
     <h2>Local audit or replay</h2>
     <label for="c6-event">Authoritative .provenance.json path (verify or regenerate)</label>

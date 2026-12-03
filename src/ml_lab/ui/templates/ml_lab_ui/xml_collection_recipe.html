@@ -20,7 +20,7 @@
   <div class="table-wrap"><table class="interactive-table" data-page-size="25"><thead><tr><th>Source</th><th>SHA-256 fingerprint</th></tr></thead>
   <tbody>{% for source in catalog.selected_sources %}<tr><td>{{ source }}</td><td><code>{{ catalog.source_fingerprints[source] }}</code></td></tr>{% endfor %}</tbody></table></div>
 </section>
-<form method="post" action="{{ url_for(request.blueprint + '.xml_collection_recipe') }}">
+<form method="post" data-xml-workflow-draft action="{{ url_for(request.blueprint + '.xml_collection_recipe') }}">
   <input type="hidden" name="directory" value="{{ directory }}">
   <input type="hidden" name="include_glob" value="{{ include_glob }}">
   <input type="hidden" name="exclude_glob" value="{{ exclude_glob }}">
@@ -93,8 +93,9 @@
     {% for warning in recipe.warnings %}<p class="muted">{{ warning }}</p>{% endfor %}
     <p class="muted">A validated recipe can now be previewed across <strong>all {{ catalog.selected_sources|length }} selected XML files</strong> before one consolidated dataset is written.</p>
     {% if recipe.structural_recipe_validated %}
+    <p class="muted" data-xml-recipe-dirty hidden>Recipe settings changed. Validate again before previewing.</p>
     <input type="hidden" name="recipe_json" value='{{ recipe|tojson }}'>
-    <button class="button" type="submit" name="mode" value="preview" formaction="{{ url_for(request.blueprint + '.xml_collection_export') }}">Preview consolidated dataset</button>
+    <button data-xml-validated-preview class="button" type="submit" name="mode" value="preview" formaction="{{ url_for(request.blueprint + '.xml_collection_export') }}">Preview consolidated dataset</button>
     {% else %}
     <a class="button secondary" href="{{ url_for(request.blueprint + '.xml_collection_export') }}">Open consolidated export</a>
     {% endif %}

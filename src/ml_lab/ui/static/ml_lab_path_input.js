@@ -26,10 +26,13 @@
     writeRecent(recent);
   };
 
+  const mounted = new WeakSet();
   const initPathInput = (input) => {
+    if (mounted.has(input)) return;
     const shell = input.closest("[data-path-input]");
     const menu = shell && shell.querySelector("[data-path-suggestion-menu]");
     if (!shell || !menu) return;
+    mounted.add(input);
 
     const endpoint = input.dataset.pathSuggestionsUrl;
     const kind = input.dataset.pathKind || "either";
@@ -175,16 +178,18 @@
     });
   };
 
-  document.querySelectorAll("[data-path-autocomplete]").forEach(initPathInput);
-  document.querySelectorAll("form").forEach((form) => {
-    form.addEventListener("submit", () => {
-      form.querySelectorAll("[data-path-autocomplete]").forEach((input) => {
-        if (input.dataset.pathMultiline === "true") {
-          input.value.split(/\r?\n/).map((value) => value.trim()).filter(Boolean).forEach(remember);
-        } else {
-          remember(input.value);
-        }
-      });
+  const scan = () => document.querySelectorAll("[data-path-autocomplete]").forEach(initPathInput);
+  scan();
+  document.addEventListener("mlwb:xml-view", scan);
+  document.addEventListener("submit", (event) => {
+    const form = event.target;
+    if (!(form instanceof HTMLFormElement)) return;
+    form.querySelectorAll("[data-path-autocomplete]").forEach((input) => {
+      if (input.dataset.pathMultiline === "true") {
+        input.value.split(/\r?\n/).map((value) => value.trim()).filter(Boolean).forEach(remember);
+      } else {
+        remember(input.value);
+      }
     });
   });
 })();

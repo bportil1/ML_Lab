@@ -9,7 +9,7 @@
   <p class="lede">Inspect structural groups, variants, conflicts, and failed files, then choose the XML sources that should share one extraction recipe. A successful review can continue directly to shared-recipe design and consolidated export.</p>
 </div></section>
 <section class="panel data-input-panel">
-  <form method="post" action="{{ url_for(request.blueprint + '.xml_collection_review') }}">
+  <form method="post" data-xml-workflow-draft action="{{ url_for(request.blueprint + '.xml_collection_review') }}">
     <input type="hidden" name="mode" value="inspect">
     <label for="xml-review-directory"><strong>XML directory</strong></label>
     <div class="path-input-shell" data-path-input>
@@ -64,7 +64,7 @@
 <section class="panel inventory-panel">
   <h2>Choose collection membership</h2>
   <p class="muted">Only analyzed files can be included. Review the pairwise evidence below. Incompatible pairs block the proposed collection; variant pairs require acknowledgment. No selection is automatically approved for merging.</p>
-  <form method="post" action="{{ url_for(request.blueprint + '.xml_collection_review') }}">
+  <form method="post" data-xml-workflow-draft action="{{ url_for(request.blueprint + '.xml_collection_review') }}">
     <input type="hidden" name="directory" value="{{ directory }}">
     <input type="hidden" name="include_glob" value="{{ include_glob }}">
     <input type="hidden" name="exclude_glob" value="{{ exclude_glob }}">

@@ -441,3 +441,12 @@ body.mlwb-hia-popout .mlwb-shared-graph [data-graph-surface] { min-height: 65vh;
 .mlwb-hia-factorization label:has(input[type="checkbox"]) { display: flex; align-items: flex-start; gap: .6rem; }
 .mlwb-hia-factorization textarea { width: 100%; max-width: 100%; box-sizing: border-box; }
 .mlwb-hia-factorization [hidden] { display: none !important; }
+
+/* WCS-02: keep operation feedback visible while reviewing long XML tables. */
+.mlwb-xml-operation-status {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  overflow-wrap: anywhere;
+}
+.mlwb-xml-operation-status[hidden] { display: none; }
