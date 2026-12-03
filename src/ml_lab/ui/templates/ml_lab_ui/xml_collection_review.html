@@ -8,7 +8,7 @@
   <h1>XML collection compatibility review</h1>
   <p class="lede">Inspect structural groups, variants, conflicts, and failed files, then choose the XML sources that should share one extraction recipe. A successful review can continue directly to shared-recipe design and consolidated export.</p>
 </div></section>
-<section class="panel data-input-panel">
+<section class="panel data-input-panel" data-mlwb-fold="xml_collection_review.panel.1" data-mlwb-fold-label="Select XML collection">
   <form method="post" data-xml-workflow-draft action="{{ url_for(request.blueprint + '.xml_collection_review') }}">
     <input type="hidden" name="mode" value="inspect">
     <label for="xml-review-directory"><strong>XML directory</strong></label>
@@ -35,7 +35,7 @@
   <div class="metric"><strong>{{ report.summary.group_count }}</strong><span>Candidate groups</span></div>
   <div class="metric"><strong>{{ report.summary.pair_count }}</strong><span>Compared pairs</span></div>
 </section>
-<section class="panel inventory-panel">
+<section class="panel inventory-panel" data-mlwb-fold="xml_collection_review.panel.2">
   <h2>Candidate structure groups</h2>
   <p class="muted">Groups are conservative C2 candidates. Exact structures may group directly; compatible variants remain evidence that must be explicitly reviewed before one extraction recipe is applied.</p>
   <div class="table-wrap"><table class="interactive-table" data-page-size="25">
@@ -61,7 +61,7 @@
     {% endfor %}</tbody>
   </table></div>
 </section>
-<section class="panel inventory-panel">
+<section class="panel inventory-panel" data-mlwb-fold="xml_collection_review.panel.3">
   <h2>Choose collection membership</h2>
   <p class="muted">Only analyzed files can be included. Review the pairwise evidence below. Incompatible pairs block the proposed collection; variant pairs require acknowledgment. No selection is automatically approved for merging.</p>
   <form method="post" data-xml-workflow-draft action="{{ url_for(request.blueprint + '.xml_collection_review') }}">
@@ -95,15 +95,15 @@
   </form>
 </section>
 {% if review %}
-<section class="panel inventory-panel">
+<section class="panel inventory-panel" data-mlwb-fold="xml_collection_review.panel.4">
   <h2>Selection review: {{ review.status|replace('_', ' ') }}</h2>
   <p>{{ review.summary.selected_count }} selected · {{ review.summary.exact_pair_count }} exact pairs · {{ review.summary.variant_pair_count }} variant pairs · {{ review.summary.incompatible_pair_count }} incompatible pairs</p>
   {% if review.blocking_reasons %}<div class="alert" role="alert">{% for reason in review.blocking_reasons %}<p>{{ reason }}</p>{% endfor %}</div>{% endif %}
   {% if review.status == 'ready_for_recipe_design' %}<div class="tip">Selection can proceed to shared-recipe design in XML-C4. No extraction recipe has been validated and no merge is authorized.</div>{% endif %}
-  <details class="json-details"><summary><strong>Read-only selection and pairwise evidence</strong></summary><pre>{{ review|tojson(indent=2) }}</pre></details>
+  <details class="json-details" data-mlwb-disclosure="xml_collection_review.details.1"><summary><strong>Read-only selection and pairwise evidence</strong></summary><pre>{{ review|tojson(indent=2) }}</pre></details>
 </section>
 {% endif %}
-<section class="panel inventory-panel">
+<section class="panel inventory-panel" data-mlwb-fold="xml_collection_review.panel.5">
   <h2>Pairwise structural evidence</h2>
   <p class="muted">Similarity compares observed element paths; it does not validate field types or cardinality transformations. Showing all {{ report.pairs|length }} pairs.</p>
   <div class="table-wrap"><table class="interactive-table" data-page-size="25">
@@ -121,6 +121,6 @@
     {% endfor %}</tbody>
   </table></div>
 </section>
-<details class="panel json-details"><summary><strong>Complete structural comparison report</strong></summary><pre>{{ report|tojson(indent=2) }}</pre></details>
+<details class="panel json-details" data-mlwb-disclosure="xml_collection_review.details.2"><summary><strong>Complete structural comparison report</strong></summary><pre>{{ report|tojson(indent=2) }}</pre></details>
 {% endif %}
 {% endblock %}

@@ -13,7 +13,7 @@
 <div class="tip">Preview runs the complete transformation so global operations such as scaling, duplicate removal, and IQR handling use the same semantics as Apply. Only the displayed preview rows are truncated.</div>
 
 <form method="post" class="transform-form">
-<section class="panel transform-source-panel">
+<section class="panel transform-source-panel" data-mlwb-fold="transform.panel.1">
   <h2>1. Source & output</h2>
   <div class="field-grid">
     <label>Source CSV/TSV
@@ -53,7 +53,7 @@
 </details>
 
 {% if source_table %}
-<section class="panel transform-sheet-panel" data-transform-sheet>
+<section class="panel transform-sheet-panel" data-transform-sheet data-mlwb-fold="transform.panel.2">
   <div class="section-head transform-sheet-head">
     <div>
       <h2>Dataset workspace</h2>
@@ -103,24 +103,24 @@
     <div class="transform-column-action-body">
       <div class="sheet-selected-columns" data-sheet-selected-columns></div>
 
-      <details open class="sheet-action-group"><summary><strong>Scale</strong></summary><div class="sheet-action-controls">
+      <details open class="sheet-action-group" data-mlwb-disclosure="transform.details.1"><summary><strong>Scale</strong></summary><div class="sheet-action-controls">
         <select class="table-select" data-sheet-scale-method><option value="standard">standard</option><option value="minmax">min-max</option><option value="robust">robust</option></select>
         <button class="button mini" type="button" data-sheet-apply-action="scale">Add / update scale step</button>
       </div></details>
 
-      <details class="sheet-action-group"><summary><strong>Change type</strong></summary><div class="sheet-action-controls">
+      <details class="sheet-action-group" data-mlwb-disclosure="transform.details.2"><summary><strong>Change type</strong></summary><div class="sheet-action-controls">
         <select class="table-select" data-sheet-type><option value="string">string</option><option value="integer">integer</option><option value="float">float</option><option value="boolean">boolean</option><option value="datetime">datetime</option><option value="category">category</option></select>
         <button class="button mini" type="button" data-sheet-apply-action="type">Add / update type override</button>
       </div></details>
 
-      <details class="sheet-action-group"><summary><strong>Missing values & strings</strong></summary><div class="sheet-action-controls wrap">
+      <details class="sheet-action-group" data-mlwb-disclosure="transform.details.3"><summary><strong>Missing values & strings</strong></summary><div class="sheet-action-controls wrap">
         <button class="button mini secondary" type="button" data-sheet-apply-action="drop-missing">Drop rows missing selected</button>
         <select class="table-select" data-sheet-clean-case><option value="preserve">preserve case</option><option value="lower">lowercase</option><option value="upper">UPPERCASE</option></select>
         <label class="check inline-check"><input type="checkbox" data-sheet-collapse-whitespace> collapse whitespace</label>
         <button class="button mini secondary" type="button" data-sheet-apply-action="clean">Clean selected strings</button>
       </div></details>
 
-      <details class="sheet-action-group"><summary><strong>Encode & outliers</strong></summary><div class="sheet-action-controls wrap">
+      <details class="sheet-action-group" data-mlwb-disclosure="transform.details.4"><summary><strong>Encode & outliers</strong></summary><div class="sheet-action-controls wrap">
         <button class="button mini secondary" type="button" data-sheet-apply-action="encode">One-hot encode selected</button>
         <select class="table-select" data-sheet-outlier-method><option value="clip_iqr">clip to IQR fences</option><option value="drop_iqr">drop outlier rows</option></select>
         <input class="small-input" type="number" min="0.1" step="0.1" value="1.5" data-sheet-outlier-multiplier>
@@ -142,7 +142,7 @@
 </dialog>
 {% endif %}
 
-<section class="panel transform-section">
+<section class="panel transform-section" data-mlwb-fold="transform.panel.3">
   <h2>2. Columns & types</h2>
   <p class="muted compact">Comma-separated column lists. Blank controls mean “leave unchanged.” Operations run top-to-bottom in the recipe shown after preview.</p>
   <div class="field-grid two-col">
@@ -160,7 +160,7 @@
   </label>
 </section>
 
-<section class="panel transform-section">
+<section class="panel transform-section" data-mlwb-fold="transform.panel.4">
   <h2>3. Missing values & strings</h2>
   <div class="field-grid two-col">
     <label>Sentinel values → missing<input class="wide-input" name="sentinel_values" value="{{ request.form.get('sentinel_values','') }}" placeholder="NA, N/A, -999"></label>
@@ -172,7 +172,7 @@
   </div>
 </section>
 
-<section class="panel transform-section">
+<section class="panel transform-section" data-mlwb-fold="transform.panel.5">
   <h2>4. Rows, derived fields & encoding</h2>
   <div class="field-grid two-col">
     <label class="check transform-check"><input type="checkbox" name="drop_duplicates" value="1" {% if request.form.get('drop_duplicates') == '1' %}checked{% endif %}> Drop duplicate rows</label>
@@ -187,7 +187,7 @@
   </div>
 </section>
 
-<section class="panel transform-section">
+<section class="panel transform-section" data-mlwb-fold="transform.panel.6">
   <h2>5. Scaling & outliers</h2>
   <div class="field-grid two-col">
     <label>Scale columns<div class="column-input-row"><input class="wide-input" name="scale_columns" value="{{ request.form.get('scale_columns','') }}"><button class="button mini secondary column-browser-button" type="button" data-column-target="scale_columns">Browse</button></div><select class="table-select inline-select" name="scale_method"><option value="standard">standard</option><option value="minmax" {% if request.form.get('scale_method') == 'minmax' %}selected{% endif %}>min-max</option><option value="robust" {% if request.form.get('scale_method') == 'robust' %}selected{% endif %}>robust</option></select></label>
@@ -196,7 +196,7 @@
   <p class="tiny muted">Outlier handling is opt-in. Leaving the outlier column field blank leaves observed values untouched.</p>
 </section>
 
-<section class="panel transform-apply-panel" data-transform-validation data-preview-valid="{{ 1 if result and not applied else 0 }}">
+<section class="panel transform-apply-panel" data-transform-validation data-preview-valid="{{ 1 if result and not applied else 0 }}" data-mlwb-fold="transform.panel.7">
   <h2>6. Preview or apply</h2>
   <div class="transform-validation-state" data-validation-state>
     {% if result and not applied %}
@@ -294,16 +294,16 @@
 </section>
 {% if applied %}{% if workbench_activated %}<div class="tip" role="status">Derived dataset is now active throughout the five-tab workbench. <a href="{{ url_for(request.blueprint + '.workbench_feature_profiling') }}">Continue to Feature Profiling</a> <a class="button secondary" href="{{ url_for(request.blueprint + '.workbench_structured', section='data', use_active='1') }}">Continue to Structural Uncertainty</a></div>{% elif workbench_activation_error %}<div class="alert" role="alert">Dataset written, but not activated: {{ workbench_activation_error }}</div>{% endif %}<div class="status-card transform-success"><strong>Derived dataset written</strong><code>{{ result.derived.path }}</code><span>Manifest: {{ result.manifest_path }}</span><span>Recipe: {{ result.recipe_path }}</span><span>Provenance: {{ result.provenance.path }}</span>{% if provenance_url %}<a class="button mini secondary" href="{{ provenance_url }}">Open lineage</a>{% endif %}{% if experiment_url %}<a class="button mini secondary" href="{{ experiment_url }}">Use in experiment</a>{% endif %}</div>{% endif %}
 {% if result.warnings %}
-<section class="panel transform-preview-warnings">
+<section class="panel transform-preview-warnings" data-mlwb-fold="transform.panel.8">
   <h2>Preview warnings</h2>
   <ul>{% for warning in result.warnings %}<li>{{ warning }}</li>{% endfor %}</ul>
 </section>
 {% endif %}
-<section class="panel inventory-panel">
+<section class="panel inventory-panel" data-mlwb-fold="transform.panel.9">
   <div class="section-head"><div><h2>Operation diagnostics</h2><p class="muted compact">Every step reports row/column deltas, affected rows when safely comparable, missingness, changed cells, and coercion failures.</p></div></div>
   <div class="table-wrap"><table><thead><tr><th>#</th><th>Operation</th><th>Rows</th><th>Columns</th><th>Affected rows</th><th>Changed cells</th><th>Missing</th><th>Coercion failures</th></tr></thead><tbody>{% for op in result.operations %}<tr class="{% if op.coercion_failures or op.warnings %}row-warning{% else %}row-ok{% endif %}"><td>{{ op.index + 1 }}</td><td><code>{{ op.type }}</code>{% if op.warnings %}<div class="tiny muted">{{ op.warnings|join('; ') }}</div>{% endif %}</td><td>{{ op.rows_before }} → {{ op.rows_after }}</td><td>{{ op.columns_before }} → {{ op.columns_after }}</td><td>{{ op.affected_rows if op.affected_rows is not none else ('structural' if op.rows_before != op.rows_after else '—') }}</td><td>{{ op.changed_cells if op.changed_cells is not none else 'structural' }}</td><td>{{ op.missing_before }} → {{ op.missing_after }}</td><td>{{ op.coercion_failures }}</td></tr>{% endfor %}</tbody></table></div>
 </section>
-<section class="panel inventory-panel transform-preview-panel" data-transform-preview-panel>
+<section class="panel inventory-panel transform-preview-panel" data-transform-preview-panel data-mlwb-fold="transform.panel.10">
   <div class="section-head"><div><h2>Transformation preview</h2><p class="muted compact">Switch between the untouched source sample, transformed result, and changes-only inspection.</p></div></div>
   <div class="transform-preview-tabs" role="tablist" aria-label="Transformation preview views">
     <button class="button mini secondary is-active" type="button" data-preview-tab="original">Original</button>
@@ -329,8 +329,8 @@
     {% endif %}
   </div>
 </section>
-{% if recipe_json %}<details class="panel json-details"><summary><strong>Transformation recipe</strong></summary><pre>{{ recipe_json }}</pre></details>{% endif %}
-<details class="panel json-details"><summary><strong>Machine-readable result</strong></summary><pre>{{ result_json }}</pre></details>
+{% if recipe_json %}<details class="panel json-details" data-mlwb-disclosure="transform.details.5"><summary><strong>Transformation recipe</strong></summary><pre>{{ recipe_json }}</pre></details>{% endif %}
+<details class="panel json-details" data-mlwb-disclosure="transform.details.6"><summary><strong>Machine-readable result</strong></summary><pre>{{ result_json }}</pre></details>
 {% endif %}
 {% endblock %}
 {% block scripts %}

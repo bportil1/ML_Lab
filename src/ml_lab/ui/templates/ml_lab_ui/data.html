@@ -12,7 +12,7 @@
 </section>
 
 <div class="tip">Tabular inspection and profiling are read-only. Transformations create derived datasets without changing the original source.</div>
-<section class="panel data-input-panel">
+<section class="panel data-input-panel" data-mlwb-fold="data.panel.1" data-mlwb-fold-label="Inspect and profile files">
   <form method="post" action="{{ url_for(request.blueprint + '.data_lab') }}">
     <label for="paths"><strong>Files or directories</strong></label>
     <p class="muted compact">Enter CSV/TSV files or directories, one local path per line. Only CSV/TSV files are inspected in this section.</p>
@@ -25,7 +25,7 @@
       <label class="check"><input type="checkbox" name="include_hidden" value="1" {% if include_hidden %}checked{% endif %}> Include hidden files</label>
       <label>Detection rows <input class="small-input" type="number" min="1" max="500" name="preview_rows" value="{{ preview_rows }}"></label>
     </div>
-    <details class="profile-options">
+    <details class="profile-options" data-mlwb-disclosure="data.details.1">
       <summary><strong>Profiling limits</strong> <span class="muted">statistical computation limits; these do not limit source-table browsing</span></summary>
       <div class="form-row">
         <label>Rows/file <input class="medium-input" type="number" min="0" name="max_rows" value="{{ max_rows }}"></label>
@@ -41,7 +41,7 @@
   </form>
 </section>
 
-<section class="panel" id="dataset-actions">
+<section class="panel" id="dataset-actions" data-mlwb-fold="data.panel.2">
   <h2>Existing datasets</h2>
   <p class="muted compact">Open a source from the inventory to work with its actual columns, provenance and experiment selection. For a dataset already on disk, choose an action directly.</p>
   <div class="button-row">
@@ -65,7 +65,7 @@
 
 {% if inventory.warnings %}<div class="alert">{% for warning in inventory.warnings %}<div>{{ warning }}</div>{% endfor %}</div>{% endif %}
 
-<section class="panel inventory-panel">
+<section class="panel inventory-panel" data-mlwb-fold="data.panel.3">
   <div class="section-head"><div><h2>Inventory</h2><p class="muted compact">Search, filter, sort, or open the complete source table.</p></div></div>
   <div class="table-wrap">
     <table class="interactive-table" data-page-size="50">
@@ -89,11 +89,11 @@
   </div>
 </section>
 
-<details class="panel json-details"><summary><strong>Machine-readable inventory</strong></summary><pre>{{ inventory_json }}</pre></details>
+<details class="panel json-details" data-mlwb-disclosure="data.details.2"><summary><strong>Machine-readable inventory</strong></summary><pre>{{ inventory_json }}</pre></details>
 {% endif %}
 
 {% if recent_runs %}
-<section class="panel inventory-panel">
+<section class="panel inventory-panel" data-mlwb-fold="data.panel.4">
   <div class="section-head"><div><h2>Recent profile runs</h2><p class="muted compact">Persisted locally and available after returning to this page.</p></div></div>
   <div class="table-wrap">
     <table class="interactive-table" data-page-size="25">

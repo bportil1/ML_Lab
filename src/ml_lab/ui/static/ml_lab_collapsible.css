@@ -1,0 +1,29 @@
+/* WCS-05: match the existing PAH/pyPIQUE palette, do not override data grids. */
+.mlwb-fold-heading { min-width: 0; overflow-wrap: anywhere; }
+.mlwb-page button.mlwb-fold-toggle[aria-expanded] {
+  display: inline-flex;
+  vertical-align: middle;
+  align-items: center;
+  justify-content: center;
+  width: 1.65rem;
+  height: 1.65rem;
+  margin: 0 .45rem .15rem 0;
+  padding: 0;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  flex: 0 0 auto;
+}
+.mlwb-page button.mlwb-fold-toggle[aria-expanded]:hover { background: var(--pah-surface-2, #dceaf4); color: var(--pah-navy-900, #20394f); }
+.mlwb-fold-toggle:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+.mlwb-fold-chevron { width: .48rem; height: .48rem; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg) translate(-1px,-1px); }
+.mlwb-fold-toggle[aria-expanded="false"] .mlwb-fold-chevron { transform: rotate(-45deg); }
+.mlwb-fold-nav-heading { font-size: .78rem; font-weight: 600; margin-block: .4rem; color: inherit; }
+.mlwb-page [data-mlwb-folded] > :not([data-mlwb-fold-head]):not([data-mlwb-fold-notices]) { display: none !important; }
+.mlwb-page [data-mlwb-folded] { min-height: 0; align-self: start; }
+.mlwb-page [data-mlwb-folded] > [data-mlwb-fold-head] { margin-bottom: 0; }
+.mlwb-page [data-mlwb-nav-folded] > :not([aria-current="page"]):not(.active):not(:has([aria-current="page"])) { display: none !important; }
+.mlwb-fold-notices { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .85rem; margin-top: .4rem; color: inherit; }
+.mlwb-fold-notices[hidden] { display:none !important; }

@@ -56,7 +56,7 @@
   <small class="muted">Tools are independent. A compatible selected dataset is needed only to run a dataset-based model.</small>
 </nav>
 {% if not experiments %}
-<section class="panel"><h2>No datasets selected yet</h2><p>Open a project-local CSV or TSV through Data Lab, then choose <strong>Use in experiment</strong> to select its feature and target columns.</p><a class="button secondary" href="{{ url_for(request.blueprint + '.data_lab') }}">Go to Data Lab</a></section>
+<section class="panel" data-mlwb-fold="experiment_model.panel.1"><h2>No datasets selected yet</h2><p>Open a project-local CSV or TSV through Data Lab, then choose <strong>Use in experiment</strong> to select its feature and target columns.</p><a class="button secondary" href="{{ url_for(request.blueprint + '.data_lab') }}">Go to Data Lab</a></section>
 {% else %}
 <form class="panel model-picker" method="get" action="{{ url_for(request.blueprint + '.experiment_model') }}">
   <div class="model-picker-fields">
@@ -80,7 +80,7 @@
 </form>
 {% if experiment %}
 <p><a class="button secondary" href="{{ url_for(request.blueprint + '.experiment_synthetic', experiment_id=experiment.experiment_id) }}">Generate synthetic dataset</a></p>
-<section class="panel model-dataset-summary">
+<section class="panel model-dataset-summary" data-mlwb-fold="experiment_model.panel.2">
   <div class="model-summary-top"><h2>Selected dataset</h2><span class="badge">Revision {{ experiment.revision }}</span></div>
   <p><code>{{ experiment.dataset_ref.path }}</code></p>
   <p class="muted compact">{{ experiment.dataset_ref.rows }} rows · {{ experiment.dataset_ref.feature_columns|length }} features · {{ experiment.dataset_ref.target_columns|length }} targets · SHA-256 {{ experiment.dataset_ref.sha256[:16] }}…</p>
@@ -94,7 +94,7 @@
   <input type="hidden" name="expected_revision" value="{{ experiment.revision }}">
   <input type="hidden" name="family" value="{{ family }}">
   <input type="hidden" name="method" value="{{ method }}">
-  <section class="panel"><h2>{{ method_name }}</h2>
+  <section class="panel" data-mlwb-fold="experiment_model.panel.3"><h2>{{ method_name }}</h2>
     <p class="muted compact">Only enter parameters you want to override. Empty fields use the model engine's authoritative defaults.</p>
     {% for group, fields in controls.items() %}
       <details class="model-parameter-group" {% if loop.first %}open{% endif %}>
@@ -103,14 +103,14 @@
       </details>
     {% endfor %}
   </section>
-  <section class="panel model-save-bar">
+  <section class="panel model-save-bar" data-mlwb-fold="experiment_model.panel.4" data-mlwb-fold-label="Save model configuration">
     <div><strong>Revision-safe configuration</strong><p class="muted compact">A saved configuration creates a new immutable revision. Existing runs remain pinned to their prior versions.</p></div>
     <button class="button" type="submit">Save model configuration</button>
   </section>
 </form>
 {% endif %}
 {% if experiment.model_spec.schema == 'ml-lab.model-configuration@1' and not data_error %}
-<section class="panel model-training-launch">
+<section class="panel model-training-launch" data-mlwb-fold="experiment_model.panel.5">
   <h2>Train saved configuration</h2>
   <p class="muted compact">This launches the saved {{ experiment.model_spec.family }} / {{ experiment.model_spec.method }} model for revision {{ experiment.revision }}. Unsaved form edits are not included. Execution progress is stage-based; model epochs are not reported yet.</p>
   <form method="post" action="{{ url_for(request.blueprint + '.experiment_model_run') }}" class="model-run-launch-form">
@@ -124,7 +124,7 @@
 </section>
 {% endif %}
 {% if experiment.model_spec.schema == 'ml-lab.model-configuration@1' and not data_error and optimization_controls and optimization_metrics %}
-<section class="panel model-optimization-launch" id="model-optimization">
+<section class="panel model-optimization-launch" id="model-optimization" data-mlwb-fold="experiment_model.panel.6">
   <h2>Optimize saved configuration</h2>
   <p class="muted compact">Firefly and Random Search search 1–4 numeric controls using a shared evaluator using the pinned dataset and existing model engine. Each candidate may retrain the model. A run records trials; it does not update or promote the saved model configuration.</p>
   <form method="post" action="{{ url_for(request.blueprint + '.experiment_model_optimize') }}" class="model-configuration">
@@ -143,7 +143,7 @@
       <label class="model-field">Random Search evaluations (1–32)<input class="wide-input" name="evaluations" type="number" min="1" max="32" value="8"></label>
       <label class="model-field">Optimizer seed<input class="wide-input" name="seed" type="number" min="0" max="4294967295" value="42"></label>
     </div>
-    <details class="panel">
+    <details class="panel" data-mlwb-disclosure="experiment_model.details.1">
       <summary>Add up to three more numeric controls (optional)</summary>
       <p class="muted compact">Each selected control must have its own lower and upper bounds. Distinct controls are optimized together; unsupplied controls retain their saved configuration values.</p>
       <div class="model-control-grid">
@@ -161,7 +161,7 @@
 </section>
 {% endif %}
 {% if recent_runs %}
-<section class="panel">
+<section class="panel" data-mlwb-fold="experiment_model.panel.7">
   <h2>Recent runs</h2>
   <p><a class="button secondary" href="{{ url_for(request.blueprint + '.experiment_compare', experiment_id=experiment.experiment_id) }}">Compare experiment runs</a></p>
   <div class="model-run-list">

@@ -6,7 +6,7 @@
   <h1>Scientific workspace</h1>
   <p class="lede">Choose tools in any order. The selected experiment and run are navigation context, not an instruction to execute or modify them.</p>
 </div></section>
-<section class="panel scientific-context-panel" aria-label="Selected project artifacts" data-workspace-picker>
+<section class="panel scientific-context-panel" aria-label="Selected project artifacts" data-workspace-picker data-mlwb-fold="workspace.panel.1">
   <h2>Selected artifacts</h2>
   <div class="scientific-context-fields">
     <label>Experiment
@@ -35,7 +35,7 @@
   </article>
   {% endfor %}
 </section>
-<section class="panel"><h2>Advanced application tasks</h2>
+<section class="panel" data-mlwb-fold="workspace.panel.2"><h2>Advanced application tasks</h2>
   <p>Existing JSON task interfaces remain available for direct, independent use.</p>
   <a class="button secondary" href="{{ url_for(request.blueprint + '.index') }}">Browse all capabilities</a>
 </section>

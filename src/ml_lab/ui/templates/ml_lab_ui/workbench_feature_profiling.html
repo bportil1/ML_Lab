@@ -7,12 +7,12 @@
     <p class="lede">Explore the verified active dataset with the existing A2 statistics engine. Feature roles only affect these plots, not source data, experiments or learned models.</p></div>
 </section>
 {% if context.status != 'ready' %}
-<section class="panel"><h2>No verified active dataset</h2>
+<section class="panel" data-mlwb-fold="workbench_feature_profiling.panel.1"><h2>No verified active dataset</h2>
   <p>{{ context.validation_error or 'Select a CSV/TSV dataset in Tabular Data. XML collections must first be explicitly exported and selected.' }}</p>
   <a class="button" href="{{ url_for(request.blueprint + '.data_lab') }}">Open Tabular Data</a>
 </section>
 {% else %}
-<section class="panel">
+<section class="panel" data-mlwb-fold="workbench_feature_profiling.panel.2">
   <h2>Selected dataset</h2><p><code>{{ context.active_dataset.path }}</code></p>
   <p class="muted">{{ context.active_dataset.rows }} rows · {{ context.active_dataset.columns }} columns · workbench generation {{ context.generation }}</p>
   <div class="button-row">
@@ -32,7 +32,7 @@
 </section>
 <p class="tiny muted">{{ 'Cached profile: same verified dataset and selection.' if report.cache.status == 'hit' else ('Scientific profile reused; preview sampled from verified source.' if report.cache.status == 'reused' else 'Profile computed from verified source.') }}{% if not report.cache.stored %} The result was too large to cache.{% endif %} Recompute explicitly to refresh the stored preview.</p>
 {% for message in report.warnings %}<p class="tiny muted">{{ message }}</p>{% endfor %}
-<section class="panel"><h2>Per-feature metadata</h2><p class="muted compact">The inferred source type is preserved. Override the interpretation used for visualization only. Continuous roles require an inferred numeric column.</p>
+<section class="panel" data-mlwb-fold="workbench_feature_profiling.panel.3"><h2>Per-feature metadata</h2><p class="muted compact">The inferred source type is preserved. Override the interpretation used for visualization only. Continuous roles require an inferred numeric column.</p>
   <div class="table-wrap"><table class="interactive-table" data-page-size="50"><thead><tr><th>Column</th><th>Source type</th><th>Display role</th><th>Missing</th><th>Unique</th><th>Variance</th><th>Zero rate</th><th>Quality</th></tr></thead><tbody>
   {% for col in report.columns %}
   <tr><td><strong>{{ col.name }}</strong></td><td><code>{{ col.inferred_type }}</code></td>
@@ -53,7 +53,7 @@
   {% endfor %}
   </tbody></table></div>
 </section>
-<section class="panel"><h2>Single-feature distribution</h2>
+<section class="panel" data-mlwb-fold="workbench_feature_profiling.panel.4"><h2>Single-feature distribution</h2>
   <form method="get" class="mlwb-feature-picker"><input type="hidden" name="inspect" value="1">
     <input type="hidden" name="metric" value="{{ report.matrix.metric }}"><input type="hidden" name="matrix_limit" value="{{ report.matrix.limit }}">
     <label for="feature-selected">Feature</label><select id="feature-selected" name="selected">{% for col in report.columns %}<option value="{{ col.name }}" {{ 'selected' if report.selected == col.name else '' }}>{{ col.name }} ({{ col.role }})</option>{% endfor %}</select>
@@ -66,7 +66,7 @@
     </div>
   {% else %}<p class="muted">No compatible distribution for this role or no observed values.</p>{% endif %}
 </section>
-<section class="panel"><h2>Pairwise feature explorer</h2>
+<section class="panel" data-mlwb-fold="workbench_feature_profiling.panel.5"><h2>Pairwise feature explorer</h2>
   <form method="get" class="mlwb-feature-picker"><input type="hidden" name="inspect" value="1">
     <input type="hidden" name="metric" value="{{ report.matrix.metric }}"><input type="hidden" name="matrix_limit" value="{{ report.matrix.limit }}">
     <label for="pair-left">Left</label><select id="pair-left" name="left">{% for col in report.columns %}<option value="{{ col.name }}" {{ 'selected' if report.left == col.name else '' }}>{{ col.name }} ({{ col.role }})</option>{% endfor %}</select>
@@ -95,7 +95,7 @@
     {% if report.pair.truncated %}<p class="tiny muted">Only the eight most common categories per axis are displayed; the counts and plot may not include every category.</p>{% endif %}
   {% endif %}
 </section>
-<section class="panel"><h2>Dependency matrix</h2>
+<section class="panel" data-mlwb-fold="workbench_feature_profiling.panel.6"><h2>Dependency matrix</h2>
   <p class="muted compact">Symmetric, source-inferred A2 statistics. A blank cell means no valid pairwise estimate. Diagonals are intentionally not estimated. Colors show magnitude relative to the largest visible value, not statistical significance. MI is discretized; none of these statistics implies causality.</p>
   <form method="get" class="mlwb-feature-picker">
     <input type="hidden" name="inspect" value="1">
@@ -131,7 +131,7 @@
   <p class="tiny muted">{{ report.matrix.names|length }} of {{ report.matrix.eligible_column_count }} relationship-eligible columns shown. Select a populated cell to inspect its pair. {% if report.matrix.omitted_count %}Increase the column limit to inspect more candidates.{% endif %}</p>
   {% else %}<p class="muted">No eligible feature pairs were returned by the A2 profiler.</p>{% endif %}
 </section>
-<section class="panel"><h2>Existing pairwise dependence metrics</h2><p class="muted compact">Computed by the A2 profiler using source-inferred types, independently of display-role overrides. MI is discretized and does not establish causality.</p>
+<section class="panel" data-mlwb-fold="workbench_feature_profiling.panel.7"><h2>Existing pairwise dependence metrics</h2><p class="muted compact">Computed by the A2 profiler using source-inferred types, independently of display-role overrides. MI is discretized and does not establish causality.</p>
   {% if report.relationships %}<div class="table-wrap"><table class="interactive-table" data-page-size="50"><thead><tr><th>Left</th><th>Right</th><th>N</th><th>Pearson</th><th>Spearman</th><th>MI</th><th>NMI</th></tr></thead><tbody>
   {% for rel in report.relationships %}<tr><td>{{ rel.left }}</td><td>{{ rel.right }}</td><td>{{ rel.pair_count }}</td>
     <td>{{ '%.4g'|format(rel.pearson) if rel.pearson is not none else '—' }}</td><td>{{ '%.4g'|format(rel.spearman) if rel.spearman is not none else '—' }}</td><td>{{ '%.4g'|format(rel.mutual_information) if rel.mutual_information is not none else '—' }}</td><td>{{ '%.4g'|format(rel.normalized_mutual_information) if rel.normalized_mutual_information is not none else '—' }}</td></tr>

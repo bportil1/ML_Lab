@@ -2,7 +2,7 @@
 {% block title %}XML Catalog · ML Lab{% endblock %}
 {% block content %}
 <a class="back" href="{{ url_for(request.blueprint + '.xml_workbench') }}">← XML Data</a>
-<section class="panel">
+<section class="panel" data-mlwb-fold="xml_catalog.panel.1">
   <h1>XML collection catalog</h1>
   <p class="muted">Read-only metadata from the last explicitly rebuilt, project-local index. Original sources, recipes, and artifacts remain authoritative. Entries may be stale until rebuilt.</p>
   <nav aria-label="Catalog sections" class="module-nav">

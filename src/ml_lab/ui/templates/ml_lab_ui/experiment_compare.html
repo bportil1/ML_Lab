@@ -6,7 +6,7 @@
     <p class="lede">{{ report.experiment_name }} · read-only results from pinned revisions and verified local artifacts.</p>
   </div>
 </section>
-<section class="panel">
+<section class="panel" data-mlwb-fold="experiment_compare.panel.1">
   <div class="button-row">
     <a class="button secondary" href="{{ url_for(request.blueprint + '.experiment_model', experiment_id=report.experiment_id) }}">Model workspace</a>
     {% if report.runs %}
@@ -31,7 +31,7 @@
   <button class="button" type="submit">Compare selected runs</button>
 </form>
 {% endif %}
-<section class="panel">
+<section class="panel" data-mlwb-fold="experiment_compare.panel.2">
   <h2>Run comparison</h2>
   {% if not report.runs %}<p class="muted">No configured training or optimization runs are recorded for this experiment yet.</p>
   {% else %}
@@ -50,7 +50,7 @@
   {% endif %}
 </section>
 {% if charts or visualization_notes %}
-<section class="panel">
+<section class="panel" data-mlwb-fold="experiment_compare.panel.3">
   <h2>Scientific visualizations</h2>
   <p class="muted compact">Read-only graphs of measured values from integrity-verified run artifacts. No fitted trends, cross-family ranking, or inferred training epochs. Each graph exports as a standalone SVG and as its plotted numerical CSV.</p>
   {% for note in visualization_notes %}<p class="muted compact" role="status">{{ note }}</p>{% endfor %}
@@ -66,7 +66,7 @@
 </section>
 {% endif %}
 {% if report.runs %}
-<section class="panel">
+<section class="panel" data-mlwb-fold="experiment_compare.panel.4">
   <h2>Optimization details and provenance</h2>
   {% for run in report.runs %}
   <details class="comparison-details"><summary><code>{{ run.run_id[:12] }}</code> · revision {{ run.revision }} · {{ run.type }}</summary>

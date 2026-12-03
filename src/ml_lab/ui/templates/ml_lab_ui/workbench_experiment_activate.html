@@ -20,7 +20,7 @@
   </div>
 </section>
 {% elif experiment and verified %}
-<section class="panel">
+<section class="panel" data-mlwb-fold="workbench_experiment_activate.panel.1">
   <h2>Confirm existing selection</h2>
   <p><strong>{{ experiment.name }}</strong> · revision {{ experiment.revision }}</p>
   <p><code>{{ experiment.dataset_ref.path }}</code> · {{ experiment.dataset_ref.rows }} rows · {{ experiment.dataset_ref.columns }} columns</p>
@@ -40,7 +40,7 @@
   {% endif %}
 </section>
 {% elif not error %}
-<section class="panel"><p>Choose a saved experiment from General ML Tools to preview its dataset selection.</p></section>
+<section class="panel" data-mlwb-fold="workbench_experiment_activate.panel.2" data-mlwb-fold-label="Select existing experiment"><p>Choose a saved experiment from General ML Tools to preview its dataset selection.</p></section>
 {% endif %}
 <p><a class="button secondary" href="{{ url_for(request.blueprint + '.workbench_general_ml_tools') }}">Back to General ML Tools</a></p>
 {% endblock %}

@@ -7,10 +7,10 @@
   </div>
 </section>
 {% if not experiments %}
-<section class="panel"><p>Select a project-local dataset through Data Lab first.</p>
+<section class="panel" data-mlwb-fold="experiment_synthetic.panel.1" data-mlwb-fold-label="Synthetic dataset setup"><p>Select a project-local dataset through Data Lab first.</p>
   <a class="button secondary" href="{{ url_for(request.blueprint + '.data_lab') }}">Open Data Lab</a></section>
 {% else %}
-<section class="panel">
+<section class="panel" data-mlwb-fold="experiment_synthetic.panel.2" data-mlwb-fold-label="Synthetic generation options">
   <form method="get" action="{{ url_for(request.blueprint + '.experiment_synthetic') }}">
     <label>Experiment<select name="experiment_id" class="wide-input">
       {% for item in experiments %}<option value="{{ item.experiment_id }}" {% if experiment and experiment.experiment_id == item.experiment_id %}selected{% endif %}>{{ item.name }} · revision {{ item.revision }}</option>{% endfor %}
@@ -19,7 +19,7 @@
   </form>
 </section>
 {% if experiment %}
-<section class="panel">
+<section class="panel" data-mlwb-fold="experiment_synthetic.panel.3">
   <h2>Generate from revision {{ experiment.revision }}</h2>
   <p class="muted compact">Source: <code>{{ experiment.dataset_ref.path }}</code> · {{ experiment.dataset_ref.feature_columns|length }} features</p>
   <form method="post" action="{{ url_for(request.blueprint + '.experiment_synthetic_run') }}">

@@ -15,7 +15,7 @@
   <button class="button secondary" type="submit">Show recorded runs</button>
 </form>
 {% if experiment %}
-<section class="panel">
+<section class="panel" data-mlwb-fold="workspace_results.panel.1">
   <h2>{{ experiment.name }} · revision {{ experiment.revision }}</h2>
   <p><a class="button secondary" href="{{ url_for(request.blueprint + '.experiment_compare', experiment_id=experiment.experiment_id) }}">Compare and visualize verified runs</a></p>
   {% if runs %}
@@ -24,5 +24,5 @@
   </tbody></table></div>
   {% else %}<p class="muted">No runs are recorded for this experiment. You can still open any other tool.</p>{% endif %}
 </section>
-{% else %}<section class="panel"><p class="muted">No experiment is selected. Other tools remain available, including Data, XML, and advanced tasks.</p></section>{% endif %}
+{% else %}<section class="panel" data-mlwb-fold="workspace_results.panel.2" data-mlwb-fold-label="Experiment results"><p class="muted">No experiment is selected. Other tools remain available, including Data, XML, and advanced tasks.</p></section>{% endif %}
 {% endblock %}

@@ -10,7 +10,7 @@
 </div></section>
 {% if error %}<div class="alert data-alert" role="alert">{{ error }}</div>{% endif %}
 <form method="post" data-xml-workflow-draft action="{{ url_for(request.blueprint + '.xml_collection_provenance') }}">
-  <section class="panel">
+  <section class="panel" data-mlwb-fold="xml_collection_provenance.panel.1">
     <h2>Local audit or replay</h2>
     <label for="c6-event">Authoritative .provenance.json path (verify or regenerate)</label>
     <input id="c6-event" name="provenance_path" value="{{ event_path }}">
@@ -29,7 +29,7 @@
 {% if workbench_activated %}<div class="tip" role="status">Recovered XML dataset is now active throughout the five-tab workbench. <a href="{{ url_for(request.blueprint + '.workbench_feature_profiling') }}">Continue to Feature Profiling</a> <a class="button secondary" href="{{ url_for(request.blueprint + '.workbench_structured', section='data', use_active='1') }}">Continue to Structural Uncertainty</a></div>
 {% elif workbench_activation_error %}<div class="alert" role="alert">Dataset written, but not activated: {{ workbench_activation_error }}</div>{% endif %}
 {% if result %}
-<section class="panel">
+<section class="panel" data-mlwb-fold="xml_collection_provenance.panel.2">
   <h2>Operation result</h2>
   {% if result.status %}<p><strong>Status:</strong> {{ result.status }}</p>{% endif %}
   {% set publication = (result.new_manifest.artifact_publication if result.new_manifest is defined and result.new_manifest.artifact_publication is defined else result.artifact_publication if result.artifact_publication is defined else none) %}

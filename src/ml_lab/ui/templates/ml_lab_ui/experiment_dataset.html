@@ -8,13 +8,13 @@
 </div></section>
 {% if error %}<div class="alert data-alert" role="alert">{{ error }}</div>{% endif %}
 {% if preview %}
-<section class="panel">
+<section class="panel" data-mlwb-fold="experiment_dataset.panel.1">
   <h2>Dataset</h2>
   <p><code>{{ preview.path }}</code></p>
   <p class="muted compact">{{ preview.rows }} rows · {{ preview.columns }} columns · SHA-256 {{ preview.sha256[:16] }}…
   {% if preview.provenance %} · Data Lab provenance {{ preview.provenance.event_id }}{% endif %}</p>
 </section>
-<section class="panel">
+<section class="panel" data-mlwb-fold="experiment_dataset.panel.2">
   <h2>Destination</h2>
   <div class="button-row">
     <a class="button mini secondary" href="{{ url_for(request.blueprint + '.experiment_dataset', source_token=source_token) }}">New experiment</a>

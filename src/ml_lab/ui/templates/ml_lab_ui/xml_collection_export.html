@@ -11,14 +11,14 @@
 </div></section>
 {% if error %}<div class="alert data-alert" role="alert">{{ error }}</div>{% endif %}
 <form method="post" data-xml-workflow-draft action="{{ url_for(request.blueprint + '.xml_collection_export') }}">
-  <section class="panel">
+  <section class="panel" data-mlwb-fold="xml_collection_export.panel.1">
     <h2>1. Load validated XML-C4 recipe</h2>
     <label for="xml-c5-recipe">Shared recipe JSON (exported from XML-C4)</label>
     <textarea id="xml-c5-recipe" name="recipe_json" rows="12" required>{{ recipe_text }}</textarea>
     <p class="muted">Only an approved recipe is accepted. Every selected XML source is rehashed and its extraction rules revalidated.</p>
     <button class="button secondary" type="submit" name="mode" value="preview">Preview combined rows</button>
   </section>
-  <section class="panel">
+  <section class="panel" data-mlwb-fold="xml_collection_export.panel.2">
     <h2>2. Export destination</h2>
     <label for="xml-c5-output">Output CSV or TSV path</label>
     <input id="xml-c5-output" name="output" value="{{ output }}" required>
@@ -27,7 +27,7 @@
   </section>
 </form>
 {% if preview %}
-<section class="panel">
+<section class="panel" data-mlwb-fold="xml_collection_export.panel.3">
   <h2>Combined preview — {{ preview.sample_row_count }} sampled rows</h2>
   <p class="muted">Source files: {{ preview.sources|length }} · Bounded preview only, not a complete extraction.</p>
   <div class="table-wrap"><table class="interactive-table" data-page-size="25"><thead><tr>
@@ -36,11 +36,11 @@
     {% for record in preview.rows %}<tr>{% for column in preview.columns %}<td>{{ record.get(column, '') }}</td>{% endfor %}</tr>{% endfor %}
   </tbody></table></div>
   {% for warning in preview.warnings %}<p class="muted">{{ warning }}</p>{% endfor %}
-  <details class="json-details"><summary>Supplemental child tables</summary><pre>{{ preview.child_tables|tojson(indent=2) }}</pre></details>
+  <details class="json-details" data-mlwb-disclosure="xml_collection_export.details.1"><summary>Supplemental child tables</summary><pre>{{ preview.child_tables|tojson(indent=2) }}</pre></details>
 </section>
 {% endif %}
 {% if result %}
-<section class="panel">
+<section class="panel" data-mlwb-fold="xml_collection_export.panel.4">
   <h2>Consolidated dataset generated</h2>
   <p>{{ result.main_dataset.row_count }} rows written to <code>{{ result.main_dataset.path }}</code></p>
   <p class="muted">{{ result.child_datasets|length }} child tables · source and output checksums recorded in the manifest and <code>{{ result.provenance.path }}</code>.</p>
@@ -73,7 +73,7 @@
   {% elif not workbench_select_url %}
   <p class="muted">The output is outside the current experiment project's directory. Export into that project to select it across the workbench.</p>
   {% endif %}
-  <details class="json-details"><summary>Export manifest</summary><pre>{{ result|tojson(indent=2) }}</pre></details>
+  <details class="json-details" data-mlwb-disclosure="xml_collection_export.details.2"><summary>Export manifest</summary><pre>{{ result|tojson(indent=2) }}</pre></details>
 </section>
 {% endif %}
 {% endblock %}

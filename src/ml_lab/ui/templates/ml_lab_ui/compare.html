@@ -11,7 +11,7 @@
   <span class="badge ready">ready</span>
 </section>
 <div class="tip">Relationship labels are evidence-based heuristics, not provenance claims. ML-4 will formalize known lineage separately.</div>
-<section class="panel data-input-panel">
+<section class="panel data-input-panel" data-mlwb-fold="compare.panel.1" data-mlwb-fold-label="Compare dataset sources">
   <form method="post">
     <label for="paths"><strong>Files or directories</strong></label>
     <p class="muted compact">Enter one local path per line. Every supported pair is compared up to the configured pair limit.</p>
@@ -37,7 +37,7 @@
   <div class="metric"><strong>{{ summary.possible_pair_count }}</strong><span>Possible pairs</span></div>
   <div class="metric"><strong>{{ 'yes' if summary.truncated else 'no' }}</strong><span>Truncated</span></div>
 </section>
-<section class="panel comparison-visual-panel">
+<section class="panel comparison-visual-panel" data-mlwb-fold="compare.panel.2">
   <div class="section-head"><div><h2>Pair overview</h2><p class="muted compact">Schema and duplicate-aware row overlap for the compared pairs.</p></div></div>
   <div class="comparison-cards">
   {% for item in result.comparisons[:12] %}
@@ -51,7 +51,7 @@
   </div>
   {% if result.comparisons|length > 12 %}<p class="tiny muted">Showing the first 12 pair summaries here; the complete relationship table remains below.</p>{% endif %}
 </section>
-<section class="panel inventory-panel">
+<section class="panel inventory-panel" data-mlwb-fold="compare.panel.3">
   <div class="section-head"><div><h2>Relationships</h2><p class="muted compact">Search, filter, and sort inferred dataset relationships.</p></div></div>
   <div class="table-wrap">
     <table class="interactive-table" data-page-size="50">
@@ -72,6 +72,6 @@
     </table>
   </div>
 </section>
-<details class="panel json-details"><summary><strong>Machine-readable comparison</strong></summary><pre>{{ result_json }}</pre></details>
+<details class="panel json-details" data-mlwb-disclosure="compare.details.1"><summary><strong>Machine-readable comparison</strong></summary><pre>{{ result_json }}</pre></details>
 {% endif %}
 {% endblock %}

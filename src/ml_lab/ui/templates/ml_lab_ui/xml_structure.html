@@ -29,7 +29,7 @@
   <div class="metric"><strong>{{ structure.record_candidates|length }}</strong><span>Record candidates</span></div>
 </section>
 
-<section class="panel inventory-panel xml-history-panel" data-xml-extraction-history>
+<section class="panel inventory-panel xml-history-panel" data-xml-extraction-history data-mlwb-fold="xml_structure.panel.1">
   <div class="section-head xml-section-head">
     <div>
       <p class="eyebrow">Recorded XML extractions · re-entry</p>
@@ -58,7 +58,7 @@
 </section>
 
 <section class="xml-explorer" data-xml-explorer data-record-fields-url="{{ record_fields_url }}" data-collection-plan-url="{{ collection_plan_url }}" data-preview-url="{{ preview_url }}" data-materialize-url="{{ materialize_url }}" data-extraction-history-url="{{ extraction_history_url }}" data-extraction-reentry-url="{{ extraction_reentry_url }}" data-extraction-compare-url="{{ extraction_compare_url }}" data-source-fingerprint="{{ structure.source_fingerprint }}">
-  <section class="panel xml-tree-panel">
+  <section class="panel xml-tree-panel" data-mlwb-fold="xml_structure.panel.2">
     <div class="section-head xml-section-head">
       <div>
         <h2>Structure</h2>
@@ -85,7 +85,7 @@
     <div class="xml-tree" data-xml-tree role="tree" aria-label="XML element hierarchy"></div>
   </section>
 
-  <aside class="panel xml-inspector-panel" data-xml-inspector>
+  <aside class="panel xml-inspector-panel" data-xml-inspector data-mlwb-fold="xml_structure.panel.3">
     <div class="section-head">
       <div>
         <h2>Node inspector</h2>
@@ -147,7 +147,7 @@
   </aside>
 </section>
 
-<section class="panel inventory-panel xml-field-selector" data-xml-field-selector hidden>
+<section class="panel inventory-panel xml-field-selector" data-xml-field-selector hidden data-mlwb-fold="xml_structure.panel.4">
   <div class="section-head xml-section-head">
     <div>
       <p class="eyebrow">Extraction configuration · selection only</p>
@@ -175,10 +175,10 @@
       <tbody data-xml-field-rows></tbody>
     </table>
   </div>
-  <details class="json-details xml-selection-json"><summary><strong>Current extraction selection</strong></summary><pre data-xml-selection-json></pre></details>
+  <details class="json-details xml-selection-json" data-mlwb-disclosure="xml_structure.details.1"><summary><strong>Current extraction selection</strong></summary><pre data-xml-selection-json></pre></details>
 </section>
 
-<section class="panel inventory-panel xml-rule-panel" data-xml-rule-panel hidden>
+<section class="panel inventory-panel xml-rule-panel" data-xml-rule-panel hidden data-mlwb-fold="xml_structure.panel.5">
   <div class="section-head xml-section-head">
     <div>
       <p class="eyebrow">One-to-many rules · configuration only</p>
@@ -195,10 +195,10 @@
   <div class="tiny muted" data-xml-rule-status></div>
   <div class="xml-rule-list" data-xml-rule-list></div>
   <div class="xml-rule-warnings" data-xml-rule-warnings hidden></div>
-  <details class="json-details xml-selection-json"><summary><strong>Current repeated-branch plan</strong></summary><pre data-xml-rule-json></pre></details>
+  <details class="json-details xml-selection-json" data-mlwb-disclosure="xml_structure.details.2"><summary><strong>Current repeated-branch plan</strong></summary><pre data-xml-rule-json></pre></details>
 </section>
 
-<section class="panel inventory-panel xml-preview-panel" data-xml-preview-panel hidden>
+<section class="panel inventory-panel xml-preview-panel" data-xml-preview-panel hidden data-mlwb-fold="xml_structure.panel.6">
   <div class="section-head xml-section-head">
     <div>
       <p class="eyebrow">Guided tabularization · preview only</p>
@@ -232,10 +232,10 @@
     </div>
 
     <div data-xml-child-previews></div>
-    <details class="json-details xml-selection-json"><summary><strong>Preview contract</strong></summary><pre data-xml-preview-json></pre></details>
+    <details class="json-details xml-selection-json" data-mlwb-disclosure="xml_structure.details.3"><summary><strong>Preview contract</strong></summary><pre data-xml-preview-json></pre></details>
   </div>
 
-  <div class="xml-materialize-panel" data-xml-materialize-panel hidden>
+  <div class="xml-materialize-panel" data-xml-materialize-panel hidden data-mlwb-fold="xml_structure.panel.7">
     <h3 class="xml-preview-subhead">Create ML_Lab dataset</h3>
     <p class="tiny muted">After confirming this exact extraction configuration, write the full main table as a normal CSV/TSV dataset. The XML structure artifact is preserved beside it; separate-table branches are written as linked supplemental tables.</p>
     <div class="xml-materialize-controls">
@@ -261,12 +261,12 @@
         <a class="button mini" data-xml-materialize-workbench href="#" hidden>Continue to Feature Profiling</a>
       </div>
       <p class="tiny muted" data-xml-materialize-workbench-note hidden>This output is outside the workbench project or could not be selected automatically. Export into the project to activate it, or use the manual dataset selection link.</p>
-      <details class="json-details xml-selection-json"><summary><strong>Materialization result</strong></summary><pre data-xml-materialize-json></pre></details>
+      <details class="json-details xml-selection-json" data-mlwb-disclosure="xml_structure.details.4"><summary><strong>Materialization result</strong></summary><pre data-xml-materialize-json></pre></details>
     </div>
   </div>
 </section>
 
-<section class="panel inventory-panel xml-candidates-panel">
+<section class="panel inventory-panel xml-candidates-panel" data-mlwb-fold="xml_structure.panel.8">
   <div class="section-head"><div><h2>Candidate record roots</h2><p class="muted compact">Recommendations only. You choose the record root explicitly.</p></div></div>
   {% if structure.record_candidates %}
   <div class="table-wrap">
@@ -291,7 +291,7 @@
   {% endif %}
 </section>
 
-<section class="panel inventory-panel xml-namespace-panel">
+<section class="panel inventory-panel xml-namespace-panel" data-mlwb-fold="xml_structure.panel.9">
   <div class="section-head"><div><h2>Namespaces</h2><p class="muted compact">Namespace declarations observed while streaming the document.</p></div></div>
   {% if structure.namespaces %}
   <div class="table-wrap">
@@ -305,7 +305,7 @@
   {% endif %}
 </section>
 
-<section class="panel inventory-panel" data-xml-typed-workspace data-typed-preview-url="{{ url_for(request.blueprint + '.xml_typed_preview', token=request.view_args['token']) }}" data-typed-save-url="{{ url_for(request.blueprint + '.xml_typed_save_preview', token=request.view_args['token']) }}" data-typed-materialize-url="{{ url_for(request.blueprint + '.xml_typed_materialize', token=request.view_args['token']) }}">
+<section class="panel inventory-panel" data-xml-typed-workspace data-typed-preview-url="{{ url_for(request.blueprint + '.xml_typed_preview', token=request.view_args['token']) }}" data-typed-save-url="{{ url_for(request.blueprint + '.xml_typed_save_preview', token=request.view_args['token']) }}" data-typed-materialize-url="{{ url_for(request.blueprint + '.xml_typed_materialize', token=request.view_args['token']) }}" data-mlwb-fold="xml_structure.panel.10">
   <div class="section-head"><div>
     <p class="eyebrow">P5-15 · optional structured preview</p>
     <h2>Typed XML variables</h2>
@@ -324,7 +324,7 @@
   <details data-xml-typed-result hidden><summary>Typed record values and lineage (read-only)</summary><pre data-xml-typed-json style="white-space: pre-wrap; overflow-wrap: anywhere; max-height: 32rem; overflow: auto"></pre></details>
 </section>
 
-<details class="panel json-details"><summary><strong>Machine-readable XML structure</strong></summary><pre>{{ structure_json }}</pre></details>
+<details class="panel json-details" data-mlwb-disclosure="xml_structure.details.5"><summary><strong>Machine-readable XML structure</strong></summary><pre>{{ structure_json }}</pre></details>
 <script id="xml-structure-data" type="application/json">{{ structure|tojson }}</script>
 {% endif %}
 {% endblock %}

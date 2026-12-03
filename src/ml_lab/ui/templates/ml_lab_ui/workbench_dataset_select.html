@@ -10,7 +10,7 @@
 </div></section>
 {{ mlwb_error.show_error(error, url_for(request.blueprint + '.workbench_select_file', path=source_path), url_for(request.blueprint + '.data_lab'), title='Could not complete this action') }}
 {% if updated %}
-<section class="panel">
+<section class="panel" data-mlwb-fold="workbench_dataset_select.panel.1">
   <h2>Active dataset updated</h2>
   <p><strong>{{ updated.active_dataset.path }}</strong> · {{ updated.active_dataset.rows }} rows · {{ updated.active_dataset.columns }} columns</p>
   <p>Instance generation {{ updated.generation }} · experiment {{ updated.experiment_id }} · revision {{ updated.experiment_revision }}</p>
@@ -21,7 +21,7 @@
   </div>
 </section>
 {% elif preview %}
-<section class="panel">
+<section class="panel" data-mlwb-fold="workbench_dataset_select.panel.2">
   <h2>Verify dataset identity</h2>
   <p><code>{{ preview.path }}</code></p>
   <p>{{ preview.rows }} rows · {{ preview.columns }} columns · SHA-256 <code>{{ preview.sha256 }}</code></p>

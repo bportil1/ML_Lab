@@ -8,19 +8,19 @@
 </section>
 {{ mlwb_error.show_error(error, url_for(request.blueprint + '.workbench_representation'), url_for(request.blueprint + '.data_lab'), title='Could not complete this action') }}
 {% if context.status != 'ready' %}
-<section class="panel"><h2>No verified active dataset</h2>
+<section class="panel" data-mlwb-fold="workbench_representation.panel.1"><h2>No verified active dataset</h2>
   <p>{{ context.validation_error or 'Select a CSV/TSV dataset in Tabular Data. Materialize XML collections as a derived dataset first.' }}</p>
   <a class="button" href="{{ url_for(request.blueprint + '.data_lab') }}">Open Tabular Data</a>
 </section>
 {% else %}
-<section class="panel">
+<section class="panel" data-mlwb-fold="workbench_representation.panel.2">
   <h2>Verified input</h2><p><code>{{ context.active_dataset.path }}</code></p>
   <p class="muted">{{ context.active_dataset.rows }} rows · {{ context.active_dataset.feature_columns|length }} selected features · generation {{ context.generation }}.</p>
   <p class="tiny muted">Only the pinned feature columns are used; feature-profiling display-role overrides do not alter model inputs. All selected values must be numeric, finite and nonmissing. Full input is fitted; nonlinear estimators may require substantial memory and time. No silent sampling, automatic imputation or data mutation is performed.</p>
   <a class="button secondary" href="{{ url_for(request.blueprint + '.data_lab') }}">Change selected dataset</a>
   <a class="button" href="{{ url_for(request.blueprint + '.workbench_autoencoder') }}">Trainable autoencoders</a>
 </section>
-<section class="panel"><h2>Fit a representation (preview only)</h2>
+<section class="panel" data-mlwb-fold="workbench_representation.panel.3"><h2>Fit a representation (preview only)</h2>
   <form action="{{ url_for(request.blueprint + '.workbench_representation') }}" method="post" class="mlwb-repr-form">
     <input type="hidden" name="expected_generation" value="{{ context.generation }}">
     <input type="hidden" name="source_sha256" value="{{ context.active_dataset.sha256 }}">
@@ -51,7 +51,7 @@
   <div class="metric"><strong>{{ 'Yes' if report.capabilities.inverse_transform else 'No' }}</strong><span>Inverse available</span></div>
 </section>
 {% if report.metrics %}
-<section class="panel"><h2>Input-space reconstruction diagnostics</h2>
+<section class="panel" data-mlwb-fold="workbench_representation.panel.4"><h2>Input-space reconstruction diagnostics</h2>
   <p class="muted">These values compare reconstructed features against the same observations used for fitting. They are training-set reconstruction errors, not held-out evaluation or model quality rankings.</p>
   <div class="table-wrap"><table><thead><tr><th>Metric</th><th>Value</th></tr></thead><tbody>
     {% for key, value in report.metrics.items() %}<tr><td>{{ key }}</td><td>{{ '%.6g'|format(value) }}</td></tr>{% endfor %}
@@ -62,7 +62,7 @@
 <p class="muted">Explained variance ratio sum: {{ '%.6g'|format(report.metadata.explained_variance_ratio_sum) }}.</p>
 {% endif %}
 {% if report.scatter %}
-<section class="panel"><h2>Latent scatter preview</h2>
+<section class="panel" data-mlwb-fold="workbench_representation.panel.5"><h2>Latent scatter preview</h2>
   <p class="muted">Dimension {{ report.scatter.axes[0] }} vs. dimension {{ report.scatter.axes[1] }}; {{ report.scatter.points|length }} of {{ report.scatter.total_rows }} observations{% if report.scatter.sampled %}, selected deterministically for display{% endif %}.</p>
   <svg class="mlwb-repr-scatter" viewBox="0 0 600 330" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Representation latent scatter plot">
     <line x1="38" y1="282" x2="560" y2="282" stroke="currentColor"/><line x1="38" y1="36" x2="38" y2="282" stroke="currentColor"/>
@@ -72,7 +72,7 @@
   </svg>
 </section>
 {% else %}<p class="muted">The fit has one latent dimension; a two-axis scatter is not meaningful.</p>{% endif %}
-<section class="panel"><h2>Latent coordinate preview</h2>
+<section class="panel" data-mlwb-fold="workbench_representation.panel.6"><h2>Latent coordinate preview</h2>
   <div class="table-wrap"><table><thead><tr><th>Source row</th>{% for index in range(report.latent_shape[1]) %}<th>Latent {{ index + 1 }}</th>{% endfor %}</tr></thead>
   <tbody>{% for observation in report.preview %}<tr><td>{{ observation.row }}</td>{% for value in observation.values %}<td>{{ '%.6g'|format(value) }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>
   <p class="tiny muted">First {{ report.preview|length }} rows only; the embedding and fitted model are not saved. Model experiments and reusable artifacts continue through the existing experiment workflow.</p>

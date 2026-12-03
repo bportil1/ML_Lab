@@ -10,7 +10,7 @@
 <section class="summary-grid">
   <div class="metric"><strong>{{ source.row_count }}</strong><span>Source rows</span></div><div class="metric"><strong>{{ source.column_count }}</strong><span>Columns</span></div><div class="metric"><strong>{{ source.malformed_row_count }}</strong><span>Malformed rows</span></div><div class="metric"><strong>{{ source.encoding }}</strong><span>Encoding</span></div>
 </section>
-<section class="panel source-table-panel" id="source-viewer" data-rows-url="{{ rows_url }}">
+<section class="panel source-table-panel" id="source-viewer" data-rows-url="{{ rows_url }}" data-mlwb-fold="source.panel.1" data-mlwb-fold-label="Source table">
   <div class="server-table-toolbar"><label>Search <input id="source-search" class="table-search" type="search" placeholder="Search all columns"></label><label>Rows/page <select id="source-page-size" class="table-select"><option>25</option><option selected>50</option><option>100</option><option>250</option><option>500</option><option value="all">All</option></select></label><button class="button mini secondary" id="source-clear" type="button">Clear filters</button><span class="muted" id="source-range">Loading…</span></div>
   <div id="source-status" class="tiny muted">Loading source rows…</div>
   <div class="table-wrap"><table class="source-table"><thead id="source-head"></thead><tbody id="source-body"></tbody></table></div>

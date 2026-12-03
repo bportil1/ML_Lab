@@ -9,7 +9,7 @@
   <h1>XML collection analysis</h1>
   <p class="lede">Analyze a directory of XML files as a collection. Discover sources, compare normalized structure, identify candidate groups, then continue through review, shared-recipe validation, combined preview, and consolidated CSV/TSV export.</p>
 </div></section>
-<section class="panel data-input-panel">
+<section class="panel data-input-panel" data-mlwb-fold="xml_collection_inventory.panel.1" data-mlwb-fold-label="Select XML source directory">
   <form method="post" data-xml-workflow-draft>
     <label for="xml-collection-directory"><strong>XML directory</strong></label>
     <div class="path-input-shell" data-path-input>
@@ -40,7 +40,7 @@
   <div class="metric"><strong>{{ summary.failed_file_count }}</strong><span>Failed</span></div>
 </section>
 <div class="tip">The inventory alone does not assess structural compatibility. Comparison is opt-in; failed sources remain excluded rather than empty datasets.</div>
-<section class="panel inventory-panel">
+<section class="panel inventory-panel" data-mlwb-fold="xml_collection_inventory.panel.2">
   <h2>Discovered XML sources</h2>
   <div class="table-wrap"><table class="interactive-table" data-page-size="50">
     <thead><tr><th>File</th><th>Status</th><th>Bytes</th><th>Root</th><th>Namespace</th><th>Elements</th><th>Record candidates</th><th>Error / action</th></tr></thead>
@@ -56,7 +56,7 @@
     {% endfor %}</tbody>
   </table></div>
 </section>
-<details class="panel json-details"><summary><strong>Machine-readable collection inventory</strong></summary><pre>{{ inventory|tojson(indent=2) }}</pre></details>
+<details class="panel json-details" data-mlwb-disclosure="xml_collection_inventory.details.1"><summary><strong>Machine-readable collection inventory</strong></summary><pre>{{ inventory|tojson(indent=2) }}</pre></details>
 {% endif %}
 {% if comparison %}
 <section class="summary-grid">
@@ -65,7 +65,7 @@
   <div class="metric"><strong>{{ comparison.summary.group_count }}</strong><span>Candidate groups</span></div>
 </section>
 <div class="tip">The observed union treats absent paths as optional; low similarity alone does not disqualify candidate groups. Structure matches and compatible variants are advisory evidence. Use <strong>Prepare full-group extraction recipe</strong> to carry every member of one compatible group into a shared recipe automatically, or use compatibility review for manual membership control.</div>
-<section class="panel inventory-panel">
+<section class="panel inventory-panel" data-mlwb-fold="xml_collection_inventory.panel.3">
   <h2>Candidate structure groups</h2>
   <div class="table-wrap"><table class="interactive-table" data-page-size="50">
     <thead><tr><th>Group</th><th>Classification</th><th>Sources</th><th>Shared record roots</th><th>Action</th></tr></thead>
@@ -117,7 +117,7 @@
         </form></div>
 </section>
 {% if comparison.union_structure and comparison.union_structure.groups %}
-<section class="panel inventory-panel xml-group-viewer" data-xml-group-viewer id="xml-group-structure">
+<section class="panel inventory-panel xml-group-viewer" data-xml-group-viewer id="xml-group-structure" data-mlwb-fold="xml_collection_inventory.panel.4">
   <h2>Graphical structure — individual XML groups</h2>
   <p class="tiny muted">Explore the observed elements and attributes in a candidate group. Branches open on demand; optional paths, repetition, namespace information and source coverage are derived from XML-C2. This display does not approve a merge or change the source files.</p>
   <div class="xml-group-toolbar">
@@ -143,7 +143,7 @@
   <p class="tiny muted" data-xml-group-status role="status" aria-live="polite"></p>
 </section>
 {% endif %}
-<section class="panel inventory-panel">
+<section class="panel inventory-panel" data-mlwb-fold="xml_collection_inventory.panel.5">
   <h2>Pairwise structural differences</h2>
   <div class="table-wrap"><table class="interactive-table" data-page-size="50">
     <thead><tr><th>Left file</th><th>Right file</th><th>Classification</th><th>Similarity</th><th>Reason</th><th>Differences</th></tr></thead>
@@ -155,14 +155,14 @@
   </table></div>
 </section>
 {% if comparison.summary.excluded_source_count %}
-<section class="panel inventory-panel"><h2>Excluded sources</h2>
+<section class="panel inventory-panel" data-mlwb-fold="xml_collection_inventory.panel.6"><h2>Excluded sources</h2>
   {% for source in comparison.sources if source.status != 'compared' %}
   <p><strong>{{ source.relative_path }}</strong> — {{ source.reason }}</p>
   {% endfor %}
 </section>
 {% endif %}
 {% if comparison.union_structure %}
-<section class="panel inventory-panel xml-group-viewer" data-xml-union-viewer id="xml-union-structure">
+<section class="panel inventory-panel xml-group-viewer" data-xml-union-viewer id="xml-union-structure" data-mlwb-fold="xml_collection_inventory.panel.7">
   <h2>Graphical structure — entire XML collection</h2>
   <p class="tiny muted">One observed union of all compared XML sources and candidate groups. Paths are namespace-aware; missing paths do not split the view. Select any element or attribute to inspect group-by-group source coverage. Root filters and search only change the display, not the analysis.</p>
   <div class="xml-group-toolbar">
@@ -185,13 +185,13 @@
   </div>
   <p class="tiny muted" data-xml-union-status role="status" aria-live="polite"></p>
 </section>
-<section class="panel inventory-panel">
+<section class="panel inventory-panel" data-mlwb-fold="xml_collection_inventory.panel.8">
   <h2>Observed consolidated XML union</h2>
   <p class="tiny muted">{{ comparison.union_structure.path_count }} canonical paths across {{ comparison.union_structure.source_count }} verified sources; optional paths retain source-level occurrence counts. This is observed structure, not an approved recipe. Both individual-group and consolidated graphical exploration are available above. Groups without an identified shared record root remain review-required and cannot auto-prepare a recipe.</p>
-  <details class="json-details"><summary><strong>Inspect canonical union structure (JSON)</strong></summary><pre data-xml-group-union>{{ comparison.union_structure|tojson(indent=2) }}</pre></details>
+  <details class="json-details" data-mlwb-disclosure="xml_collection_inventory.details.2"><summary><strong>Inspect canonical union structure (JSON)</strong></summary><pre data-xml-group-union>{{ comparison.union_structure|tojson(indent=2) }}</pre></details>
 </section>
 {% endif %}
-<details class="panel json-details"><summary><strong>Machine-readable XML-C2 similarity report</strong></summary><pre>{{ comparison|tojson(indent=2) }}</pre></details>
+<details class="panel json-details" data-mlwb-disclosure="xml_collection_inventory.details.3"><summary><strong>Machine-readable XML-C2 similarity report</strong></summary><pre>{{ comparison|tojson(indent=2) }}</pre></details>
 {% endif %}
 {% endblock %}
 {% block scripts %}{% if comparison and comparison.union_structure %}<script defer src="{{ url_for(request.blueprint + '.static', filename='ml_lab_xml_group_viewer.js') }}"></script>{% endif %}{% endblock %}

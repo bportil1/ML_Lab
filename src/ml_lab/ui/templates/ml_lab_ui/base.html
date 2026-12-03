@@ -18,9 +18,11 @@
   {% if xml_workflow_instance is defined %}
   <script defer src="{{ url_for(request.blueprint + '.static', filename='ml_lab_xml_workflow.js') }}"></script>
   {% endif %}
+  <link rel="stylesheet" href="{{ url_for(request.blueprint + '.static', filename='ml_lab_collapsible.css') }}">
+  <script defer src="{{ url_for(request.blueprint + '.static', filename='ml_lab_collapsible.js') }}"></script>
   {% block styles %}{% endblock %}
 </head>
-<body class="pah-module mlwb-page" data-pah-module-root data-workspace-scope="{{ workspace_scope }}" data-workspace-current="{{ workspace_active_tool }}" data-workspace-context-url="{{ url_for(request.blueprint + '.workspace_context') }}">
+<body class="pah-module mlwb-page" data-pah-module-root data-workspace-scope="{{ workspace_scope }}" data-mlwb-fold-instance="{{ xml_workflow_instance|default('') }}" data-mlwb-fold-mount="{{ url_for(request.blueprint + '.index') }}" data-workspace-current="{{ workspace_active_tool }}" data-workspace-context-url="{{ url_for(request.blueprint + '.workspace_context') }}">
   <a class="mlwb-skip-link" href="#mlwb-main">Skip to main content</a>
   <header class="topbar pah-module-header mlwb-header">
     <div class="brand-group">
@@ -54,7 +56,7 @@
       </section>
       {% endif %}
       <div class="mlwb-sidebar-title">Tools</div>
-      <nav class="mlwb-primary-nav pah-tool-nav" data-pah-tool-nav aria-label="Research workflow">
+      <nav class="mlwb-primary-nav pah-tool-nav" data-pah-tool-nav data-mlwb-fold-nav="tools" aria-label="Research workflow">
         {% if mlwb_navigation is defined %}
           {% for item in mlwb_navigation.sections %}
           <div class="mlwb-nav-stage{% if item.active %} active{% endif %}"
@@ -100,7 +102,7 @@
         {% endif %}
       {% endif %}
       {% if data_subsections %}
-      <nav class="mlwb-secondary-nav mlwb-data-subsections" aria-label="Data subsections">
+      <nav class="mlwb-secondary-nav mlwb-data-subsections" data-mlwb-fold-nav="data-subsections" aria-label="Data subsections">
         {% for item in data_subsections %}
         <a href="{{ item.url }}"{% if item.active %} aria-current="page"{% endif %}>{{ item.label }}</a>
         {% endfor %}
@@ -108,7 +110,7 @@
       {% endif %}
       {% if mlwb_navigation is defined and mlwb_navigation.links %}
       <div class="mlwb-subtitle">{{ mlwb_navigation.active_label }}</div>
-      <nav class="mlwb-secondary-nav" aria-label="{{ mlwb_navigation.active_label }} options">
+      <nav class="mlwb-secondary-nav" data-mlwb-fold-nav="options.{{ mlwb_navigation.active_label }}" aria-label="{{ mlwb_navigation.active_label }} options">
         {% for item in mlwb_navigation.links %}
         <a href="{{ item.url }}"{% if item.current %} aria-current="page"{% endif %}>{{ item.label }}</a>
         {% endfor %}
@@ -121,7 +123,7 @@
       {% endif %}
       {% if section_tools %}
       <div class="mlwb-subtitle">Existing tools</div>
-      <nav class="mlwb-secondary-nav mlwb-legacy-tools" aria-label="Existing scientific tools">
+      <nav class="mlwb-secondary-nav mlwb-legacy-tools" data-mlwb-fold-nav="existing-tools.{{ mlwb_navigation.active_label if mlwb_navigation is defined else workspace_active_tool }}" aria-label="Existing scientific tools">
         {% for tool in section_tools %}
         <a class="scientific-tool-link{% if workspace_active_tool == tool.id %} active{% endif %}"
            data-workspace-tool="{{ tool.id }}" data-workspace-target="{{ tool.endpoint }}"
@@ -131,12 +133,12 @@
       </nav>
       {% endif %}
       {% if mlwb_navigation is defined %}
-      <section class="mlwb-preflight" aria-label="Existing data and workflow readiness"
+      <section class="mlwb-preflight" data-mlwb-fold="sidebar.existing-work" aria-label="Existing data and workflow readiness"
         data-mlwb-preflight-url="{{ url_for(request.blueprint + '.workbench_preflight_api') }}">
         <h2 class="mlwb-preflight-head">Existing work</h2>
         <p class="mlwb-preflight-state" role="status" aria-live="polite">Checking saved project data…</p>
         <div class="mlwb-preflight-list" aria-label="Reusable saved datasets"></div>
-        <details class="mlwb-sidebar-details">
+        <details class="mlwb-sidebar-details" data-mlwb-disclosure="sidebar.readiness-details">
           <summary>Workflow status details</summary>
           <div class="mlwb-preflight-steps" aria-label="Workflow stages"></div>
           <p class="mlwb-preflight-note">Read-only checks. Opening a dataset verifies its source; nothing is recomputed automatically.</p>

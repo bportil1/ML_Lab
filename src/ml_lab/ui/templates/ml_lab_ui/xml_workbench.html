@@ -9,7 +9,7 @@
 {% if request.args.get('error') == 'invalid_source' %}
 <div class="alert data-alert" role="alert">Select an existing regular XML file. No extraction was started.</div>
 {% endif %}
-<section class="panel">
+<section class="panel" data-mlwb-fold="xml_workbench.panel.1">
   <h2>Single XML file</h2>
   <p>Inspect the hierarchy and repeated branches, select variables, preview the extraction, then materialize a dataset. Nothing is flattened automatically.</p>
   <form method="post" action="{{ url_for(request.blueprint + '.xml_open') }}">
@@ -21,7 +21,7 @@
     <button class="button" type="submit">Inspect single XML</button>
   </form>
 </section>
-<section class="panel">
+<section class="panel" data-mlwb-fold="xml_workbench.panel.2">
   <h2>XML collection</h2>
   <p>Compare a directory of XML sources, choose a structural group, build one shared extraction recipe, preview combined records, and explicitly export CSV/TSV.</p>
   <form method="post" data-xml-workflow-draft action="{{ url_for(request.blueprint + '.xml_collection_review') }}">
@@ -43,7 +43,7 @@
     <a class="button secondary" href="{{ url_for(request.blueprint + '.xml_collection_inventory') }}">Inspect source inventory first</a>
   </form>
 </section>
-<section class="panel">
+<section class="panel" data-mlwb-fold="xml_workbench.panel.3">
   <h2>After extraction</h2>
   <p>When a consolidated CSV/TSV is created inside the experiment project, use its <strong>Use consolidated dataset</strong> action to verify and activate it. Activation is explicit: existing experiments are retained, and the same selected dataset becomes available to Feature Profiling, Representation, and Comparison.</p>
   <p class="muted">Collection and single-file analysis remain separate extraction modes, but there is now one entry point and one workbench dataset context for their outputs.</p>

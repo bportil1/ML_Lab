@@ -15,7 +15,7 @@
 {% if capability.missing_dependencies %}<div class="alert">Install the optional dependency: {{ capability.missing_dependencies|join(', ') }}</div>{% endif %}
 
 <section class="workbench">
-  <div class="panel">
+  <div class="panel" data-mlwb-fold="task.panel.1">
     <h2>Application payload</h2>
     <p class="muted">This Sprint-1 workbench intentionally uses the neutral JSON task contract. Typed forms arrive with each dedicated workspace.</p>
     <form method="post">
@@ -23,7 +23,7 @@
       <button class="button" type="submit" {% if not capability.task or not capability.available %}disabled{% endif %}>Run {{ capability.name }}</button>
     </form>
   </div>
-  <div class="panel">
+  <div class="panel" data-mlwb-fold="task.panel.2">
     <h2>Result</h2>
     {% if error %}<div class="alert">{{ error }}</div>{% endif %}
     {% if result_text %}<pre>{{ result_text }}</pre>{% else %}<div class="empty">Run the task to inspect its machine-readable result here.</div>{% endif %}

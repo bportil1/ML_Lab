@@ -12,7 +12,7 @@
 </section>
 <div class="tip">A raw dataset with no provenance sidecar is shown as an unrecorded root. Derived datasets created by ML Lab carry a sidecar containing exact source/derived hashes, logical table fingerprints, the ordered recipe snapshot, operation diagnostics, and parent-event linkage.</div>
 
-<section class="panel data-input-panel">
+<section class="panel data-input-panel" data-mlwb-fold="provenance.panel.1" data-mlwb-fold-label="Select lineage source">
   <form method="post">
     <label for="provenance-source"><strong>Dataset path</strong></label>
     <p class="muted compact">Choose a CSV/TSV source or ML Lab-derived dataset.</p>
@@ -36,7 +36,7 @@
 
 {% if lineage.warnings %}<div class="alert">{% for warning in lineage.warnings %}<div>{{ warning }}</div>{% endfor %}</div>{% endif %}
 
-<section class="panel provenance-root-panel">
+<section class="panel provenance-root-panel" data-mlwb-fold="provenance.panel.2">
   <h2>Lineage endpoints</h2>
   <div class="provenance-endpoints">
     <div><span class="tiny muted">Root</span><code>{{ lineage.root.path }}</code>{% if lineage.root.source_type == 'xml' %}<div class="tiny">XML · {{ lineage.root.element_count }} elements · {{ lineage.root.namespace_count }} namespaces</div><div class="tiny muted">{{ lineage.root.fingerprint }}</div>{% else %}<div class="tiny">{{ lineage.root.rows }} rows × {{ lineage.root.columns }} columns</div><div class="tiny muted">{{ lineage.root.dataset_id }}</div>{% endif %}</div>
@@ -46,7 +46,7 @@
 </section>
 
 {% if lineage.events %}
-<section class="panel inventory-panel">
+<section class="panel inventory-panel" data-mlwb-fold="provenance.panel.3">
   <div class="section-head"><div><h2>Recorded transformation chain</h2><p class="muted compact">Ordered from the raw/root dataset toward the selected target.</p></div></div>
   <div class="provenance-chain">
     {% for event in lineage.events %}
@@ -68,6 +68,6 @@
 <div class="status-card"><strong>No recorded transformation parent</strong><span>This dataset is currently an unrecorded/root input from ML Lab's point of view. Similar-looking datasets discovered by ML-3 remain heuristic relationships, not provenance edges.</span></div>
 {% endif %}
 
-<details class="panel json-details"><summary><strong>Machine-readable lineage</strong></summary><pre>{{ lineage_json }}</pre></details>
+<details class="panel json-details" data-mlwb-disclosure="provenance.details.1"><summary><strong>Machine-readable lineage</strong></summary><pre>{{ lineage_json }}</pre></details>
 {% endif %}
 {% endblock %}

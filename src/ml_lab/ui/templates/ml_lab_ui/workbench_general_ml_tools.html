@@ -10,7 +10,7 @@
   </div>
 </section>
 {% if context %}
-<section class="panel" aria-label="Current workbench selection">
+<section class="panel" aria-label="Current workbench selection" data-mlwb-fold="workbench_general_ml_tools.panel.1">
   <h2>Active dataset in this workbench</h2>
   {% if context.status == 'ready' %}
   <p><code>{{ context.active_dataset.path }}</code> · rev {{ context.experiment_revision }} · generation {{ context.generation }}</p>
@@ -29,7 +29,7 @@
 {{ mlwb_error.show_error(error, url_for(request.blueprint + '.workbench_general_ml_tools'), url_for(request.blueprint + '.data_lab'), title="Could not read this project's experiment catalog") }}
 <p class="muted compact">This page lists only recent project-local experiment metadata (up to {{ catalog_limit }} examined, at most 8 shown in each section). Opening a saved configuration never starts a job. Dataset verification and run approvals still occur in the original tool.</p>
 <div class="mlwb-mltools">
-  <section class="panel mlwb-mltools-section" id="models" aria-labelledby="mlwb-models-title">
+  <section class="panel mlwb-mltools-section" id="models" aria-labelledby="mlwb-models-title" data-mlwb-fold="workbench_general_ml_tools.panel.2">
     <div class="card-head"><h2 id="mlwb-models-title">Models</h2><span class="badge">Existing engines</span></div>
     <p class="muted">Configure classification, regression, clustering, representation, RBM, or GAN methods in the typed experiment editor. Revisions and prior runs remain attached to their original experiments.</p>
     <a class="button secondary" href="{{ url_for(request.blueprint + '.experiment_model') }}">Open model experiments</a>
@@ -50,7 +50,7 @@
     {% else %}<p class="muted compact">No project-local dataset experiments found. Select a dataset in Tabular Data before configuring a model.</p>{% endif %}
   </section>
 
-  <section class="panel mlwb-mltools-section" id="ebm" aria-labelledby="mlwb-ebm-title">
+  <section class="panel mlwb-mltools-section" id="ebm" aria-labelledby="mlwb-ebm-title" data-mlwb-fold="workbench_general_ml_tools.panel.3">
     <div class="card-head"><h2 id="mlwb-ebm-title">Energy-based models (EBM)</h2><span class="badge">Existing RBM pipeline</span></div>
     <p class="muted">Use the existing RBM training and configuration tools. This launcher does not create a separate CD-k trainer or copy saved weights.</p>
     <div class="mlwb-mltools-actions">
@@ -69,7 +69,7 @@
     {% else %}<p class="muted compact">No saved RBM configuration appears in the recent catalog.</p>{% endif %}
   </section>
 
-  <section class="panel mlwb-mltools-section" id="optimization" aria-labelledby="mlwb-opt-title">
+  <section class="panel mlwb-mltools-section" id="optimization" aria-labelledby="mlwb-opt-title" data-mlwb-fold="workbench_general_ml_tools.panel.4">
     <div class="card-head"><h2 id="mlwb-opt-title">Optimization</h2><span class="badge">Revision-pinned runs</span></div>
     <p class="muted">Firefly and Random Search operate on an already saved model revision with up to four supported numeric controls and verified objectives. It launches its own recorded run and never silently promotes its best candidate into the saved model.</p>
     <a class="button secondary" href="{{ url_for(request.blueprint + '.experiment_model') }}">Choose model to optimize</a>
@@ -85,7 +85,7 @@
     {% else %}<p class="muted compact">No eligible numeric-control configurations appear in the recent catalog. Save a supported model configuration first.</p>{% endif %}
   </section>
 
-  <section class="panel mlwb-mltools-section" id="generative" aria-labelledby="mlwb-gen-title">
+  <section class="panel mlwb-mltools-section" id="generative" aria-labelledby="mlwb-gen-title" data-mlwb-fold="workbench_general_ml_tools.panel.5">
     <div class="card-head"><h2 id="mlwb-gen-title">Generative</h2><span class="badge">Synthetic + GAN</span></div>
     <p class="muted">Use existing statistical generators, or configure GAN/RBM generation in an experiment. GAN/RBM synthetic generation retrains the saved configuration for that run; it does not reuse weights from an earlier run.</p>
     <div class="mlwb-mltools-actions">
