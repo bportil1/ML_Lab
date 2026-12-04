@@ -1,0 +1,26 @@
+{% if source.populations and source.populations | selectattr('parent') | list %}
+<section class="panel" data-mlwb-fold="wcs14.cross_population" data-cross-population
+  data-url="{{ url_for(request.blueprint + '.workbench_structured_hierarchy_cross_population', source_revision='sha256:' + source.sha256, generation=active_context.generation) }}"
+  data-revision="sha256:{{ source.sha256 }}" data-digest="{{ source.dataset_digest }}">
+  <h3>Linked population information</h3>
+  <p class="tiny muted">Analyze a declared ancestor and descendant along one ancestry path. These are descriptive empirical distributions, not independent samples or causal relationships. No sibling joins or implicit reductions. Reports are downloadable JSON; they are not single-population HIA publications.</p>
+  <script type="application/json" data-cross-catalog>{{ source.populations | tojson }}</script>
+  <div class="mlwb-structured-grid">
+    <label>Ancestor population<select data-cross-ancestor></select></label>
+    <label>Descendant population<select data-cross-descendant></select></label>
+    <label>Analysis<select data-cross-mode><option value="occurrence">Occurrence count and presence</option><option value="ancestor_descendant">Ancestor–descendant information</option><option value="descendant_dependence">Dependence within linked descendants</option></select></label>
+    <label>Weighting<select data-cross-weighting><option value="ancestor_equal">Equal total weight per eligible ancestor</option><option value="descendant_equal">Equal weight per eligible descendant</option></select></label>
+    <label>Left variables (optional for occurrence)<select multiple data-cross-left></select></label>
+    <label>Right variables<select multiple data-cross-right></select></label>
+    <label>Conditioning variables along ancestry path (optional)<select multiple data-cross-conditioning></select></label>
+    <label>Minimum complete observations<input data-cross-min type="number" min="2" step="1" value="2"></label>
+  </div>
+  <p data-cross-description class="tiny muted"></p>
+  <div class="button-row"><button type="button" class="button" data-cross-compute>Compute linked information</button><button type="button" class="button secondary" data-cross-export disabled>Export complete linked report JSON</button></div>
+  <p data-cross-status role="status" aria-live="polite">No linked analysis computed.</p>
+  <div data-cross-results hidden>
+    <div data-cross-summary></div>
+    <details><summary>Complete report, bindings, coverage and support by ancestor</summary><pre class="mlwb-structured-json" data-cross-report></pre></details>
+  </div>
+</section>
+{% endif %}

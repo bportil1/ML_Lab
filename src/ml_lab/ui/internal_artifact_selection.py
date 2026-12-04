@@ -8,7 +8,7 @@ from ml_lab.structured import StructuredContractError, source_sha256
 INTERNAL_XML_KIND = 'internal_xml_collection'
 
 
-def read_internal_xml(root, path, revision=None, *, artifact_id=None, population=None):
+def read_internal_xml(root, path, revision=None, *, artifact_id=None, population=None, include_dataset=False):
     item = resolve_internal_artifact(root, primary_path=path)
     descriptor = item.descriptor
     if descriptor.kind != 'xml_collection' or item.verification.status != 'verified':
@@ -28,7 +28,7 @@ def read_internal_xml(root, path, revision=None, *, artifact_id=None, population
             INTERNAL_KIND + population if population is not None else INTERNAL_XML_KIND,
             population=population, revision=revision,
             publication={'artifact_id':descriptor.artifact_id,'structural_status':'verified_complete','mapping_status':'verified'},
-            file_sha=digest)
+            file_sha=digest, include_dataset=include_dataset)
     if population is not None:
         raise StructuredContractError('Legacy publication lacks verified related populations; regenerate it.')
     bridge = resolve_xml_collection_hia_bridge(root, primary_path=descriptor.primary_path)

@@ -102,7 +102,7 @@ def read_related_tables(root, descriptor, *, descriptor_path, descriptor_sha256,
         'provenance':{'origin':'explicit_related_tables','descriptor_path':descriptor_path,'descriptor_sha256':descriptor_sha256,'row_independence_verified':False}})
 
 
-def population_view(dataset, path, kind, *, population=None, revision=None, publication=None, file_sha=None):
+def population_view(dataset, path, kind, *, population=None, revision=None, publication=None, file_sha=None, include_dataset=False):
     if not dataset.populations:
         _fail('No observation populations are declared.')
     population = population if population is not None else next((p['population_id'] for p in dataset.populations if p['parent'] is None), dataset.populations[0]['population_id'])
@@ -131,7 +131,7 @@ def population_view(dataset, path, kind, *, population=None, revision=None, publ
             'object_id':source.object_id,'topology':source.topology['kind'],'nodes':len(source.nodes),'edges':len(source.edges),
             'rows':len(source.observations),'variables':list(p['variables']),'capabilities':sorted(source.capabilities),
             'verified_mappings':mappings,'mapping_origin':'verified_xml_lineage' if publication else 'explicit_population_bindings','population_id':population,'populations':summary,'dataset_digest':dataset.digest,
-            'warnings':['Only the selected population is analyzed. No joins, weighting or row independence are inferred.'], 'losses':[]}
+            'warnings':['Single-population inspectors use only the selected population. Linked information requires explicit ancestry and weighting; row independence is not inferred.'], 'losses':[]}
     if publication is not None:
         binding = bind_observations(source,dataset.binding_plan(population)) if p['bindings'] and source.observations else None
         meta['internal_publication'] = dict(publication, status='relational_population', aligned_rows=len(source.observations),
@@ -139,4 +139,7 @@ def population_view(dataset, path, kind, *, population=None, revision=None, publ
             population_id=population, dataset_digest=dataset.digest,
             child_tables=[{'table_path':item['table_path'],'table_name':item['id'],'row_count':item['records'],
                            'joined_to_main':False} for item in summary if item['parent'] is not None])
+    if include_dataset:
+        # Private in-process reference; normal view metadata stays JSON-safe.
+        meta['_hierarchical_dataset'] = dataset
     return source,meta

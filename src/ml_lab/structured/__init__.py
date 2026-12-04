@@ -170,3 +170,6 @@ from .hierarchical_network_accounting import analyze_hierarchical_network_accoun
 # WCS-09: explicit multi-population observation contract (no implicit joins).
 from .relational import RELATIONAL_SCHEMA, HierarchicalDataset
 __all__ += ['RELATIONAL_SCHEMA', 'HierarchicalDataset']
+
+from .cross_population import CROSS_POPULATION_SCHEMA, analyze_cross_population
+__all__ += ['CROSS_POPULATION_SCHEMA', 'analyze_cross_population']

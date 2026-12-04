@@ -59,16 +59,16 @@ def _strict_json(text):
         raise StructuredContractError('invalid JSON: ' + str(exc)) from exc
 
 
-def read_source(root, path, kind, sha256=None):
+def read_source(root, path, kind, sha256=None, *, include_dataset=False):
     """Explicit project-relative artifact, no symlinks, no DB, SHA-pinned."""
     from .internal_artifact_selection import INTERNAL_XML_KIND, read_internal_xml
     from .relational_source import INTERNAL_KIND, EXTERNAL_KIND, RELATED_SCHEMA, read_related_tables, population_view
     from ml_lab.structured import HierarchicalDataset
     from ml_lab.structured.relational import RELATIONAL_SCHEMA
     if kind == INTERNAL_XML_KIND:
-        return read_internal_xml(root, path, sha256)
+        return read_internal_xml(root, path, sha256, include_dataset=include_dataset)
     if isinstance(kind, str) and kind.startswith(INTERNAL_KIND):
-        return read_internal_xml(root, path, sha256, population=kind[len(INTERNAL_KIND):])
+        return read_internal_xml(root, path, sha256, population=kind[len(INTERNAL_KIND):], include_dataset=include_dataset)
     selected_population = kind[len(EXTERNAL_KIND):] if isinstance(kind, str) and kind.startswith(EXTERNAL_KIND) else None
 
     if kind not in LOCAL_FILE_KINDS and not (isinstance(kind, str) and kind.startswith(('paths:', EXTERNAL_KIND))):
@@ -91,7 +91,7 @@ def read_source(root, path, kind, sha256=None):
     if suffix in ('.csv', '.tsv') and (kind in ('auto', 'tabular') or kind.startswith('paths:')):
         companion = selected.with_name(selected.name + '.collection.json')
         if companion.exists() or companion.is_symlink():
-            return read_source(root, relative + '.collection.json', 'auto', sha256)
+            return read_source(root, relative + '.collection.json', 'auto', sha256, include_dataset=include_dataset)
     if kind == 'auto' or selected_population is not None:
         if selected_population is not None and suffix != '.json':
             raise StructuredContractError('Related population selection requires its JSON descriptor.')
@@ -112,7 +112,7 @@ def read_source(root, path, kind, sha256=None):
                            read_related_tables(root, parsed, descriptor_path=relative, descriptor_sha256=fingerprint,
                                                max_source_bytes=max_source_bytes))
                 return population_view(dataset, relative, kind, population=selected_population,
-                                       revision=sha256, file_sha=fingerprint)
+                                       revision=sha256, file_sha=fingerprint, include_dataset=include_dataset)
             if selected_population is not None:
                 raise StructuredContractError('Selected related-table descriptor changed.')
             if isinstance(schema, str) and schema.startswith(('ml-lab.hierarchical-dataset@', 'ml-lab.related-delimited-tables@')):
@@ -175,7 +175,7 @@ def read_source(root, path, kind, sha256=None):
                 raise StructuredContractError('Invalid collection provenance; repair the publication in Data.')
             if kind == 'auto' and provenance.get('status') == 'recorded':
                 try:
-                    return read_internal_xml(root, relative, sha256)
+                    return read_internal_xml(root, relative, sha256, include_dataset=include_dataset)
                 except (ValueError, OSError, TypeError, KeyError) as exc:
                     raise StructuredContractError('Verified collection cannot be opened: ' + str(exc) + ' Inspect the publication in Data; legacy table-only import is an explicit alternative.') from exc
             if kind == 'auto':

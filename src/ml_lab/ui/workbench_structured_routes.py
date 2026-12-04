@@ -56,7 +56,7 @@ def _structured_controller_revision() -> str:
     base = Path(__file__).resolve().parent / 'static'
     digest = hashlib.sha256()
     for name in ('ml_lab_structured_graph.js', 'ml_lab_hia_workspace.js',
-                 'ml_lab_hia_context.js', 'ml_lab_hia_atomic.js', 'ml_lab_hia_neighbors.js', 'ml_lab_hia_branch.js', 'ml_lab_hia_level.js', 'ml_lab_hia_conditional.js', 'ml_lab_hia_factorization.js', 'ml_lab_hia_network.js', 'ml_lab_hia_visuals.mjs', 'ml_lab_hia_visuals.css', 'ml_lab_structured_sandbox.js', 'ml_lab_structured_network.js'):
+                 'ml_lab_hia_context.js', 'ml_lab_hia_cross_population.js', 'ml_lab_hia_atomic.js', 'ml_lab_hia_neighbors.js', 'ml_lab_hia_branch.js', 'ml_lab_hia_level.js', 'ml_lab_hia_conditional.js', 'ml_lab_hia_factorization.js', 'ml_lab_hia_network.js', 'ml_lab_hia_visuals.mjs', 'ml_lab_hia_visuals.css', 'ml_lab_structured_sandbox.js', 'ml_lab_structured_network.js'):
         digest.update(name.encode('utf-8'))
         digest.update(base.joinpath(name).read_bytes())
     return digest.hexdigest()[:20]
@@ -168,6 +168,40 @@ def install_structured_routes(blueprint: Blueprint, *, name: str, project_root: 
             configuration = {**data, 'context': result['context']}
             return analysis_response(source, metadata, configuration, result['report'],
                                      revision, context=result['context'])
+        except (StructuredContractError, ValueError, TypeError, OSError, RecursionError) as exc:
+            return jsonify({'error': str(exc)}), 409
+
+    @blueprint.post('/workbench/structured/hierarchy/cross-population')
+    def workbench_structured_hierarchy_cross_population():
+        """Read-only explicit analysis of one verified relational dataset."""
+        if not request.is_json or request.headers.get('X-ML-Lab-HIA') != 'explicit-cross-population':
+            return jsonify({'error': 'explicit same-origin cross-population analysis required'}), 400
+        try:
+            from ml_lab.structured import analyze_cross_population
+            selection = current_selection()
+            data = _strict_json(request.get_data(as_text=True))
+            fields = {'source_revision', 'dataset_digest', 'ancestor', 'descendant', 'mode',
+                      'weighting', 'left', 'right', 'conditioning', 'min_samples'}
+            if not isinstance(data, dict) or set(data) != fields:
+                raise StructuredContractError('Invalid cross-population analysis request fields.')
+            revision = 'sha256:' + selection['sha256']
+            if data['source_revision'] != revision:
+                raise StructuredContractError('Source revision changed; reopen Structural Uncertainty.')
+            source, metadata = read_source(project_root, selection['path'], selection['kind'],
+                                           selection['sha256'], include_dataset=True)
+            dataset = metadata.pop('_hierarchical_dataset', None)
+            if dataset is None or data['dataset_digest'] != metadata.get('dataset_digest'):
+                raise StructuredContractError('A current verified relational dataset is required.')
+            config = {k: v for k,v in data.items() if k not in ('source_revision','dataset_digest')}
+            report = analyze_cross_population(dataset, **config)
+            # Recheck generation/revision after computation. No persistent
+            # publication is attempted using the single-population HIA schema.
+            fresh = current_selection()
+            if fresh != selection:
+                raise StructuredContractError('Selection changed during cross-population analysis.')
+            read_source(project_root, fresh['path'], fresh['kind'], fresh['sha256'])
+            return jsonify({'source_revision': revision, 'source_digest': source_sha256(source),
+                            'source_path': metadata['path'], 'configuration': data, 'report': report})
         except (StructuredContractError, ValueError, TypeError, OSError, RecursionError) as exc:
             return jsonify({'error': str(exc)}), 409
 

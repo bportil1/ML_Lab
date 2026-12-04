@@ -50,7 +50,7 @@ def test_controller_revision_follows_local_scripts(tmp_path):
     assets = location / 'static'
     assets.mkdir()
     for name in ('ml_lab_structured_graph.js', 'ml_lab_hia_workspace.js',
-                 'ml_lab_hia_context.js', 'ml_lab_hia_atomic.js', 'ml_lab_hia_neighbors.js',
+                 'ml_lab_hia_context.js', 'ml_lab_hia_cross_population.js', 'ml_lab_hia_atomic.js', 'ml_lab_hia_neighbors.js',
                  'ml_lab_hia_branch.js', 'ml_lab_hia_level.js', 'ml_lab_hia_conditional.js',
                  'ml_lab_hia_factorization.js', 'ml_lab_hia_network.js', 'ml_lab_hia_visuals.mjs', 'ml_lab_hia_visuals.css', 'ml_lab_structured_sandbox.js', 'ml_lab_structured_network.js'):
         (assets / name).write_text('const x = 1;')
@@ -70,7 +70,7 @@ def test_all_graph_import_paths_are_content_versioned():
         matches = re.findall(r"url_for\([^\n]*?asset='" + asset + r"'[^\n]*?\)", TEMPLATE)
         assert matches and all('v=shared_graph_revision' in match for match in matches)
     for filename in ('ml_lab_structured_graph.js', 'ml_lab_structured_sandbox.js',
-                     'ml_lab_structured_network.js', 'ml_lab_hia_context.js'):
+                     'ml_lab_structured_network.js', 'ml_lab_hia_context.js', 'ml_lab_hia_cross_population.js'):
         assert f"filename='{filename}', v=graph_controller_revision" in TEMPLATE
     assert 'shared_graph_revision=_shared_graph_asset_revision()' in ROUTES
     assert 'graph_controller_revision=_structured_controller_revision()' in ROUTES
