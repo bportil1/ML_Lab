@@ -34,12 +34,13 @@ from .xml_collection_provenance import (
 )
 from .xml_ingest import inspect_xml_structure
 from .xml_preview import preview_xml_tabularization
+from .xml_relational_export import (relationship_schema, extract_relational_source, main_metadata, RECORD_ID, PARENT_ID, REASONS)
 from .xml_collection_columns import register_collection_columns, align_collection_row
 from .xml_collection_column_lineage import build_xml_collection_column_lineage
 
 STATE_SCHEMA = 'ml-lab.xml-collection-scaled-state@1'
 HANDOFF_SCHEMA = 'ml-lab.xml-collection-sqlite-handoff@1'
-PART_SCHEMA = 'ml-lab.xml-collection-source-part@2'
+PART_SCHEMA = 'ml-lab.xml-collection-source-part@3'
 ProgressCallback = Callable[[dict[str, Any]], None]
 
 
@@ -134,8 +135,9 @@ def _extract_part(path: Path, source: dict[str, Any], recipe: dict[str, Any], *,
     artifact = inspect_xml_structure(path, max_source_bytes=max_source_bytes)
     if artifact.source_fingerprint != source['source_fingerprint']:
         raise XmlCollectionExportError(f'{rel}: source changed before extraction')
-    if source['present_field_ids']:
-        extracted = preview_xml_tabularization(
+    relationships = relationship_schema(recipe)
+    if relationships or source['present_field_ids']:
+        extracted = extract_relational_source(path, artifact, source, recipe) if relationships else preview_xml_tabularization(
             path, artifact, recipe['record_root_canonical_path'],
             source['present_field_ids'], rules=_rules_for(source, recipe['rules']),
             max_rows=None, max_child_rows=None, max_output_rows=None,
@@ -168,7 +170,7 @@ def _extract_part(path: Path, source: dict[str, Any], recipe: dict[str, Any], *,
                       'rows': table.rows} for table in source_children],
         'null_record_reasons': conditions,
         'one_row_per_record': (len(source_rows) == len(conditions) and
-                               not any(rule['strategy'] == 'explode' for rule in _rules_for(source, recipe['rules']))),
+                               not any(rule['strategy'] == 'explode_rows' for rule in _rules_for(source, recipe['rules']))),
         'source_report': {
             'relative_path': rel, 'sha256': artifact.source_sha256,
             'root_record_count': source['record_root_occurrences'],
@@ -181,15 +183,16 @@ def _extract_part(path: Path, source: dict[str, Any], recipe: dict[str, Any], *,
     }
 
 
-def _load_part(directory: Path, index: int, entry: Mapping[str, Any]) -> dict[str, Any]:
+def _load_part(directory: Path, index: int, entry: Mapping[str, Any], *, relational: bool = False) -> dict[str, Any]:
     path = _part_file(directory, index)
     if path.is_symlink() or not path.is_file() or _sha(path) != entry.get('part_sha256'):
         raise XmlCollectionExportError(f'Completed source checkpoint is missing or corrupted: {path.name}')
     part = json.loads(path.read_text(encoding='utf-8'))
-    if part.get('schema') != PART_SCHEMA or (
+    accepted = {PART_SCHEMA} if relational else {PART_SCHEMA, 'ml-lab.xml-collection-source-part@2'}
+    if part.get('schema') not in accepted or (
         part.get('relative_path') != entry['relative_path'] or part.get('sha256') != entry['sha256']
     ):
-        raise XmlCollectionExportError('Checkpoint part identity is inconsistent or uses a pre-ML-UW-21 format; restart this export')
+        raise XmlCollectionExportError('Checkpoint part identity is inconsistent or uses an incompatible source-part format; preserve the checkpoint and restart at a new destination')
     return part
 
 
@@ -273,7 +276,7 @@ def _materialize_xml_collection_scaled_unlocked(
         for i, item in enumerate(completed):
             if item.get('relative_path') != membership[i] or item.get('sha256') != current['selected_sources'][i]['source_fingerprint'].removeprefix('sha256:'):
                 raise XmlCollectionExportError('Completed-source sequence changed')
-            _load_part(workdir, i, item)
+            _load_part(workdir, i, item, relational=relationship_schema(current) is not None)
         state['status'] = 'running'
         _atomic_json(state_path, state)
     _emit(progress, state, 'started' if not resume else 'resumed')
@@ -301,7 +304,7 @@ def _materialize_xml_collection_scaled_unlocked(
         warnings: list[str] = []
         n_main = 0
         for i, entry in enumerate(state['completed']):
-            part = _load_part(workdir, i, entry)
+            part = _load_part(workdir, i, entry, relational=relationship_schema(current) is not None)
             _register(part['main']['columns'], main_headers, main_seen)
             n_main += len(part['main']['rows'])
             if max_total_rows is not None and n_main > max_total_rows:
@@ -329,8 +332,9 @@ def _materialize_xml_collection_scaled_unlocked(
             stage = Path(stage_name)
             staged = {destination: stage / f'{idx:04d}_{destination.name}'
                       for idx, destination in enumerate(destinations)}
-            main_columns = ['__source_file', '__source_row', *main_headers, COMMENTS]
-            child_columns = {name: ['__source_file', *info['headers'], COMMENTS] for name, info in children.items()}
+            relationships = relationship_schema(current)
+            main_columns = ['__source_file', '__source_row', *main_metadata(relationships), *main_headers, COMMENTS]
+            child_columns = {name: ['__source_file', *([RECORD_ID, PARENT_ID] if relationships else []), *info['headers'], COMMENTS] for name, info in children.items()}
             with staged[target].open('w', encoding='utf-8', newline='') as main_stream:
                 main_writer = csv.DictWriter(main_stream, fieldnames=main_columns,
                                              delimiter=delimiter, extrasaction='raise')
@@ -345,7 +349,7 @@ def _materialize_xml_collection_scaled_unlocked(
                         child_writers[name].writeheader()
                     alignment = {f['field_id']: f for f in current['null_alignment']['fields']}
                     for i, entry in enumerate(state['completed']):
-                        part = _load_part(workdir, i, entry)
+                        part = _load_part(workdir, i, entry, relational=relationship_schema(current) is not None)
                         rel = part['relative_path']
                         main_aliases = _register(part['main']['columns'], main_headers, main_seen)
                         for index, raw in enumerate(part['main']['rows'], start=1):
@@ -362,7 +366,7 @@ def _materialize_xml_collection_scaled_unlocked(
                             for raw in table['rows']:
                                 row = {'__source_file': rel, **align_collection_row(raw, aliases)}
                                 explain_row_nulls(row, children[table['name']]['headers'],
-                                                  source_id=rel, record_reasons=None, alignment=alignment)
+                                                  source_id=rel, record_reasons=row.pop(REASONS, None), alignment=alignment)
                                 _write_row(child_writers[table['name']], row)
                 finally:
                     for stream in child_streams.values():
@@ -382,9 +386,11 @@ def _materialize_xml_collection_scaled_unlocked(
                                    for name, path in child_paths.items()],
                 'sources': sources, 'warnings': list(dict.fromkeys(warnings)),
                 'provenance': {'status': 'not_recorded'},
-                'execution': {'mode': 'c7_per_source_checkpointed', 'bounded_rows_per_source': 10000,
+                'execution': {'mode': 'c7_per_source_checkpointed', 'bounded_rows_per_source': max_source_records,
                               'resumed': resume, 'completed_sources': len(sources)},
             }
+            if relationships is not None:
+                manifest['relationships'] = relationships
             event = make_collection_event(manifest)
             staged[event_path].write_text(json.dumps(event, sort_keys=True, indent=2, ensure_ascii=False) + '\n', encoding='utf-8')
             manifest['provenance'] = {'status': 'recorded', 'schema': event['schema'],

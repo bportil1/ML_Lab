@@ -161,8 +161,12 @@ def resolve_xml_collection_analysis_bundle(
         obs_children.append(child)
     observations = {
         "main": obs_main, "children": obs_children,
-        "record_provenance_columns": [c for c in ("__source_file", "__source_row") if c in obs_main["columns"]],
+        "record_provenance_columns": [c for c in ("__source_file", "__source_row", "__source_record_id",
+                                               "__source_output_id", "__source_nested_occurrences")
+                                      if c in obs_main["columns"]],
         "independence_status": "not_assumed; main/child rows may be repeated or exploded",
+        "relationships": manifest.get("relationships"),
+        "relationship_status": "recorded" if manifest.get("relationships") else "legacy_unverified",
     }
 
     source_reports: list[dict[str, Any]] = []

@@ -235,12 +235,13 @@ def _observations(rows: list[dict[str, str | None]], columns: tuple[str, ...]) -
     # Comments describes *all* exported field columns, including reduced and
     # child-shaping fields which this HIA adapter correctly leaves unbound.
     # Reject malformed reasons, but never reject valid excluded-column evidence.
-    valid_columns = set(rows[0]) - {COMMENTS, '__source_file', '__source_row'} if rows else set()
+    from ml_lab.data.xml_relational_export import METADATA, RECORD_ID
+    valid_columns = set(rows[0]) - {COMMENTS, '__source_file', '__source_row', *METADATA} if rows else set()
     for index, row in enumerate(rows):
         source_file, source_row = row.get('__source_file'), row.get('__source_row')
         if not isinstance(source_file, str) or not source_file or not isinstance(source_row, str) or not source_row:
             raise XMLCollectionHIABridgeError('main XML row lacks exact source record provenance')
-        record_id = (source_file, source_row)
+        record_id = (source_file, row.get(RECORD_ID) or source_row)
         if record_id in seen_records:
             repeated_record_identity = True
         seen_records.add(record_id)
@@ -263,7 +264,8 @@ def _observations(rows: list[dict[str, str | None]], columns: tuple[str, ...]) -
         aligned.append({
             'observation_id': 'collection-row:' + str(index + 1),
             'values': values,
-            'source_ref': {'__source_file': source_file, '__source_row': source_row},
+            'source_ref': {'__source_file': source_file, '__source_row': source_row,
+                           **({RECORD_ID: row[RECORD_ID]} if row.get(RECORD_ID) else {})},
         })
     return aligned, repeated_record_identity
 

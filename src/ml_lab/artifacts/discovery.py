@@ -237,6 +237,11 @@ def _verify_lineage(root: Path, manifest_relative: str, manifest: dict[str, Any]
     elif event.get("column_lineage_sha256") is not None:
         problems.append(("changed", "C6 provenance column identities missing from collection manifest"))
         return False
+    from ml_lab.data.xml_collection_provenance import _hash
+    if (("relationships" in manifest) != ("relationships_sha256" in event) or
+            ("relationships" in manifest and event["relationships_sha256"] != _hash(manifest["relationships"]))):
+        problems.append(("changed", "C6 provenance relationship identities differ from collection manifest"))
+        return False
     if Path(str(event.get("manifest_path", ""))).name != Path(manifest_relative).name:
         problems.append(("changed", "C6 recorded manifest does not match collection manifest"))
         return False

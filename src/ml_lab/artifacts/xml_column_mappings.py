@@ -6,6 +6,8 @@ may be reconciled only by bounded reinspection of *every* verified XML input.
 """
 from __future__ import annotations
 
+from ml_lab.data.xml_relational_export import METADATA, main_metadata, RECORD_ID, PARENT_ID, extract_relational_source
+
 from collections import OrderedDict
 from dataclasses import dataclass
 from pathlib import Path
@@ -59,15 +61,12 @@ class XMLCollectionColumnMappingReport:
 def _legacy_lineage(project: Path, bundle: Any, manifest: dict[str, Any]) -> tuple[dict[str, Any] | None, str]:
     """Conservatively reconstruct old exporter identities from original sources.
 
-    Never guess based on column labels. The preview has a bounded record count;
-    for older large/dynamic exports, require a newly recorded producer lineage.
+    Never guess based on column labels. Reinspect every verified source; dynamic pivots still need recorded producer lineage.
     """
     if bundle.structure["status"] != "verified_complete":
         return None, "Legacy manifests need all original XML sources checksum-verified for mapping"
     recipe = manifest["recipe"]
     sources = recipe["selected_sources"]
-    if any(src["record_root_occurrences"] > 200 for src in sources):
-        return None, "Legacy export exceeds safe 200-record source replay; no column identity is guessed"
     if any(rule.get("strategy") == "pivot" for rule in recipe.get("rules", [])):
         return None, "Dynamic pivot columns cannot be certified from legacy headers"
 
@@ -80,6 +79,7 @@ def _legacy_lineage(project: Path, bundle: Any, manifest: dict[str, Any]) -> tup
     main: OrderedDict[str, tuple[Any, ...]] = OrderedDict()
     main_seen: dict[tuple[Any, ...], str] = {}
     child: OrderedDict[str, dict[str, Any]] = OrderedDict()
+    relationships = manifest.get("relationships")
     for source in sources:
         path, _, state = _source_path(project, manifest["root_path"], source["relative_path"])
         if path is None or state != "available_unverified":
@@ -90,8 +90,8 @@ def _legacy_lineage(project: Path, bundle: Any, manifest: dict[str, Any]) -> tup
         structure = inspect_xml_structure(path)
         if structure.source_sha256 != before[1]:
             return None, "Original XML changed during legacy reconciliation"
-        if source["present_field_ids"]:
-            preview = preview_xml_tabularization(
+        if relationships or source["present_field_ids"]:
+            preview = extract_relational_source(path, structure, source, recipe) if relationships else preview_xml_tabularization(
                 path, structure, recipe["record_root_canonical_path"],
                 source["present_field_ids"], rules=_rules_for(source, recipe["rules"]),
                 max_rows=None, max_child_rows=None, max_output_rows=None,
@@ -110,8 +110,8 @@ def _legacy_lineage(project: Path, bundle: Any, manifest: dict[str, Any]) -> tup
             register_collection_columns(table.columns, item["headers"], item["seen"], child=True)
         if _file_digest(path) != before:
             return None, "Original XML changed during legacy reconciliation"
-    main_names = ["__source_file", "__source_row", *main, COMMENTS]
-    child_names = {name: ["__source_file", *v["headers"], COMMENTS]
+    main_names = ["__source_file", "__source_row", *main_metadata(relationships), *main, COMMENTS]
+    child_names = {name: ["__source_file", *([RECORD_ID, PARENT_ID] if relationships else []), *v["headers"], COMMENTS]
                    for name, v in child.items()}
     expected_children = {item["name"]: item["columns"] for item in manifest["child_datasets"]}
     if main_names != manifest["main_dataset"]["columns"] or child_names != expected_children:
@@ -199,6 +199,8 @@ def _validate_records(lineage: Any, bundle: Any, fields: dict[str, dict[str, Any
                 "null_reason_column": COMMENTS, "missingness_policy": "producer_encoded",
             })
         reserved = {"__source_file", COMMENTS}
+        if bundle.observations.get("relationships"):
+            reserved.update(METADATA)
         if role == "main":
             reserved.add("__source_row")
         required = set(columns) - reserved
@@ -214,7 +216,7 @@ def resolve_xml_collection_column_mappings(
     """Resolve exact read-only bindings; never infer XML paths from CSV labels.
 
     New producer manifests carry lineage; old manifests require fully verified,
-    bounded source replay. No hierarchy is invented if originals are missing.
+    complete source replay. No hierarchy is invented if originals are missing.
     Output is mapping/provenance only, not an automatic HIA statistical run.
     """
     project = _root(project_root)
@@ -242,12 +244,13 @@ def resolve_xml_collection_column_mappings(
         if lineage is None:
             warning.append(reason)
     mappings = _validate_records(lineage, bundle, fields) if lineage is not None else ()
+    metadata = METADATA if manifest.get("relationships") else frozenset()
     all_columns = [("main", bundle.observations["main"]["path"], c)
                    for c in bundle.observations["main"]["columns"] if c not in
-                   {"__source_file", "__source_row", COMMENTS}]
+                   {"__source_file", "__source_row", COMMENTS, *metadata}]
     for child in bundle.observations["children"]:
         all_columns.extend(("child", child["path"], c) for c in child["columns"] if c not in
-                           {"__source_file", COMMENTS, "__parent_record"})
+                           {"__source_file", COMMENTS, "__parent_record", *metadata})
     identified = {(m["table_role"], m["table_path"], m["column"]) for m in mappings}
     missing = tuple({"table_role": role, "table_path": path, "column": column}
                     for role, path, column in all_columns if (role, path, column) not in identified)

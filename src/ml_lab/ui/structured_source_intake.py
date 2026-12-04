@@ -177,7 +177,8 @@ def xml_collection_manifest_to_structured(root, manifest_path: Path, relative_pa
             or len(columns) != len(set(columns)) or COMMENTS not in columns):
         raise StructuredContractError('Invalid XML collection output column identities.')
     # Lineage is preserved per record but is not an XML measured variable.
-    lineage = {COMMENTS, '__source_file', '__source_row', '__parent_record'}
+    from ml_lab.data.xml_relational_export import METADATA
+    lineage = {COMMENTS, '__source_file', '__source_row', '__parent_record', *METADATA}
     observed_columns = [name for name in columns if name not in lineage]
     if not observed_columns:
         raise StructuredContractError('XML collection contains no observation columns.')

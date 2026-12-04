@@ -234,6 +234,8 @@ def preview_xml_tabularization(
     max_output_rows: int | None = 1000,
     preserve_empty_elements: bool = False,
     include_empty_leaf_fields: bool = False,
+    include_record_index: bool = False,
+    declared_repeated_paths: Iterable[str] = (),
 ) -> XmlTabularPreview:
     """Build a bounded, non-destructive XML-to-table preview.
 
@@ -268,6 +270,7 @@ def preview_xml_tabularization(
     plan = build_xml_collection_plan(
         artifact, record_root_canonical_path, selected_tuple, rules=rules,
         include_empty_leaf_fields=include_empty_leaf_fields,
+        declared_repeated_paths=declared_repeated_paths,
     )
     if not plan.ready_for_preview:
         raise XmlPreviewError(
@@ -293,7 +296,7 @@ def preview_xml_tabularization(
             "Nested rules remain in the contract, but descendant values are reduced inside each outer occurrence in this preview."
         )
 
-    used_names: set[str] = set()
+    used_names: set[str] = {"__source_record_index"} if include_record_index else set()
     columns: list[XmlPreviewColumn] = []
     field_column_name: dict[str, str] = {}
 
@@ -354,7 +357,7 @@ def preview_xml_tabularization(
     top_branches = [branch for branch in plan.repeated_branches if branch.parent_repeated_branch_canonical_path is None]
 
     for record_index, record in enumerate(raw_records, start=1):
-        base: dict[str, Any] = {}
+        base: dict[str, Any] = {"__source_record_index": record_index} if include_record_index else {}
         for field in direct_fields:
             values = _field_values(record, field, record_root_canonical_path,
                                    preserve_empty_elements=preserve_empty_elements)

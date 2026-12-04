@@ -29,8 +29,13 @@ def automatic_predictor_metadata(path: str | Path) -> frozenset[str]:
     columns with these same names; never classify them by spelling alone.
     """
     from ml_lab.data.xml_null_export import is_null_aware_collection_main
-    return (frozenset({"Comments", "__source_file", "__source_row"})
-            if is_null_aware_collection_main(path) else frozenset())
+    from ml_lab.data.xml_relational_export import main_metadata
+    if not is_null_aware_collection_main(path):
+        return frozenset()
+    import json
+    manifest_path = Path(path).with_suffix(Path(path).suffix + '.collection.json')
+    manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
+    return frozenset({"Comments", "__source_file", "__source_row", *main_metadata(manifest.get('relationships'))})
 
 
 def _digest(path: Path) -> str:

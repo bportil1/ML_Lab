@@ -27,6 +27,7 @@ from .xml_null_provenance import catalog_xml_null_fields, preview_xml_null_prove
 from .xml_null_export import (COMMENTS, encode_value, encoding_manifest,
                               collect_record_null_reasons, explain_row_nulls)
 from .xml_preview import preview_xml_tabularization
+from .xml_relational_export import (relationship_schema, extract_relational_source, main_metadata, RECORD_ID, PARENT_ID, REASONS)
 from .xml_collection_columns import register_collection_columns, align_collection_row
 from .xml_collection_column_lineage import build_xml_collection_column_lineage
 from .xml_similarity import compare_xml_collection
@@ -107,6 +108,7 @@ def _extract(recipe: Mapping[str, Any], *, preview: bool, max_files: int | None,
              max_total_rows: int | None, max_child_rows: int | None) -> dict[str, Any]:
     current, context = _verify_recipe(recipe, max_files=max_files, max_source_bytes=max_source_bytes)
     root: Path = context['root']
+    relationships = relationship_schema(current)
     headers: OrderedDict[str, tuple[Any, ...]] = OrderedDict()
     identities: dict[tuple[Any, ...], str] = {}
     main_rows: list[dict[str, Any]] = []
@@ -129,8 +131,8 @@ def _extract(recipe: Mapping[str, Any], *, preview: bool, max_files: int | None,
         if max_source_records is not None and entry['record_root_occurrences'] > max_source_records:
             raise XmlCollectionExportError(f'{rel}: too many record-root occurrences for C5 in-memory execution ({max_source_records})')
         selected = entry['present_field_ids']
-        if selected:
-            extracted = preview_xml_tabularization(
+        if relationships or selected:
+            extracted = extract_relational_source(path, artifact, entry, current, preview=preview) if relationships else preview_xml_tabularization(
                 path, artifact, current['record_root_canonical_path'], selected,
                 rules=_rules_for(entry, current['rules']), max_rows=limit,
                 max_child_rows=100 if preview else None,
@@ -179,7 +181,7 @@ def _extract(recipe: Mapping[str, Any], *, preview: bool, max_files: int | None,
         # Only one-row-per-record extraction may use a record-indexed null reason.
         # Exploded branches do not retain an unambiguous row-number mapping.
         one_row_per_record[rel] = (len(source_rows) == len(source_conditions[rel]) and
-            not any(rule['strategy'] == 'explode' for rule in _rules_for(entry, current['rules'])))
+            not any(rule['strategy'] == 'explode_rows' for rule in _rules_for(entry, current['rules'])))
         for row_idx, row in enumerate(source_rows, start=1):
             main_rows.append({'__source_file': rel, '__source_row': row_idx, **row})
             if max_total_rows is not None and len(main_rows) > max_total_rows:
@@ -219,7 +221,7 @@ def _extract(recipe: Mapping[str, Any], *, preview: bool, max_files: int | None,
     for part in child.values():
         for row in part['rows']:
             explain_row_nulls(row, part['headers'], source_id=row['__source_file'],
-                              record_reasons=None, alignment=absence_by_field)
+                              record_reasons=row.pop(REASONS, None), alignment=absence_by_field)
     if not main_rows:
         raise XmlCollectionExportError('No main table rows were extracted; nothing published')
     null_observations: dict[str, list[dict[str, Any]]] = {}
@@ -247,9 +249,10 @@ def _extract(recipe: Mapping[str, Any], *, preview: bool, max_files: int | None,
         'null_observations_by_source': null_observations,
         'column_lineage': build_xml_collection_column_lineage(
             headers, {name: section['headers'] for name, section in child.items()}),
-        'main_columns': ['__source_file', '__source_row', *headers, COMMENTS],
+        'relationships': relationships,
+        'main_columns': ['__source_file', '__source_row', *main_metadata(relationships), *headers, COMMENTS],
         'main_rows': main_rows,
-        'children': {name: {'columns': ['__source_file', *part['headers'], COMMENTS], 'rows': part['rows']}
+        'children': {name: {'columns': ['__source_file', *([RECORD_ID, PARENT_ID] if relationships else []), *part['headers'], COMMENTS], 'rows': part['rows']}
                      for name, part in child.items()},
         'sources': source_reports, 'warnings': list(dict.fromkeys(warnings)),
         'root_path': str(root), 'recipe': current,
@@ -271,6 +274,7 @@ def preview_xml_collection_export(recipe: Mapping[str, Any], *, max_files: int |
             'sources': result['sources'], 'warnings': result['warnings'],
             'null_alignment': result['null_alignment'], 'null_encoding': result['null_encoding'],
             'null_observations_by_source': result['null_observations_by_source'],
+            'relationships': ({**result['relationships'], 'preview_only': True} if result['relationships'] else None),
             'truncated_by_design': True, 'no_files_written': True}
 
 
@@ -369,6 +373,8 @@ def materialize_xml_collection(recipe: Mapping[str, Any], output: str | Path, *,
             'provenance': {'status': 'not_recorded',
                            'note': 'C5 manifest is a descriptive export record, not authoritative C6 lineage.'},
         }
+        if result['relationships'] is not None:
+            manifest['relationships'] = result['relationships']
         # C6 authoritative provenance is prepared from verified staged bytes,
         # not from optimistic source paths or an incompletely published dataset.
         event = make_collection_event(manifest)

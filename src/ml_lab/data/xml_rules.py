@@ -183,6 +183,7 @@ def build_xml_collection_plan(
     *,
     rules: Iterable[Mapping[str, Any]] | None = None,
     include_empty_leaf_fields: bool = False,
+    declared_repeated_paths: Iterable[str] = (),
 ) -> XmlCollectionPlan:
     """Build/validate one-to-many rules for an XML record selection.
 
@@ -213,11 +214,12 @@ def build_xml_collection_plan(
     if root_profile is None:  # Defensive; selection builder already checks this.
         raise XmlCollectionRuleError("record root is not present in the XML structure")
 
+    declared = set(declared_repeated_paths)
     repeated_profiles = [
         profile
         for profile in artifact.element_profiles
         if profile.canonical_path != selection.record_root_canonical_path
-        and profile.repeated
+        and (profile.repeated or profile.canonical_path in declared)
         and _is_descendant_or_self(profile.canonical_path, selection.record_root_canonical_path)
         and any(_is_descendant_or_self(field.source_element_canonical_path, profile.canonical_path) for field in selected_fields)
     ]

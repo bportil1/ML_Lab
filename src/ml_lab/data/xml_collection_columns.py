@@ -12,6 +12,7 @@ from collections.abc import Iterable, Mapping
 from typing import Any
 
 from .xml_null_export import COMMENTS
+from .xml_relational_export import METADATA, REASONS
 
 
 def _descriptor(column: Any) -> tuple[str, tuple[Any, ...]]:
@@ -46,7 +47,7 @@ def register_collection_columns(
     targets: set[str] = set()
     for column in columns:
         name, identity = _descriptor(column)
-        if name in {'__source_file', '__source_row', COMMENTS} or (
+        if name in {'__source_file', '__source_row', COMMENTS, *METADATA, REASONS} or (
             child and name == '__parent_record' and identity[0] != 'link'
         ):
             raise ValueError(f'XML column conflicts with reserved provenance column: {name}')

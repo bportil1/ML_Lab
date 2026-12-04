@@ -32,7 +32,7 @@ def build_xml_collection_column_lineage(
 ) -> dict[str, Any]:
     """Snapshot the *already verified* exporter registrations before commit.
 
-    Excludes __source_file, __source_row and Comments, which are provenance,
+    Excludes source/record/parent/output IDs, nested occurrence metadata and Comments, which are provenance,
     not measurement columns. Child __parent_record is marked as a link, not
     a measured XML variable.
     """
