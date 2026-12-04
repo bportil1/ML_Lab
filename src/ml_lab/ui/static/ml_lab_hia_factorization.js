@@ -26,7 +26,8 @@
     action('compute').disabled=!valid(); action('export').disabled=true;
   }
   function reset() {
-    graph=null; selection=null; $('confirm').checked=false;
+    graph=null; selection=null; $('confirm').checked=false; $('parents').value='{}';
+    delete $('parents').dataset.wcs15Pending;
     panel.open=false; invalidate();
     say('Model comparison is opt-in and requires explicit confirmation.');
   }
@@ -59,6 +60,7 @@
   });
   action('compute').addEventListener('click',async()=>{
     if (!valid()) {say('Declare mappings and explicitly confirm the assumption first.');return;}
+    if ($('mode').value==='explicit_prior_parent_sets' && $('parents').dataset.wcs15Pending==='1') {say('Use selected parent sets before computing.');return;}
     let parents,bins;
     try {
       parents=JSON.parse($('parents').value || '{}');

@@ -58,6 +58,23 @@
       `${membership.size} source branch nodes · ${assignments.length} explicitly mapped · ` +
       `${membership.size - assignments.length} unobserved/unmapped in this analysis.`;
   };
+  root.addEventListener('mlwb:wcs15-add-mappings', event => {
+    if (event.detail?.scope !== 'branch' || !graph) return;
+    const verified = graph.binding_contract?.verified_mappings;
+    if (!Array.isArray(verified)) return;
+    const allowed = new Map();
+    for (const m of verified) {
+      if (!allowed.has(m.node_id)) allowed.set(m.node_id, []);
+      allowed.get(m.node_id).push(m.variable_id);
+    }
+    const usedNodes = new Set(assignments.map(m=>m.node_id)), usedColumns = new Set(assignments.map(m=>m.variable_id));
+    let count = 0;
+    for (const m of event.detail.mappings || []) {
+      if (!(branch && membership.has(m.node_id)) || allowed.get(m.node_id)?.length !== 1 || allowed.get(m.node_id)[0] !== m.variable_id || usedNodes.has(m.node_id) || usedColumns.has(m.variable_id)) continue;
+      assignments.push({node_id:m.node_id,variable_id:m.variable_id}); usedNodes.add(m.node_id); usedColumns.add(m.variable_id); count++;
+    }
+    renderMappings(); invalidate(); status(`Added ${count} verified bindings; existing choices preserved. No estimate has run.`);
+  });
   root.addEventListener('mlwb:source-reset', reset);
   root.addEventListener('mlwb:source-open', event => {
     reset();
@@ -129,7 +146,7 @@
     if (!Number.isSafeInteger(minimum) || minimum < 2 || !Number.isSafeInteger(minStratum) || minStratum < 1) {
       status('Minimum rows must be ≥ 2 and context-stratum rows ≥ 1.'); return;
     }
-    const node = contextNode.value.trim(), name = contextColumn.value;
+    const node = contextNode.value, name = contextColumn.value;
     if (Boolean(node) !== Boolean(name)) { status('Both external context node ID and column are required.'); return; }
     if (node && (membership.has(node) || !graph.view.nodes.some(item => item.id === node))) {
       status('External context must be an existing original node outside this branch.'); return;

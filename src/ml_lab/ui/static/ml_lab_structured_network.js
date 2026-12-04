@@ -10,8 +10,8 @@
   const el = name => panel.querySelector(`[data-network-${name}]`);
   const action = name => panel.querySelector(`[data-network-action="${name}"]`);
   const status = text => { el('status').textContent = text; };
-  const names = value => value.split(',').map(x => x.trim()).filter(Boolean);
-  let result = null, module = null, viewer = null, busy = false;
+  const names = field => field.multiple ? Array.from(field.selectedOptions, x => x.value) : field.value.split(',').map(x => x.trim()).filter(Boolean);
+  let result = null, module = null, viewer = null, busy = false, epoch = 0;
   let pairLookup = new Map(), nodeLookup = new Map();
   const sourceRevision = panel.dataset.revision;
 
@@ -142,14 +142,15 @@
   }
   async function compute() {
     if (busy) return;
+    const token = ++epoch;
     busy = true; action('compute').disabled = true; reset();
     status('Computing all requested observed-variable pairs from the verified source. No sampling, edits, or jobs are started…');
     try {
       const bins = JSON.parse(el('bins').value || '{}');
       const payload = {
         source_revision: sourceRevision,
-        variables: names(el('variables').value),
-        conditioning: names(el('conditioning').value), bins,
+        variables: names(el('variables')),
+        conditioning: names(el('conditioning')), bins,
         missing_policy: el('missing').value,
         min_samples: Number(el('min-samples').value),
         min_stratum_samples: Number(el('min-stratum').value),
@@ -161,6 +162,7 @@
         body:JSON.stringify(payload),
       });
       const data = await response.json();
+      if (token !== epoch) return;
       if (!response.ok) throw new Error(data.error || `Network analysis failed (${response.status})`);
       if (data.source_revision !== sourceRevision || data.view.source_revision !== sourceRevision)
         throw new Error('Source changed while computing the network; reopen the file.');
@@ -182,11 +184,15 @@
         try { module = await import(panel.dataset.sharedGraphUrl); }
         catch (error) { module = null; status(`Shared graph unavailable: ${error.message}; full matrix available.`); }
       }
+      if (token !== epoch) return;
       renderGraph();
       action('export').disabled = false;
-    } catch (error) { reset(); status(`Network unavailable: ${error.message}`); }
+    } catch (error) { if (token === epoch) { reset(); status(`Network unavailable: ${error.message}`); } }
     finally { busy = false; action('compute').disabled = false; }
   }
+  for (const name of ['variables','conditioning','bins','missing','min-samples','min-stratum']) el(name)?.addEventListener('change',()=>{
+    epoch++; reset(); status('Settings changed. Compute explicitly.');
+  });
   action('compute').addEventListener('click', compute);
   el('threshold').addEventListener('change', renderGraph);
   action('fit').addEventListener('click', () => viewer?.fit());

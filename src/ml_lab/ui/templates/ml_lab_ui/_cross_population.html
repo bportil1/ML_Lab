@@ -6,13 +6,13 @@
   <p class="tiny muted">Analyze a declared ancestor and descendant along one ancestry path. These are descriptive empirical distributions, not independent samples or causal relationships. No sibling joins or implicit reductions. Reports are downloadable JSON; they are not single-population HIA publications.</p>
   <script type="application/json" data-cross-catalog>{{ source.populations | tojson }}</script>
   <div class="mlwb-structured-grid">
-    <label>Ancestor population<select data-cross-ancestor></select></label>
-    <label>Descendant population<select data-cross-descendant></select></label>
+    <label>Ancestor population<select data-wcs15-picker data-cross-ancestor></select></label>
+    <label>Descendant population<select data-wcs15-picker data-cross-descendant></select></label>
     <label>Analysis<select data-cross-mode><option value="occurrence">Occurrence count and presence</option><option value="ancestor_descendant">Ancestor–descendant information</option><option value="descendant_dependence">Dependence within linked descendants</option></select></label>
     <label>Weighting<select data-cross-weighting><option value="ancestor_equal">Equal total weight per eligible ancestor</option><option value="descendant_equal">Equal weight per eligible descendant</option></select></label>
-    <label>Left variables (optional for occurrence)<select multiple data-cross-left></select></label>
-    <label>Right variables<select multiple data-cross-right></select></label>
-    <label>Conditioning variables along ancestry path (optional)<select multiple data-cross-conditioning></select></label>
+    <label>Left variables (optional for occurrence)<select multiple size="5" data-wcs15-picker data-cross-left></select></label>
+    <label>Right variables<select multiple size="5" data-wcs15-picker data-cross-right></select></label>
+    <label>Conditioning variables along ancestry path (optional)<select multiple size="5" data-wcs15-picker data-cross-conditioning></select></label>
     <label>Minimum complete observations<input data-cross-min type="number" min="2" step="1" value="2"></label>
   </div>
   <p data-cross-description class="tiny muted"></p>

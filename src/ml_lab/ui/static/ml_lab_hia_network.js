@@ -40,6 +40,24 @@
     $('node').value=''; $('column').replaceChildren();redraw();invalidate();
     say('Select an original source graph and map observed variables.');
   }
+  root.addEventListener('mlwb:wcs15-add-mappings', event => {
+    if (event.detail?.scope !== 'network' || !graph) return;
+    const verified = graph.binding_contract?.verified_mappings;
+    if (!Array.isArray(verified)) return;
+    const allowed = new Map();
+    for (const m of verified) {
+      if (!allowed.has(m.node_id)) allowed.set(m.node_id, []);
+      allowed.get(m.node_id).push(m.variable_id);
+    }
+    const usedNodes = new Set(mappings.map(m=>m.node_id)), usedColumns = new Set(mappings.map(m=>m.variable_id));
+    if (target) { usedNodes.add(target.node_id); usedColumns.add(target.variable_id); }
+    let count = 0;
+    for (const m of event.detail.mappings || []) {
+      if (!(graph) || allowed.get(m.node_id)?.length !== 1 || allowed.get(m.node_id)[0] !== m.variable_id || usedNodes.has(m.node_id) || usedColumns.has(m.variable_id)) continue;
+      mappings.push({node_id:m.node_id,variable_id:m.variable_id}); usedNodes.add(m.node_id); usedColumns.add(m.variable_id); count++;
+    }
+    redraw(); invalidate(); say(`Added ${count} verified bindings; existing choices preserved. No estimate has run.`);
+  });
   root.addEventListener('mlwb:source-reset',reset);
   root.addEventListener('mlwb:source-open',event=>{
     reset();graph=event.detail?.payload||null;
@@ -63,7 +81,7 @@
     if(id && graph) $('node').value=id;
   });
   for(const kind of ['add','target']) action(kind).addEventListener('click',()=>{
-    const id=$('node').value.trim(), name=$('column').value;
+    const id=$('node').value, name=$('column').value;
     if(!id || !name) {say('Select an exact original node ID and observed column.');return;}
     if([...mappings,...(target?[target]:[])].some(x=>x.node_id===id || x.variable_id===name)) {
       say('Each source node and observed column may be used only once.');return;

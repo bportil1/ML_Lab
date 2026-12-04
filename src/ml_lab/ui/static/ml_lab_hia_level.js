@@ -53,6 +53,23 @@
       `Level ${level}: ${membership.size} original nodes · ${assignments.length} explicitly mapped · ` +
       `${membership.size - assignments.length} unmapped in this analysis.`;
   };
+  root.addEventListener('mlwb:wcs15-add-mappings', event => {
+    if (event.detail?.scope !== 'level' || !graph) return;
+    const verified = graph.binding_contract?.verified_mappings;
+    if (!Array.isArray(verified)) return;
+    const allowed = new Map();
+    for (const m of verified) {
+      if (!allowed.has(m.node_id)) allowed.set(m.node_id, []);
+      allowed.get(m.node_id).push(m.variable_id);
+    }
+    const usedNodes = new Set(assignments.map(m=>m.node_id)), usedColumns = new Set(assignments.map(m=>m.variable_id));
+    let count = 0;
+    for (const m of event.detail.mappings || []) {
+      if (!(level !== null && membership.has(m.node_id)) || allowed.get(m.node_id)?.length !== 1 || allowed.get(m.node_id)[0] !== m.variable_id || usedNodes.has(m.node_id) || usedColumns.has(m.variable_id)) continue;
+      assignments.push({node_id:m.node_id,variable_id:m.variable_id}); usedNodes.add(m.node_id); usedColumns.add(m.variable_id); count++;
+    }
+    renderMappings(); invalidate(); tell(`Added ${count} verified bindings; existing choices preserved. No estimate has run.`);
+  });
   root.addEventListener('mlwb:source-reset', reset);
   root.addEventListener('mlwb:source-open', event => {
     reset();
@@ -83,7 +100,7 @@
     if (id && level !== null && membership.has(id)) member.value = id;
   });
   action('add').addEventListener('click', () => {
-    const id = member.value.trim(), name = column.value;
+    const id = member.value, name = column.value;
     if (level === null || !membership.has(id)) {
       tell('Select an exact original source ID from this level.'); return;
     }

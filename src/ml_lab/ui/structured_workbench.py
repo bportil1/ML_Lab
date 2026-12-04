@@ -237,6 +237,52 @@ def _names(text):
     return parts
 
 
+
+# Native multi-selects submit exact repeated values. The marker distinguishes an
+# intentional empty selection from legacy comma-separated clients, including
+# identifiers containing commas or significant leading/trailing whitespace.
+_SELECTION_FIELDS = ('variables', 'numeric', 'groups', 'given', 'roots',
+                     'projection', 'predictors', 'retained', 'query')
+_SINGLE_FIELDS = ('value', 'x', 'y', 'target', 'group')
+
+
+def selected_names(form, name):
+    if form.get(name + '__selection') == '1':
+        if not hasattr(form, 'getlist'):
+            raise StructuredContractError('exact selection requires repeated form values')
+        parts = tuple(form.getlist(name))
+        if any(not isinstance(part, str) or not part for part in parts) or len(parts) != len(set(parts)):
+            raise StructuredContractError('selected identifiers must be nonempty and unique')
+        return parts
+    return _names(str(form.get(name, '')))
+
+
+def selection_fields(form):
+    """Render prior choices without inventing stale options or splitting exact IDs."""
+    result = {}
+    for name in _SELECTION_FIELDS:
+        try:
+            result[name] = list(selected_names(form, name))
+        except StructuredContractError:
+            result[name] = []
+    for name in _SINGLE_FIELDS:
+        value = form.get(name, '')
+        result[name] = [value] if value else []
+    return result
+
+
+def model_query_ids(text):
+    """UI hints only; the existing ProbabilisticModelSpec validates the model."""
+    try:
+        obj = json.loads(text)
+        variables = obj.get('variables', []) if isinstance(obj, dict) else []
+        if not isinstance(variables, list):
+            return []
+        return list(dict.fromkeys(v['id'] for v in variables
+                    if isinstance(v, dict) and isinstance(v.get('id'), str) and v['id']))
+    except (ValueError, TypeError, RecursionError):
+        return []
+
 def _integer(text, low, high=None):
     try:
         val = int(text)
@@ -289,17 +335,17 @@ def analyze(source, section, action, form):
         if action == 'structure':
             return describe_structure(source), None
         if action == 'observations':
-            return describe_observations(source, variables=_names(get('variables')),
-                                         numeric_variables=_names(get('numeric'))), None
+            return describe_observations(source, variables=selected_names(form, 'variables'),
+                                         numeric_variables=selected_names(form, 'numeric')), None
         if action == 'variance':
             return describe_nested_variance(source, value_variable=get('value'),
-                                            group_levels=_names(get('groups'))), None
+                                            group_levels=selected_names(form, 'groups')), None
         if action == 'information':
             bins = _strict_json(get('bins', '{}'))
             if not isinstance(bins, dict):
                 raise StructuredContractError('bins must be a JSON mapping')
             return estimate_information(source, measure=get('measure', 'mutual_information'),
-                x=get('x'), y=get('y') or None, given=_names(get('given')),
+                x=get('x'), y=get('y') or None, given=selected_names(form, 'given'),
                 bins=bins, missing_policy=get('missing', 'complete_case'),
                 min_samples=_integer(get('min_samples', '2'), 2),
                 min_stratum_samples=_integer(get('min_stratum', '2'), 1)), None
@@ -307,14 +353,14 @@ def analyze(source, section, action, form):
         mode = get('mode', 'full')
         plan = TransformationPlan(mode=mode,
             max_depth=_integer(get('depth', '1'), 0) if mode in ('depth', 'aggregate') else None,
-            roots=_names(get('roots')) if mode == 'subtree' else (),
-            variables=_names(get('projection')) or None)
+            roots=selected_names(form, 'roots') if mode == 'subtree' else (),
+            variables=selected_names(form, 'projection') or None)
         outcome = transform(source, plan)
         return {'schema': 'ml-lab.structured-ui-transform@1', 'audit': outcome.audit,
                 'source': describe_structure(source),
                 'result': describe_structure(outcome.object)}, outcome.object.to_dict()
     if section == 'comparison' and action == 'compare':
-        target, predictors, retained = get('target'), _names(get('predictors')), _names(get('retained'))
+        target, predictors, retained = get('target'), selected_names(form, 'predictors'), selected_names(form, 'retained')
         if not retained or not set(retained) <= set(predictors):
             raise StructuredContractError('retained predictors must be a nonempty subset')
         candidates = [ComparisonCandidate('full', TransformationPlan('full'), predictors)]
@@ -335,7 +381,7 @@ def analyze(source, section, action, form):
         return compare_representations(source, study), None
     if section == 'tools':
         if action == 'draft':
-            payload = independent_draft(source, _names(get('variables')))
+            payload = independent_draft(source, selected_names(form, 'variables'))
             return {'schema': 'ml-lab.structured-ui-draft@1', 'draft': payload}, payload
         if action in ('validate', 'fit', 'query', 'fit_query'):
             spec = get('model_json')
@@ -355,7 +401,7 @@ def analyze(source, section, action, form):
             evidence = _strict_json(get('evidence', '{}'))
             if not isinstance(evidence, dict) or any(type(k) is not str or type(v) is not str for k,v in evidence.items()):
                 raise StructuredContractError('evidence must map string variable IDs to string states')
-            query = query_exact(model, variables=_names(get('query')), evidence=evidence,
+            query = query_exact(model, variables=selected_names(form, 'query'), evidence=evidence,
                                 max_assignments=(_integer(get('max_assignments'), 1) if get('max_assignments').strip() else None))
             return {'fit': fit, 'query': query, 'model_id': model.model_id}, model.to_dict()
     raise StructuredContractError('unsupported structured operation')

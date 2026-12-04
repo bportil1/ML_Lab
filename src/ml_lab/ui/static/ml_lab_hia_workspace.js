@@ -35,6 +35,8 @@
     graph = null; viewer = null; overview = null; report = null;
     selectedNode = null; selection = null; offset = 0;
     nodeId.textContent = 'None'; levelSummary.textContent = '';
+    if (levelInput.tagName === 'SELECT') levelInput.replaceChildren();
+    levelInput.disabled = true;
     pageInfo.textContent = '';
     panel.hidden = true; controls.hidden = true;
     members.replaceChildren();
@@ -147,8 +149,14 @@
         return;
       }
       levelInput.disabled = false;
-      levelInput.min = '0';
-      levelInput.max = String(Math.max(0, result.levels.length - 1));
+      if (levelInput.tagName === 'SELECT') {
+        const options = document.createDocumentFragment();
+        for (const level of result.levels) options.append(new Option(`Level ${level.depth} — ${level.node_count} nodes`, String(level.depth)));
+        levelInput.replaceChildren(options);
+      } else {
+        levelInput.min = '0';
+        levelInput.max = String(Math.max(0, result.levels.length - 1));
+      }
       levelInput.value = '0';
       levelSummary.textContent = `${result.levels.length} levels · ${result.node_count} original nodes · ${result.level_policy}`;
       action('level').disabled = result.levels.length === 0;

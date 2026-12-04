@@ -31,8 +31,8 @@ def _fail(message: str) -> None:
 
 
 def _names(value: Any, field: str, *, required: bool = False) -> tuple[str, ...]:
-    if (not isinstance(value, list) or len(value) > 100 or
-            any(not isinstance(x, str) or not x.strip() or len(x) > 256 for x in value) or
+    if (not isinstance(value, list) or
+            any(not isinstance(x, str) or not x.strip() for x in value) or
             len(set(value)) != len(value) or (required and not value)):
         _fail(f'{field}: expected unique nonempty variable-ID array')
     return tuple(value)
@@ -41,7 +41,7 @@ def _names(value: Any, field: str, *, required: bool = False) -> tuple[str, ...]
 def _optional_name(value: Any, field: str) -> str | None:
     if value is None or value == '':
         return None
-    if not isinstance(value, str) or len(value) > 256 or not value.strip():
+    if not isinstance(value, str) or not value.strip():
         _fail(f'{field}: expected a nonempty variable ID or null')
     return value
 
@@ -204,7 +204,7 @@ def analyze_sandbox(source: StructuredObject, *, source_revision: str,
     target = _optional_name(request_data.get('information_target'), 'information_target')
     retained = _names(request_data.get('retained_variables', []), 'retained_variables')
     bins = request_data.get('information_bins', [])
-    if (not isinstance(bins, list) or len(bins) > 100 or
+    if (not isinstance(bins, list) or
             any(not isinstance(entry, list) or len(entry) != 3 for entry in bins)):
         _fail('information_bins must be an array of [variable, mode, n_bins]')
     missing = request_data.get('missing_policy', 'complete_case')

@@ -13,7 +13,7 @@ from ml_lab.experiments import ExperimentStore
 from .active_logical_dataset import load_view, save_view, verified_view_selection, resolve_active_source
 from ml_lab import __version__
 from ml_lab.structured import StructuredContractError
-from .structured_workbench import LOCAL_FILE_KINDS, read_source, analyze, _strict_json
+from .structured_workbench import LOCAL_FILE_KINDS, read_source, analyze, _strict_json, selection_fields, model_query_ids
 from .structured_source_intake import browse_project_files
 from .internal_artifact_selection import INTERNAL_XML_KIND, read_internal_xml, enforce_verified_mappings, enforce_verified_binding_plan
 from .structured_graph_view import make_shared_graph_payload
@@ -56,7 +56,7 @@ def _structured_controller_revision() -> str:
     base = Path(__file__).resolve().parent / 'static'
     digest = hashlib.sha256()
     for name in ('ml_lab_structured_graph.js', 'ml_lab_hia_workspace.js',
-                 'ml_lab_hia_context.js', 'ml_lab_hia_cross_population.js', 'ml_lab_hia_atomic.js', 'ml_lab_hia_neighbors.js', 'ml_lab_hia_branch.js', 'ml_lab_hia_level.js', 'ml_lab_hia_conditional.js', 'ml_lab_hia_factorization.js', 'ml_lab_hia_network.js', 'ml_lab_hia_visuals.mjs', 'ml_lab_hia_visuals.css', 'ml_lab_structured_sandbox.js', 'ml_lab_structured_network.js'):
+                 'ml_lab_hia_context.js', 'ml_lab_hia_cross_population.js', 'ml_lab_hia_atomic.js', 'ml_lab_hia_neighbors.js', 'ml_lab_hia_branch.js', 'ml_lab_hia_level.js', 'ml_lab_hia_conditional.js', 'ml_lab_hia_factorization.js', 'ml_lab_hia_network.js', 'ml_lab_hia_visuals.mjs', 'ml_lab_hia_visuals.css', 'ml_lab_structured_sandbox.js', 'ml_lab_structured_network.js', 'ml_lab_structured_selectors.js'):
         digest.update(name.encode('utf-8'))
         digest.update(base.joinpath(name).read_bytes())
     return digest.hexdigest()[:20]
@@ -557,6 +557,9 @@ def install_structured_routes(blueprint: Blueprint, *, name: str, project_root: 
                                report_json=(json.dumps(report, indent=2, ensure_ascii=False)
                                             if report is not None else ''),
                                error=error, values=submitted, model_text=model_text,
+                               selected_fields=selection_fields(submitted),
+                               selector_nodes=[n['id'] for n in source.nodes] if source is not None else [],
+                               model_query_ids=model_query_ids(model_text),
                                shared_graph_available=_shared_graph_available(),
                                shared_graph_revision=_shared_graph_asset_revision(),
                                graph_controller_revision=_structured_controller_revision()), status

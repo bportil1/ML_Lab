@@ -61,6 +61,27 @@
       source_digest: graph?.binding_contract?.source_digest,
     }}));
   }
+  root.addEventListener('mlwb:wcs15-add-mappings', event => {
+    const role = $('role').value;
+    if (event.detail?.scope !== 'conditional' || depth===null || !graph || !['level','prior'].includes(role)) return;
+    const verified=graph.binding_contract?.verified_mappings;
+    if (!Array.isArray(verified)) return;
+    const allowed=new Map();
+    for(const m of verified) {
+      if(!allowed.has(m.node_id)) allowed.set(m.node_id,[]);
+      allowed.get(m.node_id).push(m.variable_id);
+    }
+    const depths=new Map(graph.view.nodes.map(n=>[n.id,/^depth-\d+$/.test(n.group||'')?Number(n.group.slice(6)):null]));
+    const all=[...records.level,...records.prior,...(records.target?[records.target]:[])];
+    const usedNodes=new Set(all.map(m=>m.node_id)), usedColumns=new Set(all.map(m=>m.variable_id));
+    let count=0;
+    for(const m of event.detail.mappings || []) {
+      const valid=role==='level'?memberships.level.has(m.node_id):depths.get(m.node_id)!=null && depths.get(m.node_id)<depth;
+      if(!valid || allowed.get(m.node_id)?.length!==1 || allowed.get(m.node_id)[0]!==m.variable_id || usedNodes.has(m.node_id) || usedColumns.has(m.variable_id)) continue;
+      records[role].push({node_id:m.node_id,variable_id:m.variable_id}); usedNodes.add(m.node_id); usedColumns.add(m.variable_id); count++;
+    }
+    updateMappings(); invalidate(); say(`Added ${count} verified ${role} mappings. No estimate has run.`);
+  });
   root.addEventListener('mlwb:source-reset', reset);
   root.addEventListener('mlwb:source-open', event => {
     reset(); graph = event.detail?.payload || null;
@@ -99,7 +120,7 @@
     }
   });
   action('add').addEventListener('click', () => {
-    const role=$('role').value, id=$('node').value.trim(), name=$('column').value;
+    const role=$('role').value, id=$('node').value, name=$('column').value;
     if (!id || !name) { say('Exact source node ID and observed column are required.'); return; }
     if (role==='level' && !memberships.level.has(id)) {
       say('The selected-level node must be an exact member of this level.'); return;

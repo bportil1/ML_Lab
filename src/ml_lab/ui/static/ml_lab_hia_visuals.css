@@ -38,3 +38,16 @@
 .mlwb-shared-graph [data-graph-node-context] { overflow-wrap:anywhere; }
 .mlwb-shared-graph [data-graph-node-context] p { margin:.3rem 0; }
 .mlwb-shared-graph [data-graph-context-panel] > section { min-width:0; }
+
+/* WCS-15: search controls remain separate from their native select labels. */
+.mlwb-wcs15-picker { min-width: 0; max-width: 100%; }
+.mlwb-wcs15-picker select { width: 100%; max-width: 100%; min-width: 0; }
+.mlwb-wcs15-selector-tools { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; margin: .2rem 0 .5rem; min-width: 0; }
+.mlwb-wcs15-selector-tools input[type="search"] { flex: 1 1 9rem; min-width: 0; }
+.mlwb-wcs15-order { flex-basis: 100%; max-width: 100%; padding-left: 1.5rem; margin: .25rem 0; }
+.mlwb-wcs15-order li { overflow-wrap: anywhere; margin: .25rem 0; }
+.mlwb-wcs15-order button { margin-left: .25rem; }
+.mlwb-wcs15-json-editor { min-width: 0; max-width: 100%; padding: .6rem; border: 1px solid var(--mlwb-border, #a6b4c5); border-radius: .35rem; }
+.mlwb-wcs15-json-editor legend { font-weight: 600; }
+.mlwb-wcs15-json-controls { display: flex; flex-wrap: wrap; gap: .5rem; }
+.mlwb-wcs15-json-controls label { min-width: 0; flex: 1 1 8rem; }
