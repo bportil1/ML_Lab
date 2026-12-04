@@ -1,6 +1,7 @@
 {% extends 'ml_lab_ui/base.html' %}
 {% block title %}Structural Uncertainty · ML Lab{% endblock %}
 {% block styles %}
+<link rel="stylesheet" href="{{ url_for(request.blueprint + '.pah_shared_asset', asset='readonly_matrix.css') }}">
 {% if shared_graph_available %}<link rel="stylesheet" href="{{ url_for(request.blueprint + '.pah_shared_asset', asset='interactive_graph_view.css', v=shared_graph_revision) }}"><link rel="stylesheet" href="{{ url_for(request.blueprint + '.static', filename='ml_lab_structured_sandbox.css') }}">{% endif %}
 <link rel="stylesheet" href="{{ url_for(request.blueprint + '.static', filename='ml_lab_structured_network.css') }}">
 <link rel="stylesheet" href="{{ url_for(request.blueprint + '.static', filename='ml_lab_hia_visuals.css', v=graph_controller_revision) }}">
@@ -462,8 +463,8 @@
       </section>
     </div>
     <h3>Full variable-by-variable information matrix <small>no display threshold applied</small></h3>
-    <p class="tiny muted">Diagonal entries show single-variable entropy H(X); off-diagonal entries show MI or CMI. A dash means insufficient data or unsupported conditioning. Matrix cells open their complete evidence record.</p>
-    <div class="mlwb-network-matrix-scroll"><table data-network-matrix aria-label="Complete information matrix"></table></div>
+    <p class="tiny muted">Diagonal entries show single-variable entropy H(X); off-diagonal entries show MI or CMI. A dash means insufficient data or unsupported conditioning. Matrix cells open their complete evidence record. Color intensity groups measured associations into four relative display bands; diagonal entropy has a distinct neutral fill.</p>
+    <div class="mlwb-network-matrix-scroll pah-readonly-matrix-scroll" role="region" aria-label="Complete information matrix scroll area" tabindex="0"><table class="pah-readonly-matrix" data-network-matrix data-mlwb-grid-passive="true" aria-label="Complete information matrix"></table></div>
     <details data-mlwb-disclosure="workbench_structured.details.15"><summary>Estimator limitations and provenance</summary><pre data-network-metadata class="mlwb-structured-json"></pre></details>
   </div>
 </section>

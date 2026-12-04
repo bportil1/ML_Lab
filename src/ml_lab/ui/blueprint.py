@@ -455,16 +455,21 @@ def create_ui_blueprint(
             except (ModuleNotFoundError, FileNotFoundError, OSError):
                 abort(404)
         else:
-            if asset not in {"matrix_editor.mjs", "matrix.css"}:
+            if asset not in {"matrix_editor.mjs", "matrix.css", "readonly_matrix.css"}:
                 abort(404)
-            from pah_shared import static_asset
-            contents = static_asset(asset).read_bytes()
+            try:
+                from pah_shared import static_asset
+                contents = static_asset(asset).read_bytes()
+            except (ImportError, ValueError, OSError):
+                abort(404)
         mime = "text/javascript" if asset.endswith(".mjs") else "text/css"
         # Graph controllers are imported as ES modules: a one-hour cache at an
         # unchanged URL can preserve an obsolete validator after offline
         # package updates. Never cache the opt-in graph engine; the Structured
         # Uncertainty page also uses its content hash as the import URL version.
-        if asset in interactive:
+        if asset == "readonly_matrix.css":
+            headers = {"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"}
+        elif asset in interactive:
             revision = hashlib.sha256(contents).hexdigest()[:20]
             headers = {"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff",
                        "X-ML-Lab-Graph-Asset-Revision": revision}

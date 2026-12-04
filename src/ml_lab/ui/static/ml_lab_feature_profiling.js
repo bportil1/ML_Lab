@@ -142,6 +142,8 @@
         columns[i].forEach((td,j) => {
           const cell = matrix.rows[i].cells[j];
           td.dataset.strength = String(cell.strength);
+          td.dataset.matrixPalette = cell.sign === 'negative' ? 'blue' : 'teal';
+          td.dataset.matrixState = cell.value === null ? 'unavailable' : 'measured';
           td.classList.toggle('mlwb-dep-negative', cell.sign === 'negative');
           td.classList.toggle('mlwb-dep-positive', cell.sign !== 'negative');
           const anchor = td.querySelector('a');

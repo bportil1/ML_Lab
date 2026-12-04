@@ -2,6 +2,7 @@
 {% import 'ml_lab_ui/_feature_inspection_macros.html' as detail %}
 {% extends "ml_lab_ui/base.html" %}
 {% block title %}Feature Profiling · ML Lab{% endblock %}
+{% block styles %}<link rel="stylesheet" href="{{ url_for(request.blueprint + '.pah_shared_asset', asset='readonly_matrix.css') }}">{% endblock %}
 {% block content %}
 <section class="workspace-head">
   <div><p class="eyebrow">Unified research workbench</p><h1>Feature Profiling</h1>
@@ -83,16 +84,16 @@
     <div class="button-row"><button type="button" class="button secondary" data-feature-filter-all>Select all features</button><button type="button" class="button secondary" data-feature-filter-none>Clear selection</button></div>
     <div class="mlwb-feature-filter-options">{% for name in report.matrix.names %}<label title="{{ name }}"><input type="checkbox" checked data-feature-filter-name value="{{ name }}"> {{ name }}</label>{% endfor %}</div>
   </details>
-  <div class="table-wrap mlwb-dependency-scroll" role="region" aria-label="Pairwise dependence matrix" tabindex="0">
-    <table class="mlwb-dependency-matrix">
-      <thead><tr><th scope="col">Feature</th>{% for name in report.matrix.names %}<th scope="col" data-matrix-column="{{ name }}" title="{{ name }}">{{ name }}</th>{% endfor %}</tr></thead>
-      <tbody>{% for row in report.matrix.rows %}<tr data-matrix-row="{{ row.name }}"><th scope="row" title="{{ row.name }}">{{ row.name }}</th>
+  <div class="mlwb-dependency-scroll pah-readonly-matrix-scroll" role="region" aria-label="Pairwise dependence matrix" tabindex="0">
+    <table class="mlwb-dependency-matrix pah-readonly-matrix" data-mlwb-grid-passive="true">
+      <thead><tr><th scope="col"><span class="pah-matrix-label">Feature</span></th>{% for name in report.matrix.names %}<th scope="col" data-matrix-column="{{ name }}" title="{{ name }}"><span class="pah-matrix-label">{{ name }}</span></th>{% endfor %}</tr></thead>
+      <tbody>{% for row in report.matrix.rows %}<tr data-matrix-row="{{ row.name }}"><th scope="row" title="{{ row.name }}"><span class="pah-matrix-label">{{ row.name }}</span></th>
         {% for cell in row.cells %}
-          <td data-matrix-column="{{ cell.other }}" class="mlwb-dep-cell mlwb-dep-{{ cell.sign }}" data-strength="{{ cell.strength }}">
+          <td data-matrix-column="{{ cell.other }}" class="mlwb-dep-cell mlwb-dep-{{ cell.sign }}" data-strength="{{ cell.strength }}" data-matrix-palette="{{ 'blue' if cell.sign == 'negative' else 'teal' }}" data-matrix-state="{{ 'unavailable' if cell.value is none else 'measured' }}">
           {% if row.name != cell.other %}
-            <a data-feature-left="{{ row.name }}" data-feature-right="{{ cell.other }}" href="{{ url_for(request.blueprint + '.workbench_feature_profiling', inspect='1', selected=report.selected, left=row.name, right=cell.other, metric=report.matrix.metric) }}#pair-inspection"
+            <a class="pah-matrix-value" data-feature-left="{{ row.name }}" data-feature-right="{{ cell.other }}" href="{{ url_for(request.blueprint + '.workbench_feature_profiling', inspect='1', selected=report.selected, left=row.name, right=cell.other, metric=report.matrix.metric) }}#pair-inspection"
                title="{{ row.name }} versus {{ cell.other }} · {{ cell.pair_count if cell.pair_count is not none else 'Unknown' }} paired rows · {{ report.matrix.metric_label }} {{ '%.5g'|format(cell.value) if cell.value is not none else 'Not estimated' }}">{{ '%.3g'|format(cell.value) if cell.value is not none else '—' }}</a>
-          {% else %}<span title="Not estimated">—</span>{% endif %}
+          {% else %}<span class="pah-matrix-value" title="Not estimated">—</span>{% endif %}
           </td>
         {% endfor %}
       </tr>{% endfor %}</tbody>
@@ -108,4 +109,4 @@
 {% endif %}
 {% endif %}
 {% endblock %}
-{% block scripts %}<script defer src="{{ url_for(request.blueprint + '.static', filename='ml_lab_feature_profiling.js') }}"></script>{% endblock %}
+{% block scripts %}<script defer src="{{ url_for(request.blueprint + '.static', filename='ml_lab_feature_profiling.js', v='wcs07') }}"></script>{% endblock %}

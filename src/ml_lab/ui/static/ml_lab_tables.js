@@ -72,7 +72,12 @@
     s.visible = visible;
   }
   function enhance(table) {
-    if (table.dataset.mlwbGridReady || !table.tHead?.rows.length || !table.tBodies.length) return;
+    if (table.dataset.mlwbGridReady) return;
+    // Shared read-only matrices own their axes, styling and selection.
+    if (table.classList.contains('pah-readonly-matrix')) {
+      table.dataset.mlwbGridReady = 'passive'; return;
+    }
+    if (!table.tHead?.rows.length || !table.tBodies.length) return;
     table.classList.add('mlwb-grid');
     // A pairwise matrix is a scientific visualization, not a data-frame. The
     // server-paged source viewer already owns filtering/pagination controls.

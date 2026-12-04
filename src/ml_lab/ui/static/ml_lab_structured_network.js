@@ -82,37 +82,45 @@
   function renderMatrix() {
     const report = result.report, table = el('matrix');
     const nodes = report.nodes, pairs = report.pairs;
-    const max = Math.max(0.00001, ...pairs.filter(p => p.value_bits !== null)
-      .map(p => p.value_bits));
+    // Avoid an argument-count ceiling on the full pair population.
+    let max = 0;
+    for (const pair of pairs) {
+      if (Number.isFinite(pair.value_bits)) max = Math.max(max, Math.abs(pair.value_bits));
+    }
+    const pairKey = (a, b) => JSON.stringify([a, b]);
     const byPair = new Map();
     for (const pair of pairs) {
-      byPair.set(`${pair.source_id}/${pair.target_id}`, pair);
-      byPair.set(`${pair.target_id}/${pair.source_id}`, pair);
+      byPair.set(pairKey(pair.source_id, pair.target_id), pair);
+      byPair.set(pairKey(pair.target_id, pair.source_id), pair);
     }
     const head = document.createElement('thead'), header = document.createElement('tr');
     const corner = document.createElement('th'); corner.scope = 'col';
-    corner.textContent = 'Variable / variable'; header.append(corner);
+    function setLabel(cell, name) {
+      const label = document.createElement('span'); label.className = 'pah-matrix-label';
+      label.textContent = name; cell.title = name; cell.append(label);
+    }
+    setLabel(corner, 'Variable / variable'); header.append(corner);
     for (const node of nodes) {
       const cell = document.createElement('th'); cell.scope = 'col';
-      cell.textContent = node.variable_id;
-      cell.title = node.variable_id; header.append(cell);
+      setLabel(cell, node.variable_id); header.append(cell);
     }
     head.append(header); table.append(head);
     const body = document.createElement('tbody');
     for (const a of nodes) {
       const row = document.createElement('tr');
       const label = document.createElement('th'); label.scope = 'row';
-      label.textContent = a.variable_id; row.append(label);
+      setLabel(label, a.variable_id); row.append(label);
       for (const b of nodes) {
         const cell = document.createElement('td');
         const same = a.id === b.id;
-        const pair = same ? null : byPair.get(`${a.id}/${b.id}`);
+        const pair = same ? null : byPair.get(pairKey(a.id, b.id));
         const value = same ? a.entropy_bits : pair?.value_bits;
         const id = same ? a.id : pair?.id;
         const kind = same ? 'node' : 'edge';
         const button = document.createElement('button');
-        button.type = 'button'; button.className = 'mlwb-network-matrix-cell';
-        button.textContent = value === null || value === undefined ? '—' : Number(value).toFixed(3);
+        button.type = 'button'; button.className = 'mlwb-network-matrix-cell pah-matrix-value';
+        const measured = Number.isFinite(value);
+        button.textContent = measured ? Number(value).toFixed(3) : '—';
         button.title = same ? `${a.variable_id}: H(X) · n=${a.support}`
           : `${a.variable_id} ↔ ${b.variable_id} · n=${pair?.support ?? 0} · ${pair?.status ?? 'unavailable'}`;
         button.addEventListener('click', () => {
@@ -122,13 +130,10 @@
             if (visible) viewer.select(kind, id, {recenter:true});
           }
         });
-        if (value === null || value === undefined) button.dataset.tone = 'dark';
-        else if (same) button.dataset.tone = 'light';
-        else {
-          const opacity = Math.min(0.72, 0.12 + 0.60 * value / max);
-          button.style.backgroundColor = `rgba(35, 105, 180, ${opacity})`;
-          button.dataset.tone = opacity >= 0.42 ? 'light' : 'dark';
-        }
+        cell.dataset.matrixState = !measured ? 'unavailable' : same ? 'diagonal' : 'measured';
+        cell.dataset.matrixPalette = 'blue';
+        cell.dataset.strength = String(measured && !same && max > 0
+          ? Math.min(4, Math.ceil(4 * Math.abs(value) / max)) : 0);
         cell.append(button); row.append(cell);
       }
       body.append(row);
