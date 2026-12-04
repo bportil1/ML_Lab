@@ -21,3 +21,20 @@
 .mlwb-hia11-compare-selects select { max-width: 100%; }
 .mlwb-hia-visuals .mlwb-hia-neighbor-table { background: #fff; color: #17324d; }
 .mlwb-hia-visuals .mlwb-hia-neighbor-table :is(th,td) { color: #17324d; }
+
+/* WCS-12: source membership is presentation metadata, never a metric overlay.
+ * Inline measured overlays may replace fills; dashed anchor boundaries remain. */
+.mlwb-hierarchy-legend { display:flex; flex-wrap:wrap; gap:.5rem 1rem; margin:.4rem 0; }
+.mlwb-hierarchy-legend span { display:inline-flex; align-items:center; gap:.4rem; font-size:.85rem; }
+.mlwb-hierarchy-key { display:inline-block; flex:none; width:1.2rem; height:.85rem; border:2px solid #6a86a2; border-radius:3px; background:#fff; }
+.mlwb-hierarchy-key.active { background:#dbeafe; }
+.mlwb-hierarchy-key.other { background:#e8e2f2; }
+.mlwb-hierarchy-key.anchor { border-style:dashed; }
+.mlwb-shared-graph [data-graph-surface] [data-mlwb-hierarchy-role="active_observed"] .pah-ig-node-bg { fill:#dbeafe; }
+.mlwb-shared-graph [data-graph-surface] [data-mlwb-hierarchy-role="other_binding"] .pah-ig-node-bg { fill:#e8e2f2; }
+.mlwb-shared-graph [data-graph-surface] [data-mlwb-population-anchor] .pah-ig-node-bg { stroke-dasharray:6 3; }
+.mlwb-shared-graph [data-graph-surface] [data-mlwb-hierarchy-role] .pah-ig-node-label { fill:#17324d; }
+.mlwb-shared-graph [data-graph-surface] .pah-ig-node.is-dimmed { opacity:.7; }
+.mlwb-shared-graph [data-graph-node-context] { overflow-wrap:anywhere; }
+.mlwb-shared-graph [data-graph-node-context] p { margin:.3rem 0; }
+.mlwb-shared-graph [data-graph-context-panel] > section { min-width:0; }

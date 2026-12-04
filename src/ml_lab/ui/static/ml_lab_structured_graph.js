@@ -1,4 +1,4 @@
-/* SU-04: opt-in ML_Lab owner/controller; PAH_Shared draws the actual graph.
+/* SU-04 / WCS-12: ML_Lab owner/controller; PAH_Shared draws the actual graph.
  * Local-only, no scientific computation or persistence. Every load verifies
  * the source's original fingerprint again on the ML_Lab route.
  */
@@ -14,6 +14,12 @@
   const controls = root.querySelector('[data-graph-controls]');
   const recordSearch = root.querySelector('[data-graph-row-search]');
   const recordCount = root.querySelector('[data-graph-row-count]');
+  const contextControls = root.querySelector('[data-graph-context-controls]');
+  const contextPanel = root.querySelector('[data-graph-context-panel]');
+  const nodeContext = root.querySelector('[data-graph-node-context]');
+  const populationActions = root.querySelector('[data-graph-population-actions]');
+  const populationStatus = root.querySelector('[data-graph-population-status]');
+  const populationFilter = root.querySelector('[data-graph-row-population]');
   let viewer = null;
   let snapshot = null;
   let graphModule = null;
@@ -33,6 +39,11 @@
     controls.hidden = true;
     recordPage = 0;
     if(recordSearch) recordSearch.value = '';
+    if(populationFilter) {populationFilter.replaceChildren(new Option('All source records', ''));}
+    if(contextControls) contextControls.hidden = true;
+    if(contextPanel) contextPanel.hidden = true;
+    if(nodeContext) nodeContext.textContent = 'Select a node to inspect its structural context.';
+    populationActions?.replaceChildren();
     root.dispatchEvent(new CustomEvent('mlwb:source-reset'));
   };
   function inspect({source_revision, kind, id}) {
@@ -40,10 +51,100 @@
       inspector.textContent = 'Source revision changed; reload the original structure.';
       return;
     }
+    decorateNodes(viewer?.coverage);
     root.dispatchEvent(new CustomEvent('mlwb:graph-select', {detail: {source_revision, kind, id}}));
     const record = snapshot.inspector?.[kind === 'node' ? 'nodes' : 'edges']?.[id];
-    inspector.textContent = record ? JSON.stringify(record, null, 2).slice(0, 8000)
+    inspector.textContent = record ? JSON.stringify(record, null, 2)
       : 'This display summary has no original source record.';
+    renderNodeContext(kind, id, record);
+  }
+  function nodeInfo(id) {
+    const nodes = snapshot?.hierarchy_context?.nodes;
+    return nodes && Object.hasOwn(nodes, id) ? nodes[id] : null;
+  }
+  function populationIds(info) {
+    return new Set([...(info?.anchors || []), ...(info?.bindings || []).map(b=>b.population_id).filter(x=>x!==null)]);
+  }
+  function renderNodeContext(kind, id, record) {
+    if (!nodeContext) return;
+    nodeContext.replaceChildren();
+    populationActions?.replaceChildren();
+    const line = (label, value) => {
+      const p = document.createElement('p');
+      const strong = document.createElement('strong');
+      strong.textContent = label + ': ';
+      p.append(strong, String(value)); nodeContext.append(p);
+    };
+    if (!record) { nodeContext.textContent = 'Display summary only.'; return; }
+    line('Source label', record.label || id);
+    line('Source ID', id);
+    line('Source kind', record.kind);
+    if(Array.isArray(record.attributes?.path_segments)) line('Header path', record.attributes.path_segments.join(' › '));
+    if (kind === 'edge') {
+      line('Source endpoint', record.source_id); line('Target endpoint', record.target_id);
+      line('Interpretation', 'Original source edge; no statistical estimate'); return;
+    }
+    const info = nodeInfo(id);
+    if (!info) { line('Bindings', 'No declared display context'); return; }
+    line('Structural level', info.level ?? 'Not applicable');
+    line('Source incidence (incoming / outgoing)', `${info.incoming.length} / ${info.outgoing.length}`);
+    line('Population anchors', info.anchors.join(', ') || 'None declared');
+    line('Selected population variables', info.eligible_variables.join(', ') || 'None eligible by declared binding');
+    line('Declared bindings', info.bindings.map(b=>`${b.population_id ?? 'current source'}: ${b.variable_id}${b.direct?'':' (merged / non-atomic)'}`).join('; ') || 'None declared');
+    const populations = snapshot.population_context?.populations || [];
+    for (const pid of populationIds(info)) {
+      const pop = populations.find(p=>p.id===pid);
+      if (!pop) continue;
+      line('Population ' + pid, `${pop.records} records · ${pop.observation_unit || 'observation unit not supplied'} · ${pop.coverage} default coverage`);
+      if (pid === snapshot.population_context.selected || !populationActions) continue;
+      const form = document.querySelector('[data-graph-population-form]');
+      if (!form) continue;
+      const switchButton = document.createElement('button');
+      switchButton.type = 'button'; switchButton.className = 'button secondary';
+      switchButton.textContent = `Analyze ${pid}`;
+      switchButton.addEventListener('click',()=>{
+        const select = form.querySelector('[name="population_id"]');
+        const submit = form.querySelector('[name="action"][value="select_population"]');
+        if (select && submit && Array.from(select.options).some(o=>o.value===pid)) {
+          select.value=pid; form.requestSubmit(submit);
+        }
+      });
+      populationActions.append(switchButton);
+    }
+    line('Statistical estimates', 'Not computed by source selection. Use the analysis controls below.');
+  }
+  function decorateNodes(coverage = viewer?.coverage) {
+    if (!snapshot || coverage?.scope === 'collapsed') return;
+    for (const item of surface.querySelectorAll('.pah-ig-node[data-node-id]')) {
+      const id=item.getAttribute('data-node-id');
+      const info=nodeInfo(id);
+      if (!info) continue;
+      item.dataset.mlwbHierarchyRole=info.role;
+      item.toggleAttribute('data-mlwb-population-anchor', info.anchors.length>0);
+      const title=item.querySelector('title');
+      const original=snapshot.inspector.nodes[id];
+      const label=`${original?.label || id} · ID: ${id} · ${info.role==='active_observed'?'selected population binding':info.role.replaceAll('_',' ')}${info.anchors.length?' · anchors: '+info.anchors.join(', '):''}`;
+      if(title) title.textContent=label;
+      item.setAttribute('aria-label', label);
+    }
+  }
+  function configureContext(payload) {
+    if(contextControls) contextControls.hidden=false;
+    if(contextPanel) contextPanel.hidden=false;
+    const populations=payload.population_context?.populations || [];
+    if(populationFilter) for(const p of populations) populationFilter.append(new Option(p.id,p.id));
+    if(populationStatus) populationStatus.textContent = populations.length ?
+      `Analysis population: ${payload.population_context.selected}. Anchors and variable bindings are declared; ancestry does not imply population membership.` :
+      payload.hierarchy_context?.mapping_declared ? 'Source-specific declared bindings shown. No estimates computed.' :
+      'No verified node-to-column mapping supplied. Manual binding remains available; unmapped nodes are not asserted to be unobserved.';
+    decorateNodes();
+  }
+  function exportSource() {
+    if(!snapshot) return;
+    const blob=new Blob([JSON.stringify(snapshot,null,2)],{type:'application/json'});
+    const url=URL.createObjectURL(blob), link=document.createElement('a');
+    link.href=url;link.download='ml-lab-source-graph-complete.json';document.body.append(link);link.click();link.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),5000);
   }
   function renderRows(_module, view) {
     // Do not allocate another full copy of the graph's records just to render
@@ -53,8 +154,14 @@
     const sources = [
       ['node', view.nodes || []], ['edge', view.edges || []],
     ];
-    const matches = (kind, record) => !query || [kind,record.id,record.label,record.kind,
-      record.source,record.target].some(value => String(value??'').toLocaleLowerCase().includes(query));
+    const chosenPopulation = populationFilter?.value || '';
+    const matches = (kind, record) => {
+      const info = kind === 'node' ? nodeInfo(record.id) : null;
+      if(chosenPopulation && !populationIds(info).has(chosenPopulation)) return false;
+      return !query || [kind,record.id,record.label,record.kind,record.source,record.target,
+        ...(info?.anchors || []), ...(info?.bindings || []).flatMap(b=>[b.population_id,b.variable_id])]
+        .some(value => String(value??'').toLocaleLowerCase().includes(query));
+    };
     let count=0;
     for (const [kind, collection] of sources) for(const entry of collection) {
       if(matches(kind,entry)) count++;
@@ -114,15 +221,16 @@
         onViewportChange: ({coverage}) => {
           const page = coverage.page_count > 1 ? ` · group page ${coverage.page_index+1}/${coverage.page_count}` : '';
           const edgePage = coverage.edge_page_count > 1 ? ` · edge page ${coverage.edge_page_index+1}/${coverage.edge_page_count}` : '';
+          decorateNodes(coverage);
           root.dispatchEvent(new CustomEvent('mlwb:graph-viewport', {detail:{coverage}}));
-          say(`${coverage.scope} display · ${coverage.rendered_nodes} visual nodes / ${coverage.total_nodes} original nodes · ${coverage.rendered_edges} visual edges / ${coverage.total_edges} original edges${page}${edgePage}. No source records discarded.`);
+          say(`Verified ${payload.view.source_revision.slice(0, 24)}… · ${coverage.scope} display · ${coverage.rendered_nodes} visual nodes / ${coverage.total_nodes} original nodes · ${coverage.rendered_edges} visual edges / ${coverage.total_edges} original edges${page}${edgePage}. No source records discarded.`);
         },
       });
       controls.hidden = false;
+      configureContext(payload);
       root.dispatchEvent(new CustomEvent('mlwb:source-open', {detail: {payload, module, viewer}}));
       renderRows(module, payload.view);
       viewer.fit();
-      say(`Verified ${payload.view.source_revision.slice(0, 24)}… · ${payload.notice}`);
     } catch (error) {
       reset();
       say(`Graph preview unavailable: ${error.message}`);
@@ -149,6 +257,16 @@
     if (viewer && event.detail?.node_id) viewer.select('node', event.detail.node_id, {recenter:true});
   });
   button.addEventListener('click', open);
+  // Defer automatic opening until all HIA/sandbox listeners are installed.
+  // The popout controller already opens explicitly; do not launch twice.
+  if(root.hasAttribute('data-graph-auto-open') && new URLSearchParams(window.location.search).get('hia_popout') !== '1') {
+    const autoOpen=()=>{if(!viewer && !busy && !root.closest('[data-mlwb-folded]')) open();};
+    if(document.readyState==='complete') autoOpen();
+    else window.addEventListener('load',autoOpen,{once:true});
+  }
+  populationFilter?.addEventListener('change',()=>{
+    if(snapshot){recordPage=0;renderRows(graphModule,snapshot.view);}
+  });
   recordSearch?.addEventListener('input',()=>{
     if (!snapshot) return;
     recordPage=0;renderRows(graphModule,snapshot.view);
@@ -165,6 +283,7 @@
     if (action === 'previous-records') {recordPage=Math.max(0,recordPage-1);renderRows(graphModule,snapshot.view);}
     if (action === 'next-records') {recordPage++;renderRows(graphModule,snapshot.view);}
     if (action === 'context') viewer.context();
+    if (action === 'export') exportSource();
     if (action === 'close') { reset(); say('Graph preview closed. No source data changed.'); }
   });
 })();

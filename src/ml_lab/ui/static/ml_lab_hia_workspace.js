@@ -157,6 +157,12 @@
       action('network').disabled = result.node_count === 0;
       action('export-scope').disabled = true;
       say('Hierarchy ready: click an original node, select a level, or inspect the whole network.');
+      // A node can be selected while the verified hierarchy inventory loads.
+      if(viewer.selection?.kind === 'node') {
+        selectedNode = viewer.selection.id; nodeId.textContent = selectedNode;
+        action('node').disabled = false; action('branch').disabled = !overview.branch_selection_allowed;
+        select(scope('node', selectedNode));
+      }
     } catch (error) {
       if (token !== epoch) return;
       panel.hidden = false;
@@ -212,6 +218,8 @@
     if (name === 'export-graph') {
       download('ml-lab-source-graph-complete.json', JSON.stringify({
         view:graph.view, original_records:graph.inspector, hierarchy_overview:overview,
+        hierarchy_context:graph.hierarchy_context, population_context:graph.population_context,
+        binding_contract:graph.binding_contract,
         exports_are_original_source_records:true,
       }, null, 2), 'application/json');
     }
@@ -227,6 +235,9 @@
       style.textContent = `
         .pah-ig-node-bg{fill:#fff;stroke:#6a86a2;stroke-width:1.8}
         .pah-ig-node-label{fill:#17324d;font:600 12.5px system-ui,sans-serif;paint-order:stroke;stroke:#fff;stroke-width:3px;stroke-linejoin:round}
+        [data-mlwb-hierarchy-role=active_observed] .pah-ig-node-bg{fill:#dbeafe}
+        [data-mlwb-hierarchy-role=other_binding] .pah-ig-node-bg{fill:#e8e2f2}
+        [data-mlwb-population-anchor] .pah-ig-node-bg{stroke-dasharray:6 3}
         .pah-ig-edge-line{fill:none;stroke:#5f7993;stroke-width:2}
         .pah-ig-arrow-head{fill:#5f7993}
         .pah-ig-node.is-selected .pah-ig-node-bg{stroke:#096fa8;stroke-width:3.5}

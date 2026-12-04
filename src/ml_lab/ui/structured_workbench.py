@@ -81,6 +81,10 @@ def read_source(root, path, kind, sha256=None):
     if max_source_bytes is not None and len(raw) > max_source_bytes:
         raise StructuredContractError('Source exceeds configured ML_LAB_STRUCTURED_MAX_SOURCE_BYTES limit.')
     fingerprint = hashlib.sha256(raw).hexdigest()
+    # Explicit StructuredObject views are byte-pinned, not interpretation-pinned.
+    # Reject changed bytes before parsing (including invalid replacement JSON).
+    if kind == 'structured' and sha256 is not None and sha256 != fingerprint:
+        raise StructuredContractError('Source changed: select it again.')
     suffix = selected.suffix.lower()
     # A selected collection table is not an unrelated flat CSV, even if its
     # header names resemble paths. A present but invalid manifest fails closed.
@@ -214,6 +218,13 @@ def read_source(root, path, kind, sha256=None):
         meta['header_preview'] = [{'path': n['attributes'].get('path_segments', (n['label'],)),
                                    'column': n['attributes']['column']}
                                   for n in obj.nodes if 'column' in n.get('attributes', {})]
+    elif adapter in ('tabular', 'xml_collection'):
+        # These adapters themselves construct exact column nodes from the
+        # physical table header. Do not infer bindings from arbitrary graph
+        # labels or user-supplied StructuredObject attributes.
+        meta['verified_mappings'] = [{'node_id': n['id'], 'variable_id': n['attributes']['column']}
+                                     for n in obj.nodes if n['kind'] == 'column' and 'column' in n['attributes']]
+        meta['mapping_origin'] = 'exact_table_column_binding'
     return obj, meta
 
 

@@ -122,6 +122,9 @@ def population_view(dataset, path, kind, *, population=None, revision=None, publ
     mappings = [{'node_id':n,'variable_id':b['variable_id']} for b in p['bindings'] for n in b['node_ids'] if len(b['node_ids'])==1 and not b['merged_sources']]
     summary = [{'id':item['population_id'],'parent':item['parent']['population_id'] if item['parent'] else None,
                 'anchor':item['anchor_node_id'],'records':len(item['records']),'variables':list(item['variables']),
+                'observation_unit':item['observation_unit'],
+                'bindings':[{'variable_id':b['variable_id'],'node_ids':list(b['node_ids']),
+                             'merged_sources':b['merged_sources']} for b in item['bindings']],
                 'coverage':item['coverage']['default'],'table_path':item['provenance'].get('table_path'),
                 'excluded_columns':list(item['provenance'].get('excluded_columns',()))} for item in dataset.populations]
     meta = {'path':path,'kind':kind,'detected_adapter':'hierarchical_dataset','sha256':pin,'source_file_sha256':file_sha,

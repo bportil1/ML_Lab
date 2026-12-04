@@ -18,18 +18,18 @@
 <form method="post">{% if source and active_context %}<input type="hidden" name="view_revision" value="{{ source.sha256 }}"><input type="hidden" name="view_generation" value="{{ active_context.generation }}">{% endif %}<input type="hidden" name="section" value="{{ section }}"><button class="button" name="action" value="follow_active">Use active dataset</button></form>
 {% else %}<p>No verified active dataset. Select or repair a table in Data, or open a separate structured file below.</p>{% endif %}
 <a class="button secondary" href="{{ url_for(request.blueprint + '.data_lab') }}">Change dataset</a></section>
-<section class="panel" data-mlwb-fold="workbench_structured.panel.2"><h2>Internal publications</h2><a class="button secondary" href="{{ url_for(request.blueprint + '.workbench_artifacts') }}">Browse internal artifacts</a>
+<section class="panel" data-mlwb-fold="workbench_structured.panel.2" {% if source and section == 'data' %}data-mlwb-folded{% endif %}><h2>Internal publications</h2><a class="button secondary" href="{{ url_for(request.blueprint + '.workbench_artifacts') }}">Browse internal artifacts</a>
 {% if source and source.internal_publication %}{% set publication = source.internal_publication %}<p><strong>Verified internal XML collection</strong> · {{ publication.status }} · {{ publication.artifact_id }}</p><p>Original hierarchy: {{ publication.structural_status }} · Mapping: {{ publication.mapping_status }} · Aligned rows: {{ publication.aligned_rows }}. Row independence is not established. No analysis has run automatically.</p>
 <label><input type="checkbox" id="hia-publish-analysis"> Save each explicitly computed HIA result as an internal publication</label><p class="tiny muted">Off by default. Applies to atomic, neighbor, branch, level, conditional, factorization and network accounting analyses. Existing JSON downloads remain available.</p><p id="hia-publication-status" role="status"></p><h3>Verified eligible node-to-column bindings</h3><div class="table-wrap"><table class="interactive-table" data-page-size="25"><thead><tr><th>Original node</th><th>Observed column</th></tr></thead><tbody>{% for mapping in source.verified_mappings %}<tr><td>{{ mapping.node_id }}</td><td>{{ mapping.variable_id }}</td></tr>{% else %}<tr><td colspan="2">No eligible observation bindings; structure inspection only.</td></tr>{% endfor %}</tbody></table></div><a href="{{ url_for(request.blueprint + '.workbench_artifacts', primary_path=source.path, artifact_id=publication.artifact_id, inspect='structure') }}">Inspect publication lineage and excluded mappings</a>{% endif %}</section>
 {% if source and source.populations %}
-<section class="panel" data-mlwb-fold="wcs11.populations"><h2>Observation populations</h2>
+<section class="panel" data-mlwb-fold="wcs11.populations" {% if section == 'data' %}data-mlwb-folded{% endif %}><h2>Observation populations</h2>
 <p>One logical dataset. Only the selected population contributes aligned observations. No tables are joined.</p>
-<form method="post"><input type="hidden" name="section" value="{{ section }}"><input type="hidden" name="view_revision" value="{{ source.sha256 }}"><input type="hidden" name="view_generation" value="{{ active_context.generation }}">
+<form method="post" data-graph-population-form><input type="hidden" name="section" value="{{ section }}"><input type="hidden" name="view_revision" value="{{ source.sha256 }}"><input type="hidden" name="view_generation" value="{{ active_context.generation }}">
 <label>Analyze population<select name="population_id">{% for p in source.populations %}<option value="{{ p.id }}" {% if p.id == source.population_id %}selected{% endif %}>{{ p.id }} — {{ p.records }} occurrences</option>{% endfor %}</select></label><button class="button" name="action" value="select_population">Open population</button></form>
 <div class="table-wrap"><table class="interactive-table"><thead><tr><th>Population</th><th>Parent</th><th>Records</th><th>Mapped variables</th><th>Coverage</th><th>Source table</th><th>Excluded columns</th></tr></thead><tbody>{% for p in source.populations %}<tr><td>{{ p.id }}</td><td>{{ p.parent or '—' }}</td><td>{{ p.records }}</td><td>{{ p.variables | length }}</td><td>{{ p.coverage }}</td><td>{{ p.table_path or '—' }}</td><td>{{ p.excluded_columns | join(', ') }}</td></tr>{% endfor %}</tbody></table></div>
 <p class="tiny muted">A complete population can record zero children; unknown coverage does not establish zero. Cross-population estimators are not enabled here.</p></section>
 {% endif %}
-<section class="panel" data-mlwb-fold="workbench_structured.panel.3"><h2>Open a local file for Structural Uncertainty</h2>
+<section class="panel" data-mlwb-fold="workbench_structured.panel.3" {% if source and section == 'data' and not error and not discovered %}data-mlwb-folded{% endif %}><h2>Open a local file for Structural Uncertainty</h2>
 <p class="tiny muted">Choose a project file. ML_Lab detects its format and prefers a verified XML collection hierarchy over header interpretation. Absolute slash paths in CSV/TSV headers become a hierarchy; ordinary headers remain flat. Open the advanced settings only if the detected interpretation needs correction. Related CSV/TSV tables can be opened through an explicit related-table JSON descriptor (see WCS-11 documentation).</p>
 <form method="post" class="mlwb-structured-form">{% if source and active_context %}<input type="hidden" name="view_revision" value="{{ source.sha256 }}"><input type="hidden" name="view_generation" value="{{ active_context.generation }}">{% endif %}
   <input type="hidden" name="section" value="{{ section }}">
@@ -62,10 +62,10 @@
 {% if error %}<section class="panel" role="alert"><h2>Action unavailable</h2><p>{{ error }}</p><p class="tiny muted">No silent fallback or automatic dataset modification occurred.</p></section>{% endif %}
 {% if source %}
 {% if section == 'data' %}
-<section class="panel" data-mlwb-fold="workbench_structured.panel.4"><h2>{% if source.topology_policy == 'header_encoded_hierarchy' %}Header-encoded hierarchy{% else %}Original structure{% endif %} — shared graph viewer</h2>
-<p class="tiny muted">Opt-in read-only viewer using PAH_Shared's actual graph engine. Display layers describe source topology only; no variance, MI/CMI, probabilistic dependence or pruning decision is inferred. All nodes/edges retain their original identities.</p>
+<section class="panel" data-mlwb-fold="workbench_structured.panel.4"><h2>{% if source.topology_policy == 'header_encoded_hierarchy' %}Header-encoded hierarchy{% else %}Original structure{% endif %} — interactive workbench</h2>
+<p class="tiny muted">The original source structure is the primary view. Select a node to see its structural level, declared bindings and population context. Edges show source relationships, not MI/CMI or inferred probabilistic dependence. Opening the graph does not compute statistical estimates.</p>
 {% if shared_graph_available %}
-<div class="mlwb-shared-graph" data-mlwb-shared-graph id="mlwb-hia-graph"
+<div class="mlwb-shared-graph" data-mlwb-shared-graph data-graph-auto-open id="mlwb-hia-graph"
      data-graph-payload-url="{{ url_for(request.blueprint + '.workbench_structured_graph', source_revision='sha256:' + source.sha256, generation=active_context.generation) }}"
      data-hia-overview-url="{{ url_for(request.blueprint + '.workbench_structured_hierarchy', source_revision='sha256:' + source.sha256, generation=active_context.generation) }}"
      data-hia-inspect-url="{{ url_for(request.blueprint + '.workbench_structured_hierarchy_inspect', source_revision='sha256:' + source.sha256, generation=active_context.generation) }}"
@@ -77,7 +77,8 @@
      data-hia-factorization-url="{{ url_for(request.blueprint + '.workbench_structured_hierarchy_factorized_information', source_revision='sha256:' + source.sha256, generation=active_context.generation) }}"
      data-hia-network-url="{{ url_for(request.blueprint + '.workbench_structured_hierarchy_network_accounting', source_revision='sha256:' + source.sha256, generation=active_context.generation) }}"
      data-graph-module-url="{{ url_for(request.blueprint + '.pah_shared_asset', asset='interactive_graph_view.mjs', v=shared_graph_revision) }}">
-  <div class="button-row"><button type="button" class="button" data-graph-action="open">Explore source graph</button>
+  <p class="tiny muted">{{ source.path }} · {{ source.topology }} · {{ source.nodes }} original nodes · {{ source.edges }} original edges{% if source.population_id %} · population {{ source.population_id }}{% endif %}</p>
+  <div class="button-row"><button type="button" class="button" data-graph-action="open">Open / reload source graph</button>
   <span data-graph-status role="status" aria-live="polite">No graph loaded. Opening does not run statistical analysis.</span></div>
   <div class="button-row" data-graph-controls hidden>
     <button type="button" class="button secondary" data-graph-action="fit">Fit</button>
@@ -87,9 +88,35 @@
     <button type="button" class="button secondary" data-graph-action="context">Original view</button>
     <button type="button" class="button secondary" data-graph-action="previous-page">Previous page</button>
     <button type="button" class="button secondary" data-graph-action="next-page">Next page</button>
+    <button type="button" class="button secondary" data-graph-action="export">Export complete source JSON</button>
     <button type="button" class="button secondary" data-graph-action="close">Close</button>
   </div>
+  <div data-graph-context-controls hidden>
+    <div class="mlwb-hierarchy-legend" aria-label="Structural display legend">
+      <span><i class="mlwb-hierarchy-key active"></i> Selected population / current source binding</span>
+      <span><i class="mlwb-hierarchy-key other"></i> Other / non-atomic declared binding</span>
+      <span><i class="mlwb-hierarchy-key anchor"></i> Population anchor</span>
+      <span><i class="mlwb-hierarchy-key neutral"></i> No declared binding to this node</span>
+    </div>
+    <p class="tiny muted" data-graph-population-status></p>
+    <p class="tiny muted">Explicit scientific overlays may replace the binding fills; dashed population anchors remain.</p>
+  </div>
   <div data-graph-surface class="mlwb-shared-graph-surface" aria-label="Interactive source structure"></div>
+  <div class="mlwb-structured-grid" data-graph-context-panel hidden>
+    <section aria-label="Selected source context"><h3>Selected source context</h3>
+      <div data-graph-node-context aria-live="polite">Select a node to inspect its structural context.</div>
+      <div data-graph-population-actions class="button-row"></div>
+      <details><summary>Complete original record</summary><pre class="mlwb-structured-json" data-graph-inspector>Select a node or edge to inspect its original metadata.</pre></details>
+    </section>
+    <section aria-label="Linked graph records"><h3>Find source records</h3>
+      <label>Search ID, label, population or variable <input type="search" data-graph-row-search placeholder="Search complete source graph"></label>
+      <label>Search scope <select data-graph-row-population><option value="">All source records</option></select></label>
+      <p class="tiny muted">Search affects the record list only; the source graph remains complete.</p>
+      <p class="tiny muted" data-graph-row-count></p><div data-graph-rows class="mlwb-graph-rows"></div>
+      <div class="button-row"><button type="button" class="button secondary" data-graph-action="previous-records">Previous records</button>
+      <button type="button" class="button secondary" data-graph-action="next-records">Next records</button></div>
+    </section>
+  </div>
   <section class="mlwb-hia-workspace" data-hia-workspace aria-label="Hierarchical information explorer" hidden data-mlwb-fold="workbench_structured.panel.5">
     <div class="mlwb-hia-heading"><div>
       <h3>Hierarchy navigator <small>HIA-03 · source levels, not statistical layers</small></h3>
@@ -344,14 +371,6 @@
       <details data-mlwb-disclosure="workbench_structured.details.12"><summary>Complete level and prior identities, separate cohorts, estimator settings and provenance</summary><pre class="mlwb-structured-json" data-hia-conditional-report></pre></details>
     </div>
   </section>
-  <div class="mlwb-structured-grid">
-    <section aria-label="Original graph record inspector"><h3>Selected source record</h3><pre class="mlwb-structured-json" data-graph-inspector>Select a node or edge to inspect its original metadata.</pre></section>
-    <section aria-label="Linked graph records"><h3>Linked source records</h3>
-      <label>Find node or edge by ID/label <input type="search" data-graph-row-search placeholder="Search complete source graph"></label>
-      <p class="tiny muted" data-graph-row-count></p><div data-graph-rows class="mlwb-graph-rows"></div>
-      <div class="button-row"><button type="button" class="button secondary" data-graph-action="previous-records">Previous records</button>
-      <button type="button" class="button secondary" data-graph-action="next-records">Next records</button></div></section>
-  </div>
   <section class="mlwb-su10" data-su10-sandbox
            data-sandbox-url="{{ url_for(request.blueprint + '.workbench_structured_sandbox', source_revision='sha256:' + source.sha256, generation=active_context.generation) }}"
            aria-label="Structural evidence and pruning sandbox" data-mlwb-fold="workbench_structured.panel.13">

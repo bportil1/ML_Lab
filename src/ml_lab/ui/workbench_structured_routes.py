@@ -99,7 +99,7 @@ def install_structured_routes(blueprint: Blueprint, *, name: str, project_root: 
         try:
             selection = current_selection()
             source, metadata = read_source(project_root, selection['path'], selection['kind'], selection['sha256'])
-            payload = make_shared_graph_payload(source, fingerprint=selection['sha256'])
+            payload = make_shared_graph_payload(source, fingerprint=selection['sha256'], metadata=metadata)
             payload['binding_contract'] = {
                 'schema': 'ml-lab.observation-binding-plan@1',
                 'source_digest': source_sha256(source),
