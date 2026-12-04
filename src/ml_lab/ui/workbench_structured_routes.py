@@ -18,6 +18,7 @@ from .structured_source_intake import browse_project_files
 from .internal_artifact_selection import INTERNAL_XML_KIND, read_internal_xml, enforce_verified_mappings, enforce_verified_binding_plan
 from .structured_graph_view import make_shared_graph_payload
 from .structured_hia_view import hierarchy_overview, inspect_workspace_scope
+from .contextual_hia import contextual_analysis
 from .structured_sandbox import analyze_sandbox
 from .structured_network_view import association_view
 from ml_lab.structured import analyze_observed_network
@@ -55,7 +56,7 @@ def _structured_controller_revision() -> str:
     base = Path(__file__).resolve().parent / 'static'
     digest = hashlib.sha256()
     for name in ('ml_lab_structured_graph.js', 'ml_lab_hia_workspace.js',
-                 'ml_lab_hia_atomic.js', 'ml_lab_hia_neighbors.js', 'ml_lab_hia_branch.js', 'ml_lab_hia_level.js', 'ml_lab_hia_conditional.js', 'ml_lab_hia_factorization.js', 'ml_lab_hia_network.js', 'ml_lab_hia_visuals.mjs', 'ml_lab_hia_visuals.css', 'ml_lab_structured_sandbox.js', 'ml_lab_structured_network.js'):
+                 'ml_lab_hia_context.js', 'ml_lab_hia_atomic.js', 'ml_lab_hia_neighbors.js', 'ml_lab_hia_branch.js', 'ml_lab_hia_level.js', 'ml_lab_hia_conditional.js', 'ml_lab_hia_factorization.js', 'ml_lab_hia_network.js', 'ml_lab_hia_visuals.mjs', 'ml_lab_hia_visuals.css', 'ml_lab_structured_sandbox.js', 'ml_lab_structured_network.js'):
         digest.update(name.encode('utf-8'))
         digest.update(base.joinpath(name).read_bytes())
     return digest.hexdigest()[:20]
@@ -82,9 +83,11 @@ def install_structured_routes(blueprint: Blueprint, *, name: str, project_root: 
             raise StructuredContractError('Active dataset changed; reopen Structural Uncertainty.')
         return selection
 
-    def analysis_response(source, metadata, data, report, revision):
+    def analysis_response(source, metadata, data, report, revision, *, context=None):
         payload = {'source_revision': revision, 'report': report}
-        if request.headers.get('X-ML-Lab-Publish') == 'explicit-analysis-publication':
+        if context is not None:
+            payload['context'] = context
+        if report is not None and request.headers.get('X-ML-Lab-Publish') == 'explicit-analysis-publication':
             from ml_lab.artifacts.analysis_publication import publish_analysis
             try:
                 payload['publication'] = publish_analysis(project_root, source=source,
@@ -141,6 +144,30 @@ def install_structured_routes(blueprint: Blueprint, *, name: str, project_root: 
             source, _ = read_source(project_root, selection['path'], selection['kind'], selection['sha256'])
             return jsonify(inspect_workspace_scope(source, source_revision=revision,
                                                    scope_input=data['scope'], offset=data['offset']))
+        except (StructuredContractError, ValueError, TypeError, OSError, RecursionError) as exc:
+            return jsonify({'error': str(exc)}), 409
+
+    @blueprint.post('/workbench/structured/hierarchy/contextual')
+    def workbench_structured_hierarchy_contextual():
+        """Explicit contextual analysis; all bindings resolved on the server."""
+        if not request.is_json or request.headers.get('X-ML-Lab-HIA') != 'explicit-contextual-analysis':
+            return jsonify({'error': 'explicit same-origin contextual analysis required'}), 400
+        try:
+            selection = current_selection()
+            data = _strict_json(request.get_data(as_text=True))
+            if not isinstance(data, dict) or set(data) != {'source_revision', 'node_id', 'scope', 'min_samples'}:
+                raise StructuredContractError('invalid contextual analysis request fields')
+            revision = 'sha256:' + selection['sha256']
+            if data['source_revision'] != revision:
+                raise StructuredContractError('HIA source revision mismatch: reopen the source')
+            source, metadata = read_source(project_root, selection['path'], selection['kind'], selection['sha256'])
+            result = contextual_analysis(source, metadata, node_id=data['node_id'],
+                                         scope=data['scope'], min_samples=data['min_samples'])
+            # Persist the existing estimator report schema, with exact resolved
+            # mapping and scope evidence in the analysis configuration.
+            configuration = {**data, 'context': result['context']}
+            return analysis_response(source, metadata, configuration, result['report'],
+                                     revision, context=result['context'])
         except (StructuredContractError, ValueError, TypeError, OSError, RecursionError) as exc:
             return jsonify({'error': str(exc)}), 409
 

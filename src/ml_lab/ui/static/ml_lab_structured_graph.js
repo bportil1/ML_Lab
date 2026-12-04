@@ -111,7 +111,7 @@
       });
       populationActions.append(switchButton);
     }
-    line('Statistical estimates', 'Not computed by source selection. Use the analysis controls below.');
+    line('Statistical estimates', 'Not computed by source selection. Use the contextual scientific inspector below.');
   }
   function decorateNodes(coverage = viewer?.coverage) {
     if (!snapshot || coverage?.scope === 'collapsed') return;
