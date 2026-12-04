@@ -8,8 +8,6 @@
 
 **Audience:** Independent users, researchers, and users integrating ML_Lab with Project Assistant Host (PAH).
 
-**Scope:** Source-based local installation for this ML_Lab release (package version `0.32.0`).
-
 ---
 
 ## 1. Choose an installation mode
