@@ -64,7 +64,7 @@ def make_shared_graph_view(source: StructuredObject, *, fingerprint: str) -> dic
         'view_id': 'ml-lab-original-structure',
         'source_revision': 'sha256:' + fingerprint,
         'graph_role': 'source_structure',
-        'title': 'Original structured object',
+        'title': ('Header-encoded hierarchy' if source.provenance.get('topology_policy') == 'header_encoded_hierarchy' else 'Original structured object'),
         'nodes': [
             {'id': node['id'], 'label': node.get('label') or node['id'],
              'kind': node['kind'], 'group': groups[node['id']]}

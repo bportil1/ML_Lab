@@ -40,8 +40,8 @@ def read_internal_xml(root, path, revision=None, *, artifact_id=None):
 
 
 def enforce_verified_mappings(metadata, data):
-    """Manual sources retain explicit mapping behavior; internal sources cannot override lineage."""
-    if metadata.get('kind') != INTERNAL_XML_KIND:
+    """Enforce known source bindings; other manual sources retain explicit mapping behavior."""
+    if 'verified_mappings' not in metadata:
         return
     allowed = {(m['node_id'], m['variable_id']) for m in metadata['verified_mappings']}
     mappings = []
@@ -59,16 +59,16 @@ def enforce_verified_mappings(metadata, data):
         if (not isinstance(m, dict) or not isinstance(m.get('node_id'), str)
                 or not isinstance(m.get('variable_id'), str)
                 or (m['node_id'], m['variable_id']) not in allowed):
-            raise StructuredContractError('Mapping is not an eligible verified XML node-to-column binding.')
+            raise StructuredContractError('Mapping is not an eligible verified node-to-column binding.')
 
 
 def enforce_verified_binding_plan(metadata, raw):
-    if metadata.get('kind') != INTERNAL_XML_KIND or raw is None:
+    if 'verified_mappings' not in metadata or raw is None:
         return
     from ml_lab.structured import ObservationBindingPlan
     plan = ObservationBindingPlan.from_dict(raw)
     for binding in plan.variables:
         if len(binding.node_ids) != 1 or binding.merged_sources:
-            raise StructuredContractError('Internal XML bindings cannot merge source nodes.')
+            raise StructuredContractError('Verified source bindings cannot merge source nodes.')
         enforce_verified_mappings(metadata, {'node_id': binding.node_ids[0],
                                              'variable_id': binding.variable_id})

@@ -106,8 +106,9 @@ def install_structured_routes(blueprint: Blueprint, *, name: str, project_root: 
                 'observation_unit': source.observation_unit,
                 'observed_columns': sorted(source.observations[0]['values']) if source.observations else [],
             }
-            if metadata.get('kind') == INTERNAL_XML_KIND:
+            if 'verified_mappings' in metadata:
                 payload['binding_contract']['verified_mappings'] = metadata['verified_mappings']
+                payload['binding_contract']['mapping_origin'] = metadata.get('mapping_origin', 'verified_xml_lineage')
             return jsonify(payload)
         except (StructuredContractError, ValueError, TypeError, OSError, RecursionError) as exc:
             return jsonify({'error': str(exc)}), 409
@@ -420,8 +421,10 @@ def install_structured_routes(blueprint: Blueprint, *, name: str, project_root: 
                 elif action == 'select':
                     if request.form.get('kind') == INTERNAL_XML_KIND:
                         raise StructuredContractError('Use the internal artifact browser to open a verified publication.')
-                    source, metadata = read_source(project_root, request.form.get('path', ''),
-                                                   request.form.get('kind', 'auto'))
+                    kind = request.form.get('kind', 'auto')
+                    if kind == 'custom_paths':
+                        kind = 'paths:' + request.form.get('path_separator', '')
+                    source, metadata = read_source(project_root, request.form.get('path', ''), kind)
                     mode = 'manual'
                 elif action == 'follow_active' or (view is None and action in ('', 'browse')):
                     source, metadata = resolve_active_source(project_root, context)

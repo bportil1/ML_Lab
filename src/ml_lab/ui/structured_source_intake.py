@@ -21,7 +21,7 @@ SUPPORTED_SUFFIXES = frozenset({'.json', '.xml', '.csv', '.tsv'})
 def project_source(root, path):
     """Resolve and normalize project-local paths; reject every symlink component."""
     root = Path(root).resolve()
-    if not isinstance(path, str) or not path.strip() or len(path) > 400:
+    if not isinstance(path, str) or not path.strip():
         raise StructuredContractError('Choose an existing file from this project.')
     submitted = Path(path.strip()).expanduser()
     try:
@@ -75,7 +75,7 @@ def browse_project_files(root, *, max_files=None, max_directories=None, max_entr
     return tuple(result)
 
 
-def delimited_to_structured(raw: bytes, *, relative_path: str, sha256: str, delimiter: str):
+def delimited_to_structured(raw: bytes, *, relative_path: str, sha256: str, delimiter: str, header_policy: str = 'auto'):
     """A table has explicit column nodes and aligned *record* rows.
 
     Preserve CSV cells as strings (including numeric-looking identifiers); never
@@ -89,15 +89,9 @@ def delimited_to_structured(raw: bytes, *, relative_path: str, sha256: str, deli
         headers = next(reader, None)
         if not headers or any(not name.strip() for name in headers) or len(headers) != len(set(headers)):
             raise StructuredContractError('CSV/TSV requires a nonempty, unique header for every column.')
-        nodes = [{'id': 'table', 'kind': 'table', 'label': Path(relative_path).name,
-                  'attributes': {'source_type': 'delimited_table'}}]
-        edges = []
-        for index, name in enumerate(headers):
-            node_id = f'column:{index}'
-            nodes.append({'id': node_id, 'kind': 'column', 'label': name,
-                          'attributes': {'column': name, 'column_index': index}})
-            edges.append({'id': f'edge:{index}', 'kind': 'has_column',
-                          'source_id': 'table', 'target_id': node_id, 'ordinal': index})
+        from .header_hierarchy import header_topology
+        nodes, edges, bindings, resolved_policy, path_warnings = header_topology(
+            headers, table_name=Path(relative_path).name, policy=header_policy)
         observations = []
         for i, row in enumerate(reader, start=1):
             if len(row) != len(headers):
@@ -116,13 +110,17 @@ def delimited_to_structured(raw: bytes, *, relative_path: str, sha256: str, deli
         'provenance': {'adapter': 'delimited-file@1', 'source_path': relative_path,
                        'source_sha256': sha256,
                        'column_policy': 'header_names_exact',
+                       **({'header_policy': resolved_policy,
+                           'topology_policy': 'header_encoded_hierarchy',
+                           'column_bindings': bindings} if resolved_policy != 'flat' else {}),
                        'cell_policy': 'strings; empty is not automatically missing',
                        'sampling_independence': 'unasserted'},
     })
     return obj, [
         'CSV/TSV values were preserved as strings, not inferred as numeric types.',
         'Empty CSV/TSV fields remain empty cells; sampling independence is not asserted.',
-        'The table-to-column edges describe layout, not statistical dependency.',
+        'The structural edges describe header layout, not statistical dependency.',
+        *path_warnings,
     ], []
 
 

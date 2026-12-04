@@ -42,7 +42,7 @@ def _four_xml_export(root: Path) -> Path:
 def test_four_xml_manifest_imports_verified_aligned_rows_and_null_reasons(tmp_path):
     manifest = _four_xml_export(tmp_path)
     relative = manifest.relative_to(tmp_path).as_posix()
-    source, meta = read_source(tmp_path, relative, 'auto')
+    source, meta = read_source(tmp_path, relative, 'xml_collection')
     assert meta['detected_adapter'] == 'xml_collection'
     assert meta['rows'] == 4
     assert meta['variables'] == ['name', 'tag']
@@ -60,19 +60,19 @@ def test_four_xml_manifest_imports_verified_aligned_rows_and_null_reasons(tmp_pa
     assert report['support']['aligned_rows'] == 4
     assert report['support']['pairs_requested'] == 1
     assert report['pairs'][0]['support'] == 3
-    pinned, _ = read_source(tmp_path, relative, 'auto', meta['sha256'])
+    pinned, _ = read_source(tmp_path, relative, 'xml_collection', meta['sha256'])
     assert pinned.object_id == source.object_id
 
 
 def test_manifest_checksum_guard_and_stale_companion_rejection(tmp_path):
     manifest = _four_xml_export(tmp_path)
     relative = manifest.relative_to(tmp_path).as_posix()
-    source, meta = read_source(tmp_path, relative, 'auto')
+    source, meta = read_source(tmp_path, relative, 'xml_collection')
     table = manifest.with_name(manifest.name.removesuffix('.collection.json'))
     assert table.name.endswith('.csv')
     table.write_text(table.read_text() + 'more,rows,not,verified\n')
     with pytest.raises(StructuredContractError, match='checksum|changed'):
-        read_source(tmp_path, relative, 'auto', meta['sha256'])
+        read_source(tmp_path, relative, 'xml_collection', meta['sha256'])
     assert len(source.observations) == 4
 
 
@@ -83,7 +83,7 @@ def test_manifest_cannot_direct_import_to_outside_project(tmp_path):
     doc['main_dataset']['path'] = '/tmp/unrelated/malicious.csv'
     manifest.write_text(json.dumps(doc))
     with pytest.raises(StructuredContractError, match='sibling'):
-        read_source(tmp_path, relative, 'auto')
+        read_source(tmp_path, relative, 'xml_collection')
 
 
 def test_xml_collection_is_not_generic_json_and_relocation_is_safe(tmp_path):
@@ -98,7 +98,7 @@ def test_xml_collection_is_not_generic_json_and_relocation_is_safe(tmp_path):
     copy_manifest = destination / manifest.name
     shutil.copyfile(manifest, copy_manifest)
     shutil.copyfile(manifest.with_name(manifest.name.removesuffix('.collection.json')), destination / manifest.with_name(manifest.name.removesuffix('.collection.json')).name)
-    src, meta = read_source(tmp_path, copy_manifest.relative_to(tmp_path).as_posix(), 'auto')
+    src, meta = read_source(tmp_path, copy_manifest.relative_to(tmp_path).as_posix(), 'xml_collection')
     assert len(src.observations) == 4
     assert src.to_dict()['observations'][0]['values'] == explicit.to_dict()['observations'][0]['values']
 
@@ -111,7 +111,7 @@ def test_symlinked_sibling_refused(tmp_path):
     shutil.copyfile(manifest, copied)
     (destination / manifest.with_name(manifest.name.removesuffix('.collection.json')).name).symlink_to(manifest.with_name(manifest.name.removesuffix('.collection.json')))
     with pytest.raises(StructuredContractError, match='symlink'):
-        read_source(tmp_path, copied.relative_to(tmp_path).as_posix(), 'auto')
+        read_source(tmp_path, copied.relative_to(tmp_path).as_posix(), 'xml_collection')
 
 
 def test_navigation_and_page_use_structural_uncertainty_label():
@@ -130,12 +130,12 @@ def test_manifest_rejects_forged_null_encoding_and_count(tmp_path):
     forged['main_dataset']['null_encoding']['null_token'] = 'NULL'
     manifest.write_text(json.dumps(forged))
     with pytest.raises(StructuredContractError, match='null encoding'):
-        read_source(tmp_path, manifest.relative_to(tmp_path).as_posix(), 'auto')
+        read_source(tmp_path, manifest.relative_to(tmp_path).as_posix(), 'xml_collection')
     forged['main_dataset']['null_encoding'] = original['main_dataset']['null_encoding']
     forged['main_dataset']['row_count'] = 999
     manifest.write_text(json.dumps(forged))
     with pytest.raises(StructuredContractError, match='row count'):
-        read_source(tmp_path, manifest.relative_to(tmp_path).as_posix(), 'auto')
+        read_source(tmp_path, manifest.relative_to(tmp_path).as_posix(), 'xml_collection')
 
 
 def test_real_export_with_empty_tag_and_literal_null_token(tmp_path):
@@ -167,7 +167,7 @@ def test_lossless_empty_xsi_nil_and_literal_null_token(tmp_path):
             'row_count': 3, 'null_encoding': encoding_manifest(),
         },
     }))
-    source, meta = read_source(tmp_path, manifest.name, 'auto')
+    source, meta = read_source(tmp_path, manifest.name, 'xml_collection')
     cells = [row['values']['tag'] for row in source.observations]
     assert cells[0] == {'status': 'empty', 'value': ''}
     assert cells[1] == {'status': 'explicit_null', 'value': None, 'source_reason': 'explicit_xsi_nil'}

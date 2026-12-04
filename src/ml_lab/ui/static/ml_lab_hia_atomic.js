@@ -56,7 +56,7 @@
       const allowed = new Set(verified.filter(m => m.node_id === selectedNode).map(m => m.variable_id));
       for (const option of column.options) option.disabled = Boolean(option.value && !allowed.has(option.value));
       if (allowed.size === 1) column.value = [...allowed][0];
-      say(allowed.size ? 'Producer-verified column binding available. Compute only on explicit request.'
+      say(allowed.size ? (graph.binding_contract.mapping_origin === 'exact_header_binding' ? 'Exact header column binding available. Compute only on explicit request.' : 'Producer-verified column binding available. Compute only on explicit request.')
         : 'This original node has no eligible verified observation binding.');
     } else {
       say('Original node selected. Explicitly identify its aligned observation column before computing.');

@@ -64,6 +64,8 @@
           const structure = logical?.structural_status;
           const description = structure === 'verified_collection' ? ' · XML collection / main rows'
             : structure === 'unavailable' ? ' · hierarchy unavailable'
+            : structure === 'header_encoded_hierarchy' ? ' · header-encoded hierarchy'
+            : structure === 'ambiguous_headers' ? ' · choose header interpretation'
             : structure === 'flat_table' ? ' · table rows' : '';
           node.textContent = 'Active dataset: ' + (name || 'selected') + ' · rev ' + context.experiment_revision + description;
           node.title = source + (logical?.manifest_path ? ' · ' + logical.manifest_path : '') +

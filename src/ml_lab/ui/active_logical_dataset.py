@@ -26,6 +26,12 @@ def logical_summary(root, context):
               'structural_status': 'flat_table', 'manifest_path': None,
               'artifact_id': None, 'child_tables': []}
     if not (manifest.exists() or manifest.is_symlink() or selected.get('collection_manifest')):
+        from .header_hierarchy import detect_header_policy
+        try:
+            if detect_header_policy(selected.get('column_names', ())) == 'absolute_slash':
+                result['structural_status'] = 'header_encoded_hierarchy'
+        except StructuredContractError as exc:
+            result.update(structural_status='ambiguous_headers', error=str(exc))
         return result
     result.update(population='main_collection_rows', structural_status='unavailable',
                   manifest_path=path + '.collection.json')
@@ -60,8 +66,10 @@ def resolve_active_source(root, context):
         # Never use the generic CSV adapter for a known XML publication.
         source, metadata = read_internal_xml(root, summary['manifest_path'],
                                              artifact_id=summary['artifact_id'])
-    elif summary['structural_status'] == 'flat_table':
-        source, metadata = read_source(root, summary['path'], 'tabular', summary['sha256'])
+    elif summary['structural_status'] in ('flat_table', 'header_encoded_hierarchy', 'ambiguous_headers'):
+        source, metadata = read_source(root, summary['path'], 'auto')
+        if metadata.get('source_file_sha256') != summary['sha256']:
+            raise StructuredContractError('Active table or collection changed; reselect in Data.')
     else:
         raise StructuredContractError('Active collection hierarchy unavailable: ' +
                                       summary.get('error', 'publication verification failed'))

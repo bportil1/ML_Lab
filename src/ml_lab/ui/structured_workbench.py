@@ -64,7 +64,7 @@ def read_source(root, path, kind, sha256=None):
     from .internal_artifact_selection import INTERNAL_XML_KIND, read_internal_xml
     if kind == INTERNAL_XML_KIND:
         return read_internal_xml(root, path, sha256)
-    if kind not in LOCAL_FILE_KINDS:
+    if kind not in LOCAL_FILE_KINDS and not (isinstance(kind, str) and kind.startswith('paths:')):
         raise StructuredContractError('Choose a supported source adapter.')
     selected, relative = project_source(root, path)
     max_source_bytes = _max_interactive_source_bytes()
@@ -74,9 +74,13 @@ def read_source(root, path, kind, sha256=None):
     if max_source_bytes is not None and len(raw) > max_source_bytes:
         raise StructuredContractError('Source exceeds configured ML_LAB_STRUCTURED_MAX_SOURCE_BYTES limit.')
     fingerprint = hashlib.sha256(raw).hexdigest()
-    if sha256 is not None and fingerprint != sha256:
-        raise StructuredContractError('Source changed: select it again.')
     suffix = selected.suffix.lower()
+    # A selected collection table is not an unrelated flat CSV, even if its
+    # header names resemble paths. A present but invalid manifest fails closed.
+    if suffix in ('.csv', '.tsv') and (kind in ('auto', 'tabular') or kind.startswith('paths:')):
+        companion = selected.with_name(selected.name + '.collection.json')
+        if companion.exists() or companion.is_symlink():
+            return read_source(root, relative + '.collection.json', 'auto', sha256)
     if kind == 'auto':
         if suffix == '.xml':
             adapter = 'xml_file'
@@ -88,14 +92,19 @@ def read_source(root, path, kind, sha256=None):
             except UnicodeError as exc:
                 raise StructuredContractError('Source must be UTF-8 JSON.') from exc
             schema = parsed.get('schema') if isinstance(parsed, dict) else None
+            if relative.endswith(('.csv.collection.json', '.tsv.collection.json')) and schema != 'ml-lab.xml-collection-materialization@1':
+                raise StructuredContractError('Invalid collection companion manifest; repair the publication in Data.')
+            if isinstance(schema, str) and schema.startswith(('ml-lab.hierarchy-handoff@', 'ml-lab.structured-object@', 'ml-lab.node-edge@', 'pah-shared.graph@', 'ml-lab.xml-structure@')) and schema not in ('ml-lab.hierarchy-handoff@1', 'ml-lab.structured-object@1', 'ml-lab.node-edge@1', 'pah-shared.graph@1', 'ml-lab.xml-structure@2'):
+                raise StructuredContractError('Unsupported structured artifact schema: ' + schema)
             adapter = {
                 'ml-lab.structured-object@1': 'structured',
                 'ml-lab.xml-collection-materialization@1': 'xml_collection',
                 'ml-lab.xml-structure@2': 'xml_structure',
                 'ml-lab.node-edge@1': 'node_edge',
+                'ml-lab.hierarchy-handoff@1': 'hierarchy_handoff',
                 'pah-shared.graph@1': 'shared_graph',
                 'pypique.concluded_graph': 'pypique_graph',
-            }.get(schema, 'json')
+            }.get(schema if isinstance(schema, str) else None, 'json')
             # Avoid hiding typed exports that omitted the optional node-edge schema.
             if adapter == 'json' and isinstance(parsed, dict) and {'nodes', 'edges', 'topology'} <= set(parsed):
                 adapter = 'node_edge'
@@ -117,12 +126,13 @@ def read_source(root, path, kind, sha256=None):
         outcome = XMLStructureAdapter().adapt(profile)
         obj, warnings, losses = outcome.object, list(outcome.warnings), list(outcome.losses)
         warnings.append('Raw XML was safely inspected as a canonical path profile; no aligned observation rows were inferred.')
-    elif adapter == 'tabular':
+    elif adapter == 'tabular' or adapter.startswith('paths:'):
         if suffix not in ('.csv', '.tsv'):
             raise StructuredContractError('Tabular adapter requires a .csv or .tsv file.')
         obj, warnings, losses = delimited_to_structured(
             raw, relative_path=relative, sha256=fingerprint,
-            delimiter='\t' if suffix == '.tsv' else ',')
+            delimiter='\t' if suffix == '.tsv' else ',',
+            header_policy='auto' if kind == 'auto' else 'flat' if kind == 'tabular' else kind)
     else:
         if suffix != '.json':
             raise StructuredContractError('This source adapter requires .json. Choose Auto for XML/CSV/TSV files.')
@@ -134,21 +144,57 @@ def read_source(root, path, kind, sha256=None):
             obj = StructuredObject.from_json(text)
             warnings, losses = [], []
         elif adapter == 'xml_collection':
+            manifest = _strict_json(text)
+            # Auto is topology-first. Legacy explicit table import remains
+            # available, but must never masquerade as original hierarchy.
+            provenance = manifest.get('provenance', {}) if isinstance(manifest, dict) else {}
+            if not isinstance(provenance, dict) or provenance.get('status') not in (None, 'recorded', 'not_recorded'):
+                raise StructuredContractError('Invalid collection provenance; repair the publication in Data.')
+            if kind == 'auto' and provenance.get('status') == 'recorded':
+                try:
+                    return read_internal_xml(root, relative, sha256)
+                except (ValueError, OSError, TypeError, KeyError) as exc:
+                    raise StructuredContractError('Verified collection cannot be opened: ' + str(exc) + ' Inspect the publication in Data; legacy table-only import is an explicit alternative.') from exc
+            if kind == 'auto':
+                warnings_legacy = True
+            else:
+                warnings_legacy = False
             obj, warnings, losses = xml_collection_manifest_to_structured(
-                root, selected, relative, _strict_json(text),
+                root, selected, relative, manifest,
                 manifest_sha256=fingerprint, max_source_bytes=max_source_bytes,
             )
+            if warnings_legacy:
+                warnings.append("Legacy table-only manifest: no recorded producer provenance. Original hierarchy is not available.")
         else:
             payload = _strict_json(text)
             if isinstance(payload, dict) and payload.get('schema') == 'ml-lab.xml-collection-materialization@1':
                 raise StructuredContractError('This is an XML collection manifest: select Auto or XML collection manifest format.')
             outcome = cross_module_adapters().adapt(adapter, payload)
             obj, warnings, losses = outcome.object, list(outcome.warnings), list(outcome.losses)
-    meta = {'path': relative, 'kind': kind, 'detected_adapter': adapter, 'sha256': fingerprint,
+    topology_policy = obj.provenance.get('topology_policy')
+    is_header = topology_policy == 'header_encoded_hierarchy'
+    # Pin both interpretation and source bytes for path-derived trees. Old flat
+    # selections remain compatible; a stale auto selection must be reopened.
+    revision = fingerprint
+    if is_header:
+        revision = hashlib.sha256(json.dumps(['header-hierarchy@1', relative, fingerprint,
+            obj.provenance['header_policy']], ensure_ascii=False).encode()).hexdigest()
+        adapter = 'header_hierarchy'
+    if sha256 is not None and revision != sha256:
+        raise StructuredContractError('Source or header interpretation changed: select it again.')
+    meta = {'path': relative, 'kind': kind, 'detected_adapter': adapter, 'sha256': revision,
+            'source_file_sha256': fingerprint, 'topology_policy': topology_policy or ('flat_table' if adapter == 'tabular' else None),
             'object_id': obj.object_id, 'topology': obj.topology['kind'],
             'nodes': len(obj.nodes), 'edges': len(obj.edges), 'rows': len(obj.observations),
             'variables': sorted(obj.observations[0]['values']) if obj.observations else [],
             'capabilities': sorted(obj.capabilities), 'warnings': warnings, 'losses': losses}
+    if is_header:
+        meta['header_policy'] = obj.provenance['header_policy']
+        meta['verified_mappings'] = [dict(m) for m in obj.provenance['column_bindings']]
+        meta['mapping_origin'] = 'exact_header_binding'
+        meta['header_preview'] = [{'path': n['attributes'].get('path_segments', (n['label'],)),
+                                   'column': n['attributes']['column']}
+                                  for n in obj.nodes if 'column' in n.get('attributes', {})]
     return obj, meta
 
 
