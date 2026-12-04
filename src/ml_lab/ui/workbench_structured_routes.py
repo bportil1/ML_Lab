@@ -81,9 +81,20 @@ def install_structured_routes(blueprint: Blueprint, *, name: str, project_root: 
         expected_generation = request.args.get('generation')
         if expected_generation is not None and expected_generation != str(context['generation']):
             raise StructuredContractError('Active dataset changed; reopen Structural Uncertainty.')
-        return selection
+        return {**selection, 'instance_id': context['instance_id'],
+                'generation': context['generation']}
 
-    def analysis_response(source, metadata, data, report, revision, *, context=None):
+    def revalidate_selection(selection):
+        # The browser can switch populations or datasets while an estimator runs.
+        # Never publish or return an old report as the new selection's result.
+        if current_selection() != selection:
+            raise StructuredContractError('Selection changed during analysis; reopen the source.')
+        read_source(project_root, selection['path'], selection['kind'], selection['sha256'])
+        if current_selection() != selection:
+            raise StructuredContractError('Selection changed during verification; reopen the source.')
+
+    def analysis_response(source, metadata, data, report, revision, *, selection, context=None):
+        revalidate_selection(selection)
         payload = {'source_revision': revision, 'report': report}
         if context is not None:
             payload['context'] = context
@@ -167,7 +178,7 @@ def install_structured_routes(blueprint: Blueprint, *, name: str, project_root: 
             # mapping and scope evidence in the analysis configuration.
             configuration = {**data, 'context': result['context']}
             return analysis_response(source, metadata, configuration, result['report'],
-                                     revision, context=result['context'])
+                                     revision, selection=selection, context=result['context'])
         except (StructuredContractError, ValueError, TypeError, OSError, RecursionError) as exc:
             return jsonify({'error': str(exc)}), 409
 
@@ -196,10 +207,7 @@ def install_structured_routes(blueprint: Blueprint, *, name: str, project_root: 
             report = analyze_cross_population(dataset, **config)
             # Recheck generation/revision after computation. No persistent
             # publication is attempted using the single-population HIA schema.
-            fresh = current_selection()
-            if fresh != selection:
-                raise StructuredContractError('Selection changed during cross-population analysis.')
-            read_source(project_root, fresh['path'], fresh['kind'], fresh['sha256'])
+            revalidate_selection(selection)
             return jsonify({'source_revision': revision, 'source_digest': source_sha256(source),
                             'source_path': metadata['path'], 'configuration': data, 'report': report})
         except (StructuredContractError, ValueError, TypeError, OSError, RecursionError) as exc:
@@ -226,7 +234,7 @@ def install_structured_routes(blueprint: Blueprint, *, name: str, project_root: 
             output = atomic_node_statistics(source, node_id=data['node_id'],
                         variable_id=data['variable_id'], occurrence_policy=data['occurrence_policy'],
                         bins=data['bins'], min_samples=data['min_samples'])
-            return analysis_response(source, metadata, data, output, revision)
+            return analysis_response(source, metadata, data, output, revision, selection=selection)
         except (StructuredContractError, ValueError, TypeError, OSError, RecursionError) as exc:
             return jsonify({'error': str(exc)}), 409
 
@@ -255,7 +263,7 @@ def install_structured_routes(blueprint: Blueprint, *, name: str, project_root: 
                 occurrence_policy=data['occurrence_policy'], bins=data['bins'],
                 min_samples=data['min_samples'], min_stratum_samples=data['min_stratum_samples'],
             )
-            return analysis_response(source, metadata, data, output, revision)
+            return analysis_response(source, metadata, data, output, revision, selection=selection)
         except (StructuredContractError, ValueError, TypeError, OSError, RecursionError) as exc:
             return jsonify({'error': str(exc)}), 409
 
@@ -283,7 +291,7 @@ def install_structured_routes(blueprint: Blueprint, *, name: str, project_root: 
                 bins=data['bins'], min_samples=data['min_samples'],
                 min_stratum_samples=data['min_stratum_samples'],
             )
-            return analysis_response(source, metadata, data, report, revision)
+            return analysis_response(source, metadata, data, report, revision, selection=selection)
         except (StructuredContractError, ValueError, TypeError, OSError, RecursionError) as exc:
             return jsonify({'error': str(exc)}), 409
 
@@ -310,7 +318,7 @@ def install_structured_routes(blueprint: Blueprint, *, name: str, project_root: 
                 occurrence_policy=data['occurrence_policy'], bins=data['bins'],
                 min_samples=data['min_samples'],
             )
-            return analysis_response(source, metadata, data, report, revision)
+            return analysis_response(source, metadata, data, report, revision, selection=selection)
         except (StructuredContractError, ValueError, TypeError, OSError, RecursionError) as exc:
             return jsonify({'error': str(exc)}), 409
 
@@ -339,7 +347,7 @@ def install_structured_routes(blueprint: Blueprint, *, name: str, project_root: 
                 occurrence_policy=data['occurrence_policy'], bins=data['bins'],
                 min_samples=data['min_samples'], min_stratum_samples=data['min_stratum_samples'],
             )
-            return analysis_response(source, metadata, data, report, revision)
+            return analysis_response(source, metadata, data, report, revision, selection=selection)
         except (StructuredContractError, ValueError, TypeError, OSError, RecursionError) as exc:
             return jsonify({'error': str(exc)}), 409
 
@@ -371,7 +379,7 @@ def install_structured_routes(blueprint: Blueprint, *, name: str, project_root: 
                 occurrence_policy=data['occurrence_policy'], bins=data['bins'],
                 min_samples=data['min_samples'], min_stratum_samples=data['min_stratum_samples'],
             )
-            return analysis_response(source, metadata, data, report, revision)
+            return analysis_response(source, metadata, data, report, revision, selection=selection)
         except (StructuredContractError, ValueError, TypeError, OSError, RecursionError) as exc:
             return jsonify({'error': str(exc)}), 409
 
@@ -398,7 +406,7 @@ def install_structured_routes(blueprint: Blueprint, *, name: str, project_root: 
                 occurrence_policy=data['occurrence_policy'], bins=data['bins'],
                 min_samples=data['min_samples'],
             )
-            return analysis_response(source, metadata, data, report, revision)
+            return analysis_response(source, metadata, data, report, revision, selection=selection)
         except (StructuredContractError, ValueError, TypeError, OSError, RecursionError) as exc:
             return jsonify({'error': str(exc)}), 409
 
@@ -415,8 +423,10 @@ def install_structured_routes(blueprint: Blueprint, *, name: str, project_root: 
             if not isinstance(payload, dict):
                 raise StructuredContractError('sandbox request must be a JSON object')
             enforce_verified_binding_plan(metadata, payload.get('binding_plan'))
-            return jsonify(analyze_sandbox(source, source_revision='sha256:' + selection['sha256'],
-                                           request_data=payload))
+            report = analyze_sandbox(source, source_revision='sha256:' + selection['sha256'],
+                                     request_data=payload)
+            revalidate_selection(selection)
+            return jsonify(report)
         except (StructuredContractError, ValueError, TypeError, OSError, RecursionError) as exc:
             return jsonify({'error': str(exc)}), 409
 
@@ -448,8 +458,9 @@ def install_structured_routes(blueprint: Blueprint, *, name: str, project_root: 
                 min_samples=payload.get('min_samples', 5),
                 min_stratum_samples=payload.get('min_stratum_samples', 2),
             )
-            return jsonify({'source_revision': source_revision, 'report': report,
-                            'view': association_view(report, source_revision=source_revision)})
+            view = association_view(report, source_revision=source_revision)
+            revalidate_selection(selection)
+            return jsonify({'source_revision': source_revision, 'report': report, 'view': view})
         except (StructuredContractError, ValueError, TypeError, OSError, RecursionError) as exc:
             return jsonify({'error': str(exc)}), 409
 
@@ -527,6 +538,8 @@ def install_structured_routes(blueprint: Blueprint, *, name: str, project_root: 
                             or (mode == 'active' or expected_generation is not None) and expected_generation != str(context['generation'])):
                         raise StructuredContractError('Source revision changed; reopen Structural Uncertainty.')
                     report, artifact = analyze(source, section, action, request.form)
+                    revalidate_selection({**selection, 'instance_id': context['instance_id'],
+                                          'generation': context['generation']})
                     if request.form.get('download') in ('report', 'artifact'):
                         output = artifact if request.form['download'] == 'artifact' and artifact is not None else report
                         response = jsonify(output)
@@ -536,6 +549,7 @@ def install_structured_routes(blueprint: Blueprint, *, name: str, project_root: 
                         model_text = json.dumps(artifact, indent=2, ensure_ascii=False)
         except (StructuredContractError, ValueError, TypeError, OSError, RecursionError) as exc:
             error, status = str(exc), 400
+            report = artifact = None
             if 'changed' in error or 'invalid selection' in error:
                 source, metadata = None, None
         if not model_text and request.method == 'POST':

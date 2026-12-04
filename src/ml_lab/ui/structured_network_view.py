@@ -19,7 +19,7 @@ def association_view(report: dict, *, source_revision: str) -> dict:
     nodes = []
     overlays_nodes = {}
     for node in report['nodes']:
-        nodes.append({'id': node['id'], 'label': node['variable_id'][:240],
+        nodes.append({'id': node['id'], 'label': node['variable_id'],
                       'kind': 'observed_variable', 'group': 'observed_variables'})
         measured = node['entropy_bits'] is not None
         overlays_nodes[node['id']] = {'status': 'measured' if measured else 'insufficient_support',

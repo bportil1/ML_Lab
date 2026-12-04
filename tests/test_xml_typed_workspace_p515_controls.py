@@ -50,4 +50,5 @@ def test_typed_publication_http_if_flask_available(tmp_path):
     assert full.status_code == 200, full.get_data(as_text=True)
     assert full.get_json()["complete"] is True
     assert full.get_json()["registered_dataset"] is False
-    assert client.post(explorer + "/typed-materialize", json=payload).status_code == 400
+    assert client.post(explorer + "/typed-materialize", json=payload).status_code == 200
+    assert client.post(explorer + "/typed-save-preview", json={**payload, "max_records": 201}).status_code == 200

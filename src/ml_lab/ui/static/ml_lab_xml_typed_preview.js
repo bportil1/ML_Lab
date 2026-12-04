@@ -29,6 +29,7 @@
   const kinds = ["scalar", "object", "list", "content_tokens", "path_tokens"];
   const clearResult = () => { details.hidden = true; output.textContent = ""; artifact.textContent = ""; status.textContent = "Nothing has been extracted."; };
   const selection = (maxRecords) => {
+    if (!Number.isSafeInteger(maxRecords) || maxRecords < 1) throw new Error("Preview record count must be a positive integer.");
     const variables = Array.from(tbody.querySelectorAll("tr"))
       .filter(tr => tr.querySelector("input").checked)
       .map(tr => ({canonical_path: tr.dataset.path, representation: tr.querySelector("select").value}));
@@ -92,5 +93,5 @@
     runAction("preview", "Reading a bounded preview…", panel.dataset.typedPreviewUrl, Number(limit.value));
   });
   saveButton.addEventListener("click", () => runAction("save", "Saving verified preview…", panel.dataset.typedSaveUrl, Number(limit.value)));
-  materializeButton.addEventListener("click", () => runAction("materialize", "Materializing complete typed records…", panel.dataset.typedMaterializeUrl, 5000));
+  materializeButton.addEventListener("click", () => runAction("materialize", "Materializing complete typed records…", panel.dataset.typedMaterializeUrl, 1));
 })();

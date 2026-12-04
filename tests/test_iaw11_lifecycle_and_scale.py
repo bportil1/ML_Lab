@@ -73,7 +73,8 @@ def test_representation_full_input_over_previous_ceilings():
     x = np.random.default_rng(1).normal(size=(5001,65))
     report = explore_representation(x, method='pca', components=2)
     assert report['latent_shape'] == [5001,2]
-    assert report['scatter']['sampled'] is True
+    assert report['scatter']['sampled'] is False
+    assert len(report['scatter']['points']) == 5001
 
 
 def test_profile_defaults_full_rows_and_columns(tmp_path):

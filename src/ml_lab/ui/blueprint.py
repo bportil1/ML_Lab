@@ -1055,7 +1055,7 @@ def create_ui_blueprint(
         payload = request.get_json(silent=True)
         if not isinstance(payload, dict):
             return jsonify({"error": "JSON object body required"}), 400
-        # Bounded at the HTTP boundary as well as in the representation engine.
+        # Preview size is explicitly selected; no fixed operation ceiling.
         variables = payload.get("variables")
         if not isinstance(variables, list) or not variables:
             return jsonify({"error": "Select at least one typed variable"}), 400
@@ -1066,8 +1066,8 @@ def create_ui_blueprint(
         if not isinstance(payload.get("record_root_canonical_path"), str):
             return jsonify({"error": "Record root required"}), 400
         count = payload.get("max_records", 5)
-        if type(count) is not int or not 1 <= count <= 10:
-            return jsonify({"error": "max_records must be an integer from 1 to 10"}), 400
+        if type(count) is not int or count < 1:
+            return jsonify({"error": "max_records must be a positive integer"}), 400
         if payload.get("linked_child_paths", []) != []:
             return jsonify({"error": "Linked-child preview is not enabled in this workspace"}), 400
         if len({v["canonical_path"] for v in variables}) != len(variables):
@@ -1081,7 +1081,7 @@ def create_ui_blueprint(
                 variables={v["canonical_path"]: v["representation"] for v in variables},
             )
             preview = preview_typed_xml_records(
-                path, record.xml_structure, recipe, max_records=count, max_nodes_per_value=2000,
+                path, record.xml_structure, recipe, max_records=count,
             )
         except (OSError, UnicodeError, ValueError, TypeError, XmlTypedRepresentationError) as exc:
             return jsonify({"error": f"{type(exc).__name__}: {exc}"}), 400
@@ -1115,7 +1115,7 @@ def create_ui_blueprint(
         if len({v["canonical_path"] for v in variables}) != len(variables):
             raise ValueError("Duplicate typed variable paths")
         count = payload["max_records"]
-        if type(count) is not int or (not full and not 1 <= count <= 10) or (full and count < 1):
+        if type(count) is not int or count < 1:
             raise ValueError("Invalid typed record limit")
         record = data.inspect_file(path)
         if record.format != "xml" or record.parse_status == "failed" or record.xml_structure is None:
@@ -1136,7 +1136,7 @@ def create_ui_blueprint(
         try:
             path, structure, recipe, count = _typed_workspace_request(token, full=False)
             preview = preview_typed_xml_records(
-                path, structure, recipe, max_records=count, max_nodes_per_value=2000,
+                path, structure, recipe, max_records=count,
             )
             result = persist_typed_preview(project_root, preview, recipe=recipe)
         except (OSError, UnicodeError, ValueError, TypeError, XmlTypedRepresentationError) as exc:
@@ -1149,7 +1149,7 @@ def create_ui_blueprint(
 
     @blueprint.post("/data/xml/<token>/typed-materialize")
     def xml_typed_materialize(token: str):
-        """Explicit and capped complete representation; never registers a dataset."""
+        """Explicit complete representation; never registers a dataset."""
         from ml_lab.data.xml_typed_materialize import materialize_typed_xml_records
         from ml_lab.data.xml_typed_representation import XmlTypedRepresentationError
 

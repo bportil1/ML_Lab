@@ -15,7 +15,7 @@ def test_typed_preview_is_independent_of_legacy_xml_extraction():
     assert 'credentials: "same-origin"' in script
     assert 'textContent = JSON.stringify(result, null, 2)' in script
     assert '@blueprint.post("/data/xml/<token>/typed-preview")' in blueprint
-    assert 'max_nodes_per_value=2000' in blueprint
+    assert 'max_nodes_per_value=2000' not in blueprint
     assert 'response.headers["Cache-Control"] = "no-store"' in blueprint
 
 

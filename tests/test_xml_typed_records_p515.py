@@ -62,7 +62,7 @@ def test_stale_source_and_invalid_recipe_rejected(tmp_path):
 def test_safe_ingestion_policy_and_limits(tmp_path):
     path, artifact, recipe = _fixture(tmp_path)
     with pytest.raises(XmlTypedRepresentationError, match='limits'):
-        preview_typed_xml_records(path, artifact, recipe, max_records=201)
+        preview_typed_xml_records(path, artifact, recipe, max_records=0)
     path.write_text('<!DOCTYPE x [<!ENTITY x "bad">]><doc/>', encoding='utf-8')
     with pytest.raises(ValueError):
         preview_typed_xml_records(path, artifact, recipe)

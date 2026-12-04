@@ -106,7 +106,7 @@ def _render(element: ET.Element, kind: str, path: str, address: tuple[int, ...],
 
 def preview_typed_xml_records(
     path: str | Path, artifact: XmlStructureArtifact, recipe: Mapping[str, Any],
-    *, max_records: int = 25, max_nodes_per_value: int = 10_000,
+    *, max_records: int = 25, max_nodes_per_value: int | None = None,
 ) -> dict[str, Any]:
     """Read bounded source records with verified source identity and explicit choice of shape.
 
@@ -114,7 +114,9 @@ def preview_typed_xml_records(
     SQL, artifacts or registered datasets are created. Count and missingness are
     recorded per variable even when the structure declared that path optional.
     """
-    if not 1 <= max_records <= 200 or not 1 <= max_nodes_per_value <= 100_000:
+    if (type(max_records) is not int or max_records < 1 or
+            (max_nodes_per_value is not None and
+             (type(max_nodes_per_value) is not int or max_nodes_per_value < 1))):
         raise XmlTypedRepresentationError("typed preview limits exceeded")
     root_parts, selected, links = _validate(artifact, recipe)
     source = Path(path).expanduser().resolve()

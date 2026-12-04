@@ -32,7 +32,7 @@ def _validated(preview: Mapping[str, Any]) -> None:
     if not isinstance(preview.get("source_fingerprint"), str):
         raise ValueError("Missing XML source fingerprint")
     records = preview.get("records")
-    if not isinstance(records, list) or not 0 <= len(records) <= 200:
+    if not isinstance(records, list):
         raise ValueError("Invalid bounded preview records")
     if preview.get("preview_record_count") != len(records):
         raise ValueError("Preview record count mismatch")

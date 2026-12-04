@@ -20,7 +20,6 @@ from .evaluation import reconstruction_metrics
 MAX_ROWS = None
 MAX_FEATURES = None
 MAX_NONLINEAR_ROWS = None
-MAX_PLOT_POINTS = 240
 SCALING = ("none", "standard", "minmax", "robust")
 
 
@@ -99,7 +98,7 @@ def _scatter(latent: np.ndarray, axis_x: int, axis_y: int) -> dict[str, Any] | N
         return None
     if not (0 <= axis_x < latent.shape[1] and 0 <= axis_y < latent.shape[1]) or axis_x == axis_y:
         raise ValueError("Plot axes must be different, valid latent dimensions")
-    indexes = np.linspace(0, len(latent) - 1, min(len(latent), MAX_PLOT_POINTS), dtype=int)
+    indexes = np.arange(len(latent), dtype=int)
     pairs = np.asarray(latent[indexes][:, (axis_x, axis_y)], dtype=float)
     if not np.isfinite(pairs).all():
         raise ValueError("Embedding contains nonfinite plotting coordinates")
@@ -122,7 +121,7 @@ def explore_representation(
     scaling: str = "standard", reconstruct: bool = False,
     axis_x: int = 0, axis_y: int = 1, include_geometry: bool = False,
 ) -> dict[str, Any]:
-    """Fit a declared method and return a bounded display-only report.
+    """Fit a declared method and return a display-only report.
 
     This is not a model-experiment run or a saved fitted transformer. The
     caller verifies the selected source before and after materialization.
