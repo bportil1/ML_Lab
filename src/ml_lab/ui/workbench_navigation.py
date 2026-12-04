@@ -35,7 +35,7 @@ SECTION_LINKS = {
     "data": (("Internal Artifacts", "workbench_artifacts", {}), ("Structural Uncertainty", "workbench_structured", {"section": "data"}),),
     "profiling": (
         ("Feature Profiling", "workbench_feature_profiling", {}),
-        ("Structural Uncertainty", "workbench_structured", {"section": "profiling"}),
+        ("Structural Uncertainty", "workbench_structured", {"section": "data"}),
         ("Run tabular profiles", "data_lab", {}),
     ),
     "representation": (
@@ -75,7 +75,7 @@ def section_for_request(endpoint: str | None, view_args: dict | None, family: st
     """Identify active section using route identity, not mount-prefix strings."""
     name = (endpoint or "").rsplit(".", 1)[-1]
     if name == "workbench_structured":
-        return family if family in {"data", "profiling", "representation", "comparison", "tools"} else "data"
+        return family if family in {"representation", "comparison", "tools"} else "data"
     if name in {"index", "workspace", "workspace_context"}:
         # No workflow selected on the landing page: Data children stay hidden
         # until the user enters Data or one of its existing workflow routes.
@@ -146,7 +146,7 @@ def install_workbench_navigation(blueprint: Blueprint, *, project_root: Path,
         links = [
             {"label": label, "url": url_for(request.blueprint + "." + endpoint, **kwargs),
              "current": request.endpoint == request.blueprint + "." + endpoint and
-                        (not kwargs or all(request.values.get(k) == v for k, v in kwargs.items()
+                        (not kwargs or all((request.values.get(k) == v or (endpoint == "workbench_structured" and k == "section" and v == "data" and request.values.get(k) in (None, "profiling"))) for k, v in kwargs.items()
                                            if not k.startswith("_")))}
             for label, endpoint, kwargs in SECTION_LINKS.get(active, ())
         ]

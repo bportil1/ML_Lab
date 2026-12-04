@@ -82,7 +82,12 @@ def test_real_flask_browser_graph_evidence_preview_navigation_and_source_integri
             assert not errors, 'Browser JavaScript errors: ' + repr(errors)
             for section in ('profiling','representation','comparison','tools'):
                 page.goto(base + f'/lab/workbench/structured?section={section}')
-                assert page.locator('nav.mlwb-structured-tabs a[aria-current="page"]').count() == 1
+                assert page.locator('nav.mlwb-structured-tabs').count() == 0
+                if section == 'profiling':
+                    assert page.locator('[data-mlwb-shared-graph]').count() == 1
+                    assert page.locator('[data-mlwb-information-network]').count() == 1
+                elif section == 'tools':
+                    assert page.locator('h1').inner_text() == 'Probabilistic graphs'
             context.close()
             browser.close()
     finally:

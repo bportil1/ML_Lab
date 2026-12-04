@@ -35,7 +35,7 @@ def source_fixture(tmp_path):
     return read_source(tmp_path, path.name, 'auto')
 
 
-def render(source, meta, section='data', form=None, model_text=''):
+def render(source, meta, section='data', form=None, model_text='', report=None, shared_graph_available=True):
     env = Environment(loader=FileSystemLoader(UI/'templates'), autoescape=True)
     form = form or {}
     context = {'status':'ready','generation':1,'instance_id':'fixture','experiment_revision':1,
@@ -47,7 +47,7 @@ def render(source, meta, section='data', form=None, model_text=''):
         section=section, selection=meta, source=meta, active_context=context, view_mode='active',
         selected_fields=selection_fields(form), selector_nodes=[n['id'] for n in source.nodes],
         model_query_ids=model_query_ids(model_text), model_text=model_text, values=form,
-        kinds=[], discovered=[], report=None, chart=[],error=None,shared_graph_available=True,
+        kinds=[], discovered=[], report=report, report_json=json.dumps(report, ensure_ascii=False) if report is not None else '', chart=[],error=None,shared_graph_available=shared_graph_available,
         shared_graph_revision='abc',graph_controller_revision='abc')
     return re.sub(r'<script[^>]*src="[^"]*"[^>]*></script>|<link[^>]*rel="stylesheet"[^>]*>', '', html)
 

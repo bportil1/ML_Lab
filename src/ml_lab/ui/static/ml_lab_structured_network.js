@@ -14,6 +14,7 @@
   let result = null, module = null, viewer = null, busy = false, epoch = 0;
   let pairLookup = new Map(), nodeLookup = new Map();
   const sourceRevision = panel.dataset.revision;
+  const association = el('association-view');
 
   function reset() {
     if (viewer) viewer.destroy();
@@ -53,7 +54,7 @@
           .filter(([key]) => keys.has(key)))}};
   }
   function renderGraph() {
-    if (!result) return;
+    if (!result || (association && !association.open)) return;
     if (!module) {
       el('surface').textContent = 'PAH_Shared interactive graph viewer unavailable. The complete measured matrix remains available below. Install the shared SU-02 renderer locally for graph visualization.';
       return;
@@ -180,16 +181,26 @@
         support:data.report.support,
         limitations:data.report.limitations, source_digest:data.report.source_digest});
       renderMatrix();
-      if (panel.dataset.sharedGraphUrl) {
-        try { module = await import(panel.dataset.sharedGraphUrl); }
-        catch (error) { module = null; status(`Shared graph unavailable: ${error.message}; full matrix available.`); }
-      }
-      if (token !== epoch) return;
-      renderGraph();
       action('export').disabled = false;
+      status('Information matrix ready. Every attempted pair is preserved.');
+      if (!association || association.open) await openAssociation();
     } catch (error) { if (token === epoch) { reset(); status(`Network unavailable: ${error.message}`); } }
     finally { busy = false; action('compute').disabled = false; }
   }
+  // The source hierarchy is the primary graph. Mount the optional association
+  // view only when explicitly opened (or a saved open preference is restored).
+  async function openAssociation() {
+    const token = epoch, current = result;
+    if (!current || (association && !association.open)) return;
+    if (!module && panel.dataset.sharedGraphUrl) {
+      try { module = await import(panel.dataset.sharedGraphUrl); }
+      catch (error) {
+        if (token === epoch) status(`Shared graph unavailable: ${error.message}; full matrix available.`);
+      }
+    }
+    if (token === epoch && result === current && (!association || association.open)) renderGraph();
+  }
+  association?.addEventListener('toggle', () => { if (association.open) openAssociation(); });
   for (const name of ['variables','conditioning','bins','missing','min-samples','min-stratum']) el(name)?.addEventListener('change',()=>{
     epoch++; reset(); status('Settings changed. Compute explicitly.');
   });

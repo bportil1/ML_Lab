@@ -306,4 +306,14 @@
       model.addEventListener('input',()=>refresh?.());
     }
   }
+  // Export the exact already-computed report, without executing its form again.
+  for (const button of document.querySelectorAll('[data-structured-report-download]')) {
+    button.addEventListener('click', () => {
+      const report = button.closest('section')?.querySelector('[data-structured-report-json]');
+      if (!report) return;
+      const url = URL.createObjectURL(new Blob([report.textContent], {type:'application/json'}));
+      const link = document.createElement('a'); link.href = url;
+      link.download = 'structured-analysis.json'; link.click(); URL.revokeObjectURL(url);
+    });
+  }
 })();

@@ -32,7 +32,9 @@
   <section class="panel mlwb-mltools-section" id="models" aria-labelledby="mlwb-models-title" data-mlwb-fold="workbench_general_ml_tools.panel.2">
     <div class="card-head"><h2 id="mlwb-models-title">Models</h2><span class="badge">Existing engines</span></div>
     <p class="muted">Configure classification, regression, clustering, representation, RBM, or GAN methods in the typed experiment editor. Revisions and prior runs remain attached to their original experiments.</p>
-    <a class="button secondary" href="{{ url_for(request.blueprint + '.experiment_model') }}">Open model experiments</a>
+    <div class="button-row"><a class="button secondary" href="{{ url_for(request.blueprint + '.experiment_model') }}">Open model experiments</a>
+    <a class="button secondary" href="{{ url_for(request.blueprint + '.workbench_structured', section='tools') }}">Explicit probabilistic graphs</a></div>
+    <p class="tiny muted">Draft, fit and query declared finite-categorical graphical models independently of structural and empirical association analysis.</p>
     {% if groups.models %}
     <h3>Recent dataset experiments</h3>
     <ul class="mlwb-mltools-experiments">
