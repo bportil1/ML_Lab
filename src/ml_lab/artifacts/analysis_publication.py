@@ -87,13 +87,17 @@ def inspect_analysis_publication(project_root, primary_path):
 def publish_analysis(project_root, *, source, metadata, configuration, report):
     """Called only after a server-side estimator; never accepts an uploaded report route."""
     from ml_lab.structured import source_sha256
-    from ml_lab.ui.internal_artifact_selection import read_internal_xml, INTERNAL_XML_KIND
+    from ml_lab.ui.internal_artifact_selection import INTERNAL_XML_KIND
+    from ml_lab.ui.relational_source import INTERNAL_KIND
+    from ml_lab.ui.structured_workbench import read_source
     root = _root(project_root)
-    if metadata.get('kind') != INTERNAL_XML_KIND:
+    if metadata.get('kind') != INTERNAL_XML_KIND and not str(metadata.get('kind','')).startswith(INTERNAL_KIND):
         raise ArtifactDiscoveryError('publication requires a verified internal XML selection')
     original = metadata['internal_publication']
     # Revalidate the current publication after estimation, before any write.
-    fresh_source, fresh = read_internal_xml(root, metadata['path'], metadata['sha256'], artifact_id=original['artifact_id'])
+    fresh_source, fresh = read_source(root, metadata['path'], metadata['kind'], metadata['sha256'])
+    if fresh['internal_publication']['artifact_id'] != original['artifact_id']:
+        raise ArtifactDiscoveryError('source publication changed during analysis')
     if (source_sha256(fresh_source) != source_sha256(source) or
             fresh['internal_publication']['binding_digest'] != original['binding_digest']):
         raise ArtifactDiscoveryError('source binding changed during analysis')

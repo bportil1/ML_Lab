@@ -109,6 +109,8 @@ def install_structured_routes(blueprint: Blueprint, *, name: str, project_root: 
             if 'verified_mappings' in metadata:
                 payload['binding_contract']['verified_mappings'] = metadata['verified_mappings']
                 payload['binding_contract']['mapping_origin'] = metadata.get('mapping_origin', 'verified_xml_lineage')
+            if 'populations' in metadata:
+                payload['population_context'] = {'selected':metadata['population_id'], 'populations':metadata['populations'], 'dataset_digest':metadata['dataset_digest']}
             return jsonify(payload)
         except (StructuredContractError, ValueError, TypeError, OSError, RecursionError) as exc:
             return jsonify({'error': str(exc)}), 409
@@ -426,6 +428,21 @@ def install_structured_routes(blueprint: Blueprint, *, name: str, project_root: 
                         kind = 'paths:' + request.form.get('path_separator', '')
                     source, metadata = read_source(project_root, request.form.get('path', ''), kind)
                     mode = 'manual'
+                elif action == 'select_population':
+                    from .relational_source import INTERNAL_KIND, EXTERNAL_KIND
+                    previous = verified_view_selection(store, context)
+                    if (request.form.get('view_revision') != previous['sha256'] or
+                            request.form.get('view_generation') != str(context['generation'])):
+                        raise StructuredContractError('Source revision changed; reopen Structural Uncertainty.')
+                    _, previous_meta = read_source(project_root, previous['path'], previous['kind'], previous['sha256'])
+                    pid = request.form.get('population_id')
+                    if pid not in {p['id'] for p in previous_meta.get('populations', [])}:
+                        raise StructuredContractError('Unknown observation population.')
+                    prefix = INTERNAL_KIND if previous_meta.get('internal_publication') else EXTERNAL_KIND
+                    source, metadata = read_source(project_root, previous['path'], prefix + pid)
+                    if metadata['dataset_digest'] != previous_meta['dataset_digest']:
+                        raise StructuredContractError('Relational dataset changed; reopen it.')
+                    mode = view['mode']
                 elif action == 'follow_active' or (view is None and action in ('', 'browse')):
                     source, metadata = resolve_active_source(project_root, context)
                     mode = 'active'
@@ -438,9 +455,9 @@ def install_structured_routes(blueprint: Blueprint, *, name: str, project_root: 
                                                        selection['kind'], selection['sha256'])
                 if metadata is not None:
                     selection = {key: metadata[key] for key in ('path', 'kind', 'sha256')}
-                if action in ('select', 'select_internal', 'follow_active') or (view is None and mode == 'active'):
+                if action in ('select', 'select_internal', 'follow_active', 'select_population') or (view is None and mode == 'active'):
                     save_view(store, context, mode, selection)
-                if action not in ('', 'select', 'select_internal', 'browse', 'clear', 'follow_active'):
+                if action not in ('', 'select', 'select_internal', 'browse', 'clear', 'follow_active', 'select_population'):
                     if source is None:
                         raise StructuredContractError('Dataset selection changed; reopen Structural Uncertainty.')
                     expected = request.form.get('view_revision')

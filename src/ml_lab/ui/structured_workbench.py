@@ -62,9 +62,16 @@ def _strict_json(text):
 def read_source(root, path, kind, sha256=None):
     """Explicit project-relative artifact, no symlinks, no DB, SHA-pinned."""
     from .internal_artifact_selection import INTERNAL_XML_KIND, read_internal_xml
+    from .relational_source import INTERNAL_KIND, EXTERNAL_KIND, RELATED_SCHEMA, read_related_tables, population_view
+    from ml_lab.structured import HierarchicalDataset
+    from ml_lab.structured.relational import RELATIONAL_SCHEMA
     if kind == INTERNAL_XML_KIND:
         return read_internal_xml(root, path, sha256)
-    if kind not in LOCAL_FILE_KINDS and not (isinstance(kind, str) and kind.startswith('paths:')):
+    if isinstance(kind, str) and kind.startswith(INTERNAL_KIND):
+        return read_internal_xml(root, path, sha256, population=kind[len(INTERNAL_KIND):])
+    selected_population = kind[len(EXTERNAL_KIND):] if isinstance(kind, str) and kind.startswith(EXTERNAL_KIND) else None
+
+    if kind not in LOCAL_FILE_KINDS and not (isinstance(kind, str) and kind.startswith(('paths:', EXTERNAL_KIND))):
         raise StructuredContractError('Choose a supported source adapter.')
     selected, relative = project_source(root, path)
     max_source_bytes = _max_interactive_source_bytes()
@@ -81,7 +88,9 @@ def read_source(root, path, kind, sha256=None):
         companion = selected.with_name(selected.name + '.collection.json')
         if companion.exists() or companion.is_symlink():
             return read_source(root, relative + '.collection.json', 'auto', sha256)
-    if kind == 'auto':
+    if kind == 'auto' or selected_population is not None:
+        if selected_population is not None and suffix != '.json':
+            raise StructuredContractError('Related population selection requires its JSON descriptor.')
         if suffix == '.xml':
             adapter = 'xml_file'
         elif suffix in ('.csv', '.tsv'):
@@ -94,6 +103,16 @@ def read_source(root, path, kind, sha256=None):
             schema = parsed.get('schema') if isinstance(parsed, dict) else None
             if relative.endswith(('.csv.collection.json', '.tsv.collection.json')) and schema != 'ml-lab.xml-collection-materialization@1':
                 raise StructuredContractError('Invalid collection companion manifest; repair the publication in Data.')
+            if schema in (RELATIONAL_SCHEMA, RELATED_SCHEMA):
+                dataset = (HierarchicalDataset.from_dict(parsed) if schema == RELATIONAL_SCHEMA else
+                           read_related_tables(root, parsed, descriptor_path=relative, descriptor_sha256=fingerprint,
+                                               max_source_bytes=max_source_bytes))
+                return population_view(dataset, relative, kind, population=selected_population,
+                                       revision=sha256, file_sha=fingerprint)
+            if selected_population is not None:
+                raise StructuredContractError('Selected related-table descriptor changed.')
+            if isinstance(schema, str) and schema.startswith(('ml-lab.hierarchical-dataset@', 'ml-lab.related-delimited-tables@')):
+                raise StructuredContractError('Unsupported relational source schema: ' + schema)
             if isinstance(schema, str) and schema.startswith(('ml-lab.hierarchy-handoff@', 'ml-lab.structured-object@', 'ml-lab.node-edge@', 'pah-shared.graph@', 'ml-lab.xml-structure@')) and schema not in ('ml-lab.hierarchy-handoff@1', 'ml-lab.structured-object@1', 'ml-lab.node-edge@1', 'pah-shared.graph@1', 'ml-lab.xml-structure@2'):
                 raise StructuredContractError('Unsupported structured artifact schema: ' + schema)
             adapter = {

@@ -8,13 +8,29 @@ from ml_lab.structured import StructuredContractError, source_sha256
 INTERNAL_XML_KIND = 'internal_xml_collection'
 
 
-def read_internal_xml(root, path, revision=None, *, artifact_id=None):
+def read_internal_xml(root, path, revision=None, *, artifact_id=None, population=None):
     item = resolve_internal_artifact(root, primary_path=path)
     descriptor = item.descriptor
     if descriptor.kind != 'xml_collection' or item.verification.status != 'verified':
         raise StructuredContractError('A verified XML collection publication is required.')
     if artifact_id is not None and descriptor.artifact_id != artifact_id:
         raise StructuredContractError('Publication identity changed; refresh the artifact browser.')
+    from ml_lab.artifacts.discovery import _json_document, _root
+    from .relational_source import INTERNAL_KIND, population_view
+    manifest, _, digest = _json_document(_root(root), descriptor.primary_path)
+    anchor = next(m for m in descriptor.files if m.path == descriptor.primary_path)
+    if digest != anchor.sha256:
+        raise StructuredContractError('Publication changed during verification.')
+    if manifest.get('relationships') is not None:
+        from ml_lab.artifacts.xml_relational_intake import resolve_xml_relational_dataset
+        dataset = resolve_xml_relational_dataset(root, artifact_id=descriptor.artifact_id)
+        return population_view(dataset, descriptor.primary_path,
+            INTERNAL_KIND + population if population is not None else INTERNAL_XML_KIND,
+            population=population, revision=revision,
+            publication={'artifact_id':descriptor.artifact_id,'structural_status':'verified_complete','mapping_status':'verified'},
+            file_sha=digest)
+    if population is not None:
+        raise StructuredContractError('Legacy publication lacks verified related populations; regenerate it.')
     bridge = resolve_xml_collection_hia_bridge(root, primary_path=descriptor.primary_path)
     if bridge.artifact_id != descriptor.artifact_id:
         raise StructuredContractError('Publication identity changed during verification.')
