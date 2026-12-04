@@ -166,3 +166,7 @@ __all__ += ['HIA_FACTORIZATION_SCHEMA', 'HIA_FACTORIZATION_MODES',
 
 # HIA-10: matched-cohort whole-network accounting
 from .hierarchical_network_accounting import analyze_hierarchical_network_accounting, NETWORK_ACCOUNTING_SCHEMA
+
+# WCS-09: explicit multi-population observation contract (no implicit joins).
+from .relational import RELATIONAL_SCHEMA, HierarchicalDataset
+__all__ += ['RELATIONAL_SCHEMA', 'HierarchicalDataset']

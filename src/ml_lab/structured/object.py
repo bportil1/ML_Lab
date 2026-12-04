@@ -70,24 +70,42 @@ def _identifier(value: object, where: str) -> str:
     return value
 
 
-def _json_data(value: object, where: str, depth: int = 0) -> Any:
-    """Clone a JSON value without accepting NaN, implicit coercion or objects."""
-    if depth > 128:
-        _fail(f'{where} nesting exceeds 128 levels')
-    if value is None or isinstance(value, (str, bool)):
-        return value
-    if type(value) is int:
-        return value
-    if type(value) is float:
-        if not math.isfinite(value):
-            _fail(f'{where} must not contain NaN or Infinity')
-        return value
-    if isinstance(value, Mapping):
-        _mapping(value, where)
-        return {k: _json_data(v, f'{where}.{k}', depth + 1) for k, v in value.items()}
-    if isinstance(value, (list, tuple)):
-        return [_json_data(v, f'{where}[{i}]', depth + 1) for i, v in enumerate(value)]
-    _fail(f'{where} must contain JSON-compatible values')
+def _json_data(value: object, where: str) -> Any:
+    """Clone JSON data, rejecting cycles without imposing a fixed nesting ceiling."""
+    holder: list[Any] = [None]
+    active: set[int] = set()
+    stack = [(value, holder, 0, where, False)]
+    while stack:
+        item, parent, key, location, leaving = stack.pop()
+        if leaving:
+            active.remove(id(item))
+            continue
+        if item is None or isinstance(item, (str, bool)) or type(item) is int:
+            parent[key] = item
+        elif type(item) is float:
+            if not math.isfinite(item):
+                _fail(f'{location} must not contain NaN or Infinity')
+            parent[key] = item
+        elif isinstance(item, (Mapping, list, tuple)):
+            if id(item) in active:
+                _fail(f'{location} contains cyclic JSON data')
+            active.add(id(item))
+            stack.append((item, parent, key, location, True))
+            if isinstance(item, Mapping):
+                _mapping(item, location)
+                result: Any = {}
+                parent[key] = result
+                # Preserve mapping iteration order just as the previous clone did.
+                stack.extend((v, result, k, f'{location}.{k}', False)
+                             for k, v in reversed(list(item.items())))
+            else:
+                result = [None] * len(item)
+                parent[key] = result
+                stack.extend((item[i], result, i, f'{location}[{i}]', False)
+                             for i in range(len(item) - 1, -1, -1))
+        else:
+            _fail(f'{location} must contain JSON-compatible values')
+    return holder[0]
 
 
 def _freeze(value: Any) -> Any:
