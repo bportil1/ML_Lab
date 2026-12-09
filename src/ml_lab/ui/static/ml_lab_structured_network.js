@@ -13,12 +13,20 @@
   const names = field => field.multiple ? Array.from(field.selectedOptions, x => x.value) : field.value.split(',').map(x => x.trim()).filter(Boolean);
   let result = null, module = null, viewer = null, busy = false, epoch = 0;
   let pairLookup = new Map(), nodeLookup = new Map();
+  let workbench = null, displayedView = null;
+  function legacyControls(show) {
+    for (const name of ['fit', 'overview']) action(name).hidden = !show;
+  }
   const sourceRevision = panel.dataset.revision;
   const association = el('association-view');
 
   function reset() {
-    if (viewer) viewer.destroy();
+    if (workbench) workbench.destroy();
+    else if (viewer) viewer.destroy();
+    workbench = null;
     viewer = null;
+    displayedView = null;
+    legacyControls(true);
     el('surface').replaceChildren();
     el('graph-controls').hidden = true;
     el('results').hidden = true;
@@ -67,15 +75,28 @@
     try {
       module.validateInteractiveGraphView(view);
       if (!viewer) {
-        viewer = module.mountInteractiveGraph(el('surface'), view, {
+        const options = {
           onSelect: ({kind, id, source_revision}) => {
             if (source_revision === sourceRevision) inspect(kind, id);
           },
-        });
+        };
+        // Prefer the canonical UI-12 workbench. Keep older shared packages
+        // functional, but explicitly disclose their reduced presentation API.
+        if (typeof module.mountInteractiveGraphWorkbench === 'function') {
+          workbench = module.mountInteractiveGraphWorkbench(el('surface'), view, {
+            ...options, allowProgressiveRendering: true,
+            onError: error => status(`Shared graph operation failed: ${error.message}`),
+          });
+          viewer = workbench.viewer;
+        } else {
+          viewer = module.mountInteractiveGraph(el('surface'), view, options);
+        }
         viewer.fit();
       } else viewer.update(view, {preserveSelection:true});
+      displayedView = view;
+      legacyControls(!workbench);
       el('graph-controls').hidden = false;
-      status(`Empirical network ready: showing ${view.edges.length} of ${result.view.edges.length} measured associations at ≥ ${threshold} bits. Matrix includes every attempted pair.`);
+      status(`Empirical network ready: ${view.edges.length} of ${result.view.edges.length} measured associations supplied to the graph at ≥ ${threshold} bits. Matrix includes every attempted pair.${workbench ? '' : ' Basic shared viewer: update the local PAH_Shared package to enable the graph workbench.'}`);
     } catch (error) {
       status(`Shared graph rejected a view: ${error.message}`);
     }
@@ -127,7 +148,7 @@
         button.addEventListener('click', () => {
           inspect(kind, id);
           if (viewer && (same || result.view.edges.some(e => e.id === id))) {
-            const visible = same || filteredView(Number(el('threshold').value)).edges.some(e => e.id === id);
+            const visible = same || displayedView?.edges.some(e => e.id === id);
             if (visible) viewer.select(kind, id, {recenter:true});
           }
         });
@@ -200,7 +221,10 @@
     }
     if (token === epoch && result === current && (!association || association.open)) renderGraph();
   }
-  association?.addEventListener('toggle', () => { if (association.open) openAssociation(); });
+  association?.addEventListener('toggle', () => {
+    if (association.open) openAssociation();
+    else workbench?.restore(); // Keep the graph in its owner panel when collapsed.
+  });
   for (const name of ['variables','conditioning','bins','missing','min-samples','min-stratum']) el(name)?.addEventListener('change',()=>{
     epoch++; reset(); status('Settings changed. Compute explicitly.');
   });
@@ -210,7 +234,7 @@
   action('overview').addEventListener('click', () => viewer?.overview());
   action('clear').addEventListener('click', () => {
     el('inspector').textContent = 'Select a graph node, link or matrix cell.';
-    if (viewer) viewer.update(filteredView(Number(el('threshold').value)), {preserveSelection:false});
+    if (viewer && displayedView) viewer.update(displayedView, {preserveSelection:false});
   });
   action('export').addEventListener('click', () => {
     if (!result) return;

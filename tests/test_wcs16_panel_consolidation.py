@@ -106,6 +106,18 @@ def test_matrix_first_and_lazy_actual_association_view(page, tmp_path):
     page.locator('[data-network-association-view] summary').click()
     page.wait_for_function('window.associationImports===1 && !document.querySelector("[data-network-graph-controls]").hidden')
     assert page.evaluate('calls') == 1
+    # UI-12F: when the installed source has the workbench API, the existing
+    # graph uses its canonical controls without losing the scientific report.
+    if 'export function mountInteractiveGraphWorkbench' in _renderer().read_text():
+        shell = page.locator('[data-network-surface] .pah-ig-workbench')
+        assert shell.count() == 1
+        assert shell.get_by_role('button', name='Progressive viewport').is_visible()
+        assert shell.get_by_role('button', name='Export supplied graph SVG').is_visible()
+        assert not page.locator('[data-network-action=fit]').is_visible()
+        assert page.locator('[data-network-action=clear]').is_visible()
+        shell.get_by_role('button', name='Progressive viewport').click()
+        assert page.locator('[data-network-matrix] td').count() == 25
+        assert page.evaluate('calls') == 1
     page.locator('[data-network-association-view] summary').click()
     assert page.locator('[data-network-matrix] td').count() == 25
     assert page.locator('[data-network-action=export]').is_enabled()

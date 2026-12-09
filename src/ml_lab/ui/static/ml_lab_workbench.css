@@ -417,3 +417,6 @@ body.mlwb-hia-popout .mlwb-shared-graph [data-graph-surface] { min-height: 65vh;
 .mlwb-feature-filter-options { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(240px,100%),1fr)); gap: .4rem; max-height: 18rem; overflow: auto; }
 .mlwb-feature-filter-options label { overflow-wrap: anywhere; }
 [data-feature-filter] [hidden], [data-feature-workbench] [data-matrix-row][hidden], [data-feature-workbench] [data-matrix-column][hidden] { display: none !important; }
+
+/* UI-12F: shared workbench owns navigation; legacy buttons stay hidden. */
+[data-mlwb-information-network] [data-network-graph-controls] [hidden] { display: none !important; }
