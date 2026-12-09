@@ -420,3 +420,6 @@ body.mlwb-hia-popout .mlwb-shared-graph [data-graph-surface] { min-height: 65vh;
 
 /* UI-12F: shared workbench owns navigation; legacy buttons stay hidden. */
 [data-mlwb-information-network] [data-network-graph-controls] [hidden] { display: none !important; }
+
+/* UI-12F-02: source controls are replaced only by an available shared workbench. */
+[data-graph-controls] > [hidden] { display: none !important; }

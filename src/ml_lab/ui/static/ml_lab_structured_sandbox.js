@@ -15,11 +15,14 @@
   const list = name => field(name).multiple ? Array.from(field(name).selectedOptions, x => x.value) : field(name).value.split(',').map(s => s.trim()).filter(Boolean);
   const readJson = (text, fallback) => text.trim() ? JSON.parse(text) : fallback;
   let source = null, module = null, selected = null, preview = null, result = null;
+  let previewWorkbench = null;
   let busy = false, epoch = 0;
 
   function state(text) { message.textContent = text; }
   function clearPreview() {
-    preview?.destroy(); preview = null;
+    if (previewWorkbench) previewWorkbench.destroy();
+    else preview?.destroy();
+    previewWorkbench = preview = null;
     field('preview-surface').replaceChildren();
     field('preview').hidden = true;
   }
@@ -191,14 +194,30 @@
       linkedChip(removed, into, `Collapsed: ${id} → ${into}`, false);
     }
     if (candidate.selection_survives) linkedChip(removed, data.node_id, `Retained: ${data.node_id}`, false);
-    field('preview').hidden = false;
     module.validateInteractiveGraphView(candidate.view);
-    preview = module.mountInteractiveGraph(field('preview-surface'), candidate.view, {
-      onSelect: ({kind, id}) => {
-        if (kind === 'node' && source.inspector?.nodes?.[id]) originalFocus(id);
+    const originalRevision = source.view.source_revision;
+    const options = {
+      onSelect: ({kind, id, source_revision}) => {
+        if (source_revision === candidate.view.source_revision &&
+            source?.view.source_revision === originalRevision &&
+            kind === 'node' && Object.hasOwn(source.inspector?.nodes || {}, id)) originalFocus(id);
       },
-    });
-    preview.fit();
+    };
+    field('preview').hidden = false;
+    try {
+      if (typeof module.mountInteractiveGraphWorkbench === 'function') {
+        previewWorkbench = module.mountInteractiveGraphWorkbench(field('preview-surface'), candidate.view, {
+          ...options, allowProgressiveRendering: true,
+          onError: error => state(`Candidate graph operation failed: ${error.message}`),
+        });
+        preview = previewWorkbench.viewer;
+      } else {
+        preview = module.mountInteractiveGraph(field('preview-surface'), candidate.view, options);
+      }
+      preview.fit();
+    } catch (error) {
+      clearPreview(); throw error;
+    }
   }
   async function run(mode) {
     if (busy) return;
@@ -224,7 +243,7 @@
       if (mode === 'preview') renderComparison(data);
       else field('comparison').textContent = 'Candidate preview not requested; no transformation attempted.';
       action('export').disabled = false;
-      state('Evidence computed from verified aligned records. Original source and graph remain unchanged.');
+      state('Evidence computed from verified aligned records. Original source and graph remain unchanged.' + (preview && !previewWorkbench ? ' Basic shared candidate viewer: update the local PAH_Shared package to enable workbench controls.' : ''));
     } catch (error) { if (token === epoch) state(`Sandbox unavailable: ${error.message}`); }
     finally {
       busy = false;

@@ -21,6 +21,16 @@
   const populationStatus = root.querySelector('[data-graph-population-status]');
   const populationFilter = root.querySelector('[data-graph-row-population]');
   let viewer = null;
+  let workbench = null;
+  // Source-owned hierarchy/metric styles and inspectors stay in this document.
+  // The HIA full-workspace popout remains the source graph's new-window action.
+  const legacyActions = ['fit', 'zoom-in', 'zoom-out', 'overview', 'context', 'previous-page', 'next-page'];
+  function showLegacyControls(show) {
+    for (const name of legacyActions) {
+      const control = root.querySelector(`[data-graph-action="${name}"]`);
+      if (control) control.hidden = !show;
+    }
+  }
   let snapshot = null;
   let graphModule = null;
   let busy = false;
@@ -29,8 +39,10 @@
 
   const say = text => { status.textContent = text; };
   const reset = () => {
-    if (viewer) viewer.destroy();
-    viewer = null;
+    if (workbench) workbench.destroy();
+    else if (viewer) viewer.destroy();
+    workbench = viewer = null;
+    showLegacyControls(true);
     snapshot = null;
     graphModule = null;
     surface.replaceChildren();
@@ -216,16 +228,27 @@
       }
       snapshot = payload;
       graphModule = module;
-      viewer = module.mountInteractiveGraph(surface, payload.view, {
+      const options = {
         onSelect: inspect,
         onViewportChange: ({coverage}) => {
           const page = coverage.page_count > 1 ? ` · group page ${coverage.page_index+1}/${coverage.page_count}` : '';
           const edgePage = coverage.edge_page_count > 1 ? ` · edge page ${coverage.edge_page_index+1}/${coverage.edge_page_count}` : '';
           decorateNodes(coverage);
           root.dispatchEvent(new CustomEvent('mlwb:graph-viewport', {detail:{coverage}}));
-          say(`Verified ${payload.view.source_revision.slice(0, 24)}… · ${coverage.scope} display · ${coverage.rendered_nodes} visual nodes / ${coverage.total_nodes} original nodes · ${coverage.rendered_edges} visual edges / ${coverage.total_edges} original edges${page}${edgePage}. No source records discarded.`);
+          const progress = coverage.scope === 'viewport' ? ` · ${coverage.rendering ? 'Rendering' : 'Ready'} ${coverage.rendered_nodes + coverage.rendered_edges}/${coverage.target_nodes + coverage.target_edges} viewport candidates` : '';
+          say(`Verified ${payload.view.source_revision.slice(0, 24)}… · ${coverage.scope} display · ${coverage.rendered_nodes} visual nodes / ${coverage.total_nodes} original nodes · ${coverage.rendered_edges} visual edges / ${coverage.total_edges} original edges${page}${edgePage}${progress}. No source records discarded.${typeof module.mountInteractiveGraphWorkbench === 'function' ? '' : ' Basic shared viewer: update the local PAH_Shared package to enable workbench controls.'}`);
         },
-      });
+      };
+      if (typeof module.mountInteractiveGraphWorkbench === 'function') {
+        workbench = module.mountInteractiveGraphWorkbench(surface, payload.view, {
+          ...options, allowProgressiveRendering: true, allowDetach: false,
+          onError: error => say(`Shared graph operation failed: ${error.message}`),
+        });
+        viewer = workbench.viewer;
+      } else {
+        viewer = module.mountInteractiveGraph(surface, payload.view, options);
+      }
+      showLegacyControls(!workbench);
       controls.hidden = false;
       configureContext(payload);
       root.dispatchEvent(new CustomEvent('mlwb:source-open', {detail: {payload, module, viewer}}));

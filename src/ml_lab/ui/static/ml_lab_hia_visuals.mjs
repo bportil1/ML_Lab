@@ -115,7 +115,7 @@ if(typeof document!=='undefined') {
     const $=name=>panel.querySelector(`[data-hia-visuals-${name}]`);
     const button=name=>panel.querySelector(`[data-hia-visuals-action="${name}"]`);
     const surface=root.querySelector('[data-graph-surface]');
-    const state={graph:null,viewer:null,network:null,level:null,atomic:null,source:'network'};
+    const state={graph:null,viewer:null,module:null,network:null,level:null,atomic:null,source:'network'};
     let rows=[],rowMap=new Map(),max=0,observer=null,scheduled=false;
     const message=s=>{$('status').textContent=s;};
     const fmt=v=>finite(v)?v.toFixed(5):'Unavailable';
@@ -261,6 +261,10 @@ if(typeof document!=='undefined') {
       setTimeout(()=>URL.revokeObjectURL(url),5000);
     };
     function svgMarkup() {
+      if (state.viewer && typeof state.module?.exportInteractiveGraphSVG === 'function') {
+        renderOverlay();
+        return state.module.exportInteractiveGraphSVG(state.viewer);
+      }
       const source=surface.querySelector('svg');
       if(!source)throw Error('No visible graph page to export');
       // Vector export is an honest snapshot of only the CURRENT graph page.
@@ -292,6 +296,12 @@ if(typeof document!=='undefined') {
     button('png').addEventListener('click',async()=>{
       if(!rows.length)return;
       try {
+        if (state.viewer && typeof state.module?.exportInteractiveGraphPNG === 'function') {
+          renderOverlay();
+          const blob=await state.module.exportInteractiveGraphPNG(state.viewer);
+          download('ml-lab-hia11-visible-graph.png',blob,'image/png');
+          return;
+        }
         const svg=surface.querySelector('svg');if(!svg)throw Error('No graph page to export');
         const view=svg.viewBox.baseVal;
         const width=Math.max(1,Math.round(view.width||svg.clientWidth||900));
@@ -319,11 +329,11 @@ if(typeof document!=='undefined') {
       $('swatches').replaceChildren();button('csv').disabled=true;button('svg').disabled=true;button('png').disabled=true;
     });
     root.addEventListener('mlwb:source-reset',()=>{
-      state.graph=null;state.viewer=null;state.network=null;state.level=null;state.atomic=null;
+      state.graph=null;state.viewer=null;state.module=null;state.network=null;state.level=null;state.atomic=null;
       panel.hidden=true;rowMap.clear();rows=[];max=0;stripOverlay();message('No analysis run. Open a source graph first.');
     });
     root.addEventListener('mlwb:source-open',event=>{
-      state.graph=event.detail?.payload??null;state.viewer=event.detail?.viewer??null;
+      state.graph=event.detail?.payload??null;state.viewer=event.detail?.viewer??null;state.module=event.detail?.module??null;
       state.network=null;state.level=null;state.atomic=null;panel.hidden=!state.graph;
       chooseAvailable();rows=[];rowMap.clear();max=0;stripOverlay();
       $('legend').textContent='Unmapped and unmeasured nodes remain neutral.';

@@ -42,3 +42,12 @@ def test_overlay_preserves_scientific_boundaries_and_export_scopes():
     assert 'ml-lab-hia11-visible-graph.png' in JS
     assert 'ml-lab-hia11-scientific-overlay.csv' in JS
     assert 'ml-lab-hia11-visible-graph.svg' in JS
+
+
+def test_ui12f_hierarchy_export_shortcuts_use_shared_exporters_when_available():
+    workspace = (BASE / 'static/ml_lab_hia_workspace.js').read_text()
+    assert 'graphModule.exportInteractiveGraphSVG(viewer)' in workspace
+    assert 'state.module.exportInteractiveGraphSVG(state.viewer)' in JS
+    assert 'await state.module.exportInteractiveGraphPNG(state.viewer)' in JS
+    assert "state.module=event.detail?.module??null" in JS
+    assert 'state.module=null' in JS

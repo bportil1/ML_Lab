@@ -15,7 +15,7 @@
   const members = panel.querySelector('[data-hia-members]');
   const pageInfo = panel.querySelector('[data-hia-page-info]');
   const controls = panel.querySelector('[data-hia-controls]');
-  let graph = null, viewer = null, overview = null, report = null;
+  let graph = null, viewer = null, graphModule = null, overview = null, report = null;
   let selectedNode = null, selection = null, offset = 0, epoch = 0;
   let preservingScopeMember = false;
   const action = name => panel.querySelector(`[data-hia-action="${name}"]`);
@@ -32,7 +32,7 @@
   };
   const reset = () => {
     epoch++;
-    graph = null; viewer = null; overview = null; report = null;
+    graph = null; viewer = null; graphModule = null; overview = null; report = null;
     selectedNode = null; selection = null; offset = 0;
     nodeId.textContent = 'None'; levelSummary.textContent = '';
     if (levelInput.tagName === 'SELECT') levelInput.replaceChildren();
@@ -122,6 +122,7 @@
   root.addEventListener('mlwb:source-open', async event => {
     graph = event.detail?.payload;
     viewer = event.detail?.viewer || null;
+    graphModule = event.detail?.module || null;
     if (!graph || !viewer) return;
     const token = ++epoch;
     try {
@@ -235,6 +236,12 @@
       download('ml-lab-hierarchical-scope.json', JSON.stringify(report, null, 2),'application/json');
     }
     if (name === 'export-svg' && viewer.svg) {
+      if (typeof graphModule?.exportInteractiveGraphSVG === 'function') {
+        try { download('ml-lab-current-graph-page.svg', graphModule.exportInteractiveGraphSVG(viewer), 'image/svg+xml'); }
+        catch (error) { say(`SVG export unavailable: ${error.message}`); }
+        return;
+      }
+      // Legacy shared viewer compatibility; no progressive frames in that API.
       const svg = viewer.svg.cloneNode(true);
       svg.setAttribute('xmlns','http://www.w3.org/2000/svg');
       // Make the visible-page SVG portable: external UI stylesheets do not
