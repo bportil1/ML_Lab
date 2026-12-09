@@ -9,7 +9,10 @@ from ml_lab import classification, clustering, data, energy_based, generative, r
 from ml_lab.core.serialization import to_jsonable
 
 try:
-    from pah_jobs.exchange import observed as _monitor
+    try:
+        from pah_jobs.exchange import observed as _monitor
+    except ImportError:
+        from pah_shared.job_telemetry.exchange import observed as _monitor
 except ImportError:  # Standalone ML Lab never requires the PAH monitor.
     def _monitor(owner, label):
         return lambda function: function

@@ -380,7 +380,10 @@ class MLLabRuntimeAdapter:
             # standalone ML Lab remains independent of the monitoring package.
             if project is not None:
                 try:
-                    from pah_jobs.exchange import monitor_directory
+                    try:
+                        from pah_jobs.exchange import monitor_directory
+                    except ImportError:
+                        from pah_shared.job_telemetry.exchange import monitor_directory
                 except ImportError:
                     pass
                 else:

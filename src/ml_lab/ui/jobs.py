@@ -11,9 +11,14 @@ from typing import Any
 from ml_lab import data
 
 try:
-    from pah_jobs.exchange import begin as _monitor_begin, note as _monitor_note
-    from pah_jobs.exchange import heartbeat as _monitor_heartbeat, finish as _monitor_finish
-    from pah_jobs.exchange import monitor_root as _monitor_root, monitor_directory as _monitor_directory
+    try:
+        from pah_jobs.exchange import begin as _monitor_begin, note as _monitor_note
+        from pah_jobs.exchange import heartbeat as _monitor_heartbeat, finish as _monitor_finish
+        from pah_jobs.exchange import monitor_root as _monitor_root, monitor_directory as _monitor_directory
+    except ImportError:
+        from pah_shared.job_telemetry.exchange import begin as _monitor_begin, note as _monitor_note
+        from pah_shared.job_telemetry.exchange import heartbeat as _monitor_heartbeat, finish as _monitor_finish
+        from pah_shared.job_telemetry.exchange import monitor_root as _monitor_root, monitor_directory as _monitor_directory
 except ImportError:
     from contextlib import nullcontext
     def _monitor_root():
