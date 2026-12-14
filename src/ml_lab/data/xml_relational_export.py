@@ -13,7 +13,7 @@ from .types import XmlPreviewColumn, XmlPreviewTable, XmlTabularPreview
 from .xml_preview import (_canonical_parts, _column, _unique_name,
                           _scalar_from_element, _descendants_at_path,
                           _relative_element_parts,
-                          preview_xml_tabularization, XmlPreviewError)
+                          preview_xml_tabularization, XmlPreviewError, REASONS)
 from .xml_selection import build_xml_record_selection
 from .xml_null_provenance import XSI_NIL
 from .xml_typed_records import _matches
@@ -22,7 +22,6 @@ RECORD_ID = '__source_record_id'
 PARENT_ID = '__source_parent_id'
 OUTPUT_ID = '__source_output_id'
 NESTED = '__source_nested_occurrences'
-REASONS = '__source_occurrence_null_reasons'  # staging only
 METADATA = frozenset({RECORD_ID, PARENT_ID, OUTPUT_ID, NESTED})
 SCHEMA = 'ml-lab.xml-collection-relationships@1'
 
@@ -216,7 +215,8 @@ def extract_relational_source(path, artifact, entry, recipe, *, preview=False):
         main = preview_xml_tabularization(path, artifact, root, main_ids, rules=main_rules,
                     max_rows=limit, max_child_rows=None, max_output_rows=1000 if preview else None,
                     preserve_empty_elements=True, include_empty_leaf_fields=True, include_record_index=True,
-                    declared_repeated_paths=[r['branch_canonical_path'] for r in main_rules])
+                    declared_repeated_paths=[r['branch_canonical_path'] for r in main_rules],
+                    include_occurrence_null_reasons=True)
         main_rows = [dict(r) for r in main.main_table.rows]
         main_columns = main.main_table.columns
         warnings = main.warnings

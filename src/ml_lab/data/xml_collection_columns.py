@@ -8,6 +8,7 @@ field ID.  Collection exports must use the canonical IDs to align them.
 from __future__ import annotations
 
 from collections import OrderedDict
+from dataclasses import replace
 from collections.abc import Iterable, Mapping
 from typing import Any
 
@@ -71,3 +72,19 @@ def register_collection_columns(
 def align_collection_row(row: Mapping[str, Any], aliases: Mapping[str, str]) -> dict[str, Any]:
     """Rename only known field keys; leave lineage keys untouched."""
     return {aliases.get(key, key): value for key, value in row.items()}
+
+
+def normalize_count_columns(columns: Iterable[Any], recipe: Mapping[str, Any]) -> tuple[Any, ...]:
+    """A branch count has one shared identity even when its fields vary by source."""
+    result = []
+    for column in columns:
+        if column.strategy == 'count':
+            branch = column.repeated_branch_canonical_path
+            fields = [f for f in recipe['null_alignment']['fields']
+                      if f['source_element_canonical_path'] == branch or
+                      f['source_element_canonical_path'].startswith(branch + '/')]
+            column = replace(column, source_field_ids=tuple(f['field_id'] for f in fields),
+                             source_element_canonical_paths=tuple(dict.fromkeys(
+                                 f['source_element_canonical_path'] for f in fields)))
+        result.append(column)
+    return tuple(result)

@@ -22,6 +22,9 @@ from .xml_rules import build_xml_collection_plan
 from .xml_selection import build_xml_record_selection
 
 
+REASONS = "__source_occurrence_null_reasons"  # collection staging only
+
+
 class XmlPreviewError(ValueError):
     """Raised when a configured XML extraction cannot be previewed safely."""
 
@@ -92,6 +95,22 @@ def _field_values_within_branch(
     elements = _descendants_at_path(branch_element, field_parts[len(branch_parts) :])
     return [_scalar_from_element(element, field, preserve_empty_elements=preserve_empty_elements)
             for element in elements]
+
+
+def _null_reason_at(element: ET.Element | None, field: XmlFieldCandidate,
+                    root: str) -> str | None:
+    """Explain a null for the actual occurrence, not an exploded record index."""
+    matches = [] if element is None else _descendants_at_path(
+        element, _relative_element_parts(field, root))
+    if not matches:
+        return 'path_absent'
+    if field.kind == 'attribute':
+        if all(_field_attribute_name(field) not in node.attrib for node in matches):
+            return 'attribute_absent'
+    elif all(node.attrib.get('{http://www.w3.org/2001/XMLSchema-instance}nil', '').strip().lower()
+             in {'true', '1'} for node in matches):
+        return 'explicit_xsi_nil'
+    return None
 
 
 def _branch_elements(record: ET.Element, branch_canonical_path: str, record_root: str) -> list[ET.Element]:
@@ -235,6 +254,7 @@ def preview_xml_tabularization(
     preserve_empty_elements: bool = False,
     include_empty_leaf_fields: bool = False,
     include_record_index: bool = False,
+    include_occurrence_null_reasons: bool = False,
     declared_repeated_paths: Iterable[str] = (),
 ) -> XmlTabularPreview:
     """Build a bounded, non-destructive XML-to-table preview.
@@ -297,6 +317,8 @@ def preview_xml_tabularization(
         )
 
     used_names: set[str] = {"__source_record_index"} if include_record_index else set()
+    if include_occurrence_null_reasons:
+        used_names.add(REASONS)
     columns: list[XmlPreviewColumn] = []
     field_column_name: dict[str, str] = {}
 
@@ -358,10 +380,16 @@ def preview_xml_tabularization(
 
     for record_index, record in enumerate(raw_records, start=1):
         base: dict[str, Any] = {"__source_record_index": record_index} if include_record_index else {}
+        if include_occurrence_null_reasons:
+            base[REASONS] = {}
         for field in direct_fields:
             values = _field_values(record, field, record_root_canonical_path,
                                    preserve_empty_elements=preserve_empty_elements)
             base[field_column_name[field.field_id]] = _first_non_null(values)
+            if include_occurrence_null_reasons and base[field_column_name[field.field_id]] is None:
+                reason = _null_reason_at(record, field, record_root_canonical_path)
+                if reason:
+                    base[REASONS][field.field_id] = reason
         row_variants = [base]
 
         for branch in top_branches:
@@ -381,10 +409,16 @@ def preview_xml_tabularization(
                             output_truncated = True
                             break
                         next_row = dict(row)
+                        if include_occurrence_null_reasons:
+                            next_row[REASONS] = dict(row[REASONS])
                         for field in branch_fields:
                             values = [] if branch_element is None else _field_values_within_branch(branch_element, field, branch.canonical_path,
                                                                                        preserve_empty_elements=preserve_empty_elements)
                             next_row[field_column_name[field.field_id]] = _first_non_null(values)
+                            if include_occurrence_null_reasons and next_row[field_column_name[field.field_id]] is None:
+                                reason = _null_reason_at(branch_element, field, branch.canonical_path)
+                                if reason:
+                                    next_row[REASONS][field.field_id] = reason
                         expanded.append(next_row)
                     if output_truncated:
                         break
@@ -497,7 +531,9 @@ def preview_xml_tabularization(
                 elif strategy == "last":
                     value = _last_non_null(all_values)
                 elif strategy == "join":
-                    value = (rule.join_delimiter or "").join(str(item) for item in all_values if item is not None)
+                    observed = [str(item) for item in all_values if item is not None]
+                    value = ((rule.join_delimiter or "").join(observed)
+                             if observed or not preserve_empty_elements else None)
                 elif strategy == "aggregate":
                     value, invalid = _aggregate(all_values, rule.aggregate_operation or "sum")
                     if invalid:
@@ -506,6 +542,10 @@ def preview_xml_tabularization(
                     raise XmlPreviewError(f"unsupported preview strategy: {strategy}")
                 for row in row_variants:
                     row[field_column_name[field.field_id]] = value
+                    if include_occurrence_null_reasons and value is None:
+                        reason = _null_reason_at(record, field, record_root_canonical_path)
+                        if reason:
+                            row[REASONS][field.field_id] = reason
 
         if max_output_rows is None:
             main_rows.extend(row_variants)

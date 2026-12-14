@@ -203,7 +203,7 @@ def build_xml_collection_recipe(
     # shared branch from path similarity alone.
     for rel in all_sources:
         artifact = artifacts[rel]
-        source_fields = {field.field_id for field in build_xml_record_selection(artifact, root, include_empty_leaf_fields=True).fields}
+        source_fields = {field.field_id: field for field in build_xml_record_selection(artifact, root, include_empty_leaf_fields=True).fields}
         present = [field_id for field_id in identifiers if field_id in source_fields]
         missing = [field_id for field_id in identifiers if field_id not in source_fields]
         if missing and not allow_missing_fields:
@@ -218,9 +218,18 @@ def build_xml_collection_recipe(
             preliminary = build_xml_collection_plan(artifact, root, present, include_empty_leaf_fields=True)
             active_branches = {branch.canonical_path for branch in preliminary.repeated_branches}
             required_branches.update(active_branches)
+            # Repetition is a collection-wide rule, not a property of each
+            # individual source. A singleton occurrence must use the same
+            # strategy as a repeated occurrence in another reviewed source.
+            declared = {branch for branch in rule_map if branch != root and any(
+                source_fields[fid].source_element_canonical_path == branch or
+                source_fields[fid].source_element_canonical_path.startswith(branch + '/')
+                for fid in present)}
+            active_branches.update(declared)
             specific_rules = [rule_map[branch] for branch in sorted(active_branches & rule_map.keys())]
             plan = build_xml_collection_plan(artifact, root, present, rules=specific_rules,
-                                             include_empty_leaf_fields=True)
+                                             include_empty_leaf_fields=True,
+                                             declared_repeated_paths=declared)
             for branch in plan.repeated_branches:
                 if branch.rule is None or not branch.rule.valid:
                     issues.append({"branch": branch.canonical_path,
@@ -286,6 +295,7 @@ def build_xml_collection_recipe(
     ready = not blocks
     return {
         "schema": "ml-lab.xml-collection-recipe@1",
+        "extraction_semantics": "collection-wide-branch-rules@1",
         "catalog_schema": catalog["schema"],
         "root_path": catalog["root_path"],
         "selected_sources": per_source,

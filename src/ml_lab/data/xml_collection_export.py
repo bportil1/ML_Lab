@@ -28,7 +28,7 @@ from .xml_null_export import (COMMENTS, encode_value, encoding_manifest,
                               collect_record_null_reasons, explain_row_nulls)
 from .xml_preview import preview_xml_tabularization
 from .xml_relational_export import (relationship_schema, extract_relational_source, main_metadata, RECORD_ID, PARENT_ID, REASONS)
-from .xml_collection_columns import register_collection_columns, align_collection_row
+from .xml_collection_columns import register_collection_columns, align_collection_row, normalize_count_columns
 from .xml_collection_column_lineage import build_xml_collection_column_lineage
 from .xml_similarity import compare_xml_collection
 from .xml_collection_provenance import (
@@ -138,11 +138,13 @@ def _extract(recipe: Mapping[str, Any], *, preview: bool, max_files: int | None,
                 max_child_rows=100 if preview else None,
                 max_output_rows=1000 if preview else None,
                 preserve_empty_elements=True, include_empty_leaf_fields=True,
+                declared_repeated_paths=entry['active_repeated_branches'],
+                include_occurrence_null_reasons=True,
             )
             if extracted.main_table is None or (not preview and (
                     extracted.main_table.truncated or any(t.truncated for t in extracted.child_tables))):
                 raise XmlCollectionExportError(f'{rel}: output exceeded C5 limits or was truncated; nothing published')
-            main_columns = extracted.main_table.columns
+            main_columns = normalize_count_columns(extracted.main_table.columns, current)
             source_rows = extracted.main_table.rows
             child_tables = extracted.child_tables
             source_warnings = extracted.warnings
@@ -216,7 +218,7 @@ def _extract(recipe: Mapping[str, Any], *, preview: bool, max_files: int | None,
         rel = row['__source_file']
         index = row['__source_row'] - 1
         conditions = source_conditions[rel][index] if one_row_per_record[rel] else None
-        explain_row_nulls(row, headers, source_id=rel, record_reasons=conditions,
+        explain_row_nulls(row, headers, source_id=rel, record_reasons={**(conditions or {}), **row.pop(REASONS, {})},
                           alignment=absence_by_field)
     for part in child.values():
         for row in part['rows']:

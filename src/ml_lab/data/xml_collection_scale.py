@@ -35,7 +35,7 @@ from .xml_collection_provenance import (
 from .xml_ingest import inspect_xml_structure
 from .xml_preview import preview_xml_tabularization
 from .xml_relational_export import (relationship_schema, extract_relational_source, main_metadata, RECORD_ID, PARENT_ID, REASONS)
-from .xml_collection_columns import register_collection_columns, align_collection_row
+from .xml_collection_columns import register_collection_columns, align_collection_row, normalize_count_columns
 from .xml_collection_column_lineage import build_xml_collection_column_lineage
 
 STATE_SCHEMA = 'ml-lab.xml-collection-scaled-state@1'
@@ -142,12 +142,14 @@ def _extract_part(path: Path, source: dict[str, Any], recipe: dict[str, Any], *,
             source['present_field_ids'], rules=_rules_for(source, recipe['rules']),
             max_rows=None, max_child_rows=None, max_output_rows=None,
             preserve_empty_elements=True, include_empty_leaf_fields=True,
+            declared_repeated_paths=source['active_repeated_branches'],
+            include_occurrence_null_reasons=True,
         )
         if extracted.main_table is None or extracted.main_table.truncated or any(t.truncated for t in extracted.child_tables):
             raise XmlCollectionExportError(f'{rel}: per-source extract was truncated; no partial rows are accepted')
         if max_child_rows_per_source is not None and any(len(table.rows) > max_child_rows_per_source for table in extracted.child_tables):
             raise XmlCollectionExportError(f'{rel}: child table exceeds per-source row limit')
-        source_columns, source_rows, source_children = (extracted.main_table.columns,
+        source_columns, source_rows, source_children = (normalize_count_columns(extracted.main_table.columns, recipe),
                                                        extracted.main_table.rows, extracted.child_tables)
         preview_signature, source_warnings = extracted.preview_signature, extracted.warnings
     else:
@@ -358,7 +360,8 @@ def _materialize_xml_collection_scaled_unlocked(
                             conditions = (part['null_record_reasons'][index - 1]
                                           if part['one_row_per_record'] else None)
                             explain_row_nulls(row, main_headers, source_id=rel,
-                                              record_reasons=conditions, alignment=alignment)
+                                              record_reasons={**(conditions or {}), **row.pop(REASONS, {})},
+                                              alignment=alignment)
                             _write_row(main_writer, row)
                         for table in part['children']:
                             info = children[table['name']]

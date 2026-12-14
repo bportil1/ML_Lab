@@ -188,13 +188,18 @@ def explain_row_nulls(row: dict[str, Any], column_identities: Mapping[str, tuple
         if name == COMMENTS:
             raise ValueError('Comments is a reserved XML collection metadata column')
         field_ids = identity[2]
-        reason = None
-        if len(field_ids) == 1:
-            fid = field_ids[0]
+        reasons = []
+        for fid in field_ids:
             field = alignment.get(fid, {})
-            reason = field.get('absence_reason_by_source', {}).get(source_id)
-            if reason is None and record_reasons is not None:
-                reason = record_reasons.get(fid)
+            # A concrete occurrence is more specific than source-level evidence
+            # (e.g. a missing element vs an attribute absent throughout a file).
+            reason = (record_reasons or {}).get(fid)
+            if reason is None:
+                reason = field.get('absence_reason_by_source', {}).get(source_id)
+            reasons.append(reason)
+        reason = reasons[0] if reasons and all(r == reasons[0] for r in reasons) else None
+        if identity[0] == 'count' and row.get(name) is not None:
+            continue  # An observed branch count is not a scalar field value.
         if reason in NULL_REASONS and not (identity[0] == "keep_nested"
                                            and isinstance(row.get(name), list)):
             # A nested collection is not a scalar null, even when every member
