@@ -7,9 +7,16 @@
   <div><p class="eyebrow">Data Lab · local derived dataset</p><h1>Matrix editor</h1>
     <p class="lede">{{ source.relative_path }} — Edit a draft, then save to a new dataset. The source is never overwritten.</p></div>
 </section>
+<details class="panel" id="matrix-profile-panel" data-profile-url="{{ profile_url }}" data-inspector-url="{{ url_for(request.blueprint + '.pah_shared_asset', asset='matrix_inspector.mjs') }}">
+  <summary>Inspect and group columns</summary>
+  <p class="muted">Exact full-source counts; suggested statistical types do not change the stored values. Grouping and selection are exploratory here; the proposed layout is not applied to the legacy draft editor or saved in this step.</p>
+  <button type="button" class="button secondary" id="matrix-profile-refresh">Refresh column profile</button>
+  <p id="matrix-profile-status" role="status" aria-live="polite">Open to load the complete source profile.</p>
+  <div id="matrix-profile-inspector"></div>
+</details>
 <section id="matrix-draft" class="matrix-workspace" data-rows-url="{{ rows_url }}"
   data-save-url="{{ save_url }}" data-shared-editor-url="{{ url_for(request.blueprint + '.pah_shared_asset', asset='matrix_editor.mjs') }}" data-dtypes='{{ source_dtypes|tojson }}' data-source-hash="{{ source.sha256 }}" data-row-count="{{ source.row_count }}">
   <div id="matrix-message" class="matrix-subtle" role="status" aria-live="polite">Loading shared matrix editor…</div>
 </section>
 {% endblock %}
-{% block scripts %}<script defer src="{{ url_for(request.blueprint + '.static', filename='ml_lab_matrix_editor.js') }}"></script>{% endblock %}
+{% block scripts %}<script defer src="{{ url_for(request.blueprint + '.static', filename='ml_lab_matrix_profile.js') }}"></script><script defer src="{{ url_for(request.blueprint + '.static', filename='ml_lab_matrix_editor.js') }}"></script>{% endblock %}

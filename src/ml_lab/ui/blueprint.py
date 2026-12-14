@@ -459,7 +459,7 @@ def create_ui_blueprint(
             except (ModuleNotFoundError, FileNotFoundError, OSError):
                 abort(404)
         else:
-            if asset not in {"matrix_editor.mjs", "matrix.css", "readonly_matrix.css"}:
+            if asset not in {"matrix_editor.mjs", "matrix_inspector.mjs", "matrix.css", "readonly_matrix.css"}:
                 abort(404)
             try:
                 from pah_shared import static_asset
@@ -471,7 +471,7 @@ def create_ui_blueprint(
         # unchanged URL can preserve an obsolete validator after offline
         # package updates. Never cache the opt-in graph engine; the Structured
         # Uncertainty page also uses its content hash as the import URL version.
-        if asset == "readonly_matrix.css":
+        if asset in {"readonly_matrix.css", "matrix_inspector.mjs", "matrix.css"}:
             headers = {"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"}
         elif asset in interactive:
             revision = hashlib.sha256(contents).hexdigest()[:20]
@@ -2237,8 +2237,26 @@ def create_ui_blueprint(
             source_dtypes=data.describe_dataset(path)["dtypes"],
             rows_url=url_for(request.blueprint + ".source_rows", token=token),
             save_url=url_for(request.blueprint + ".save_matrix_draft", token=token),
+            profile_url=url_for(request.blueprint + ".owned_matrix_profile", token=token, sha256=record.sha256),
             source_url=url_for(request.blueprint + ".source_view", token=token),
         )
+
+    @blueprint.get("/data/source/<token>/matrix/profile")
+    def owned_matrix_profile(token: str):
+        """Complete read-only profile; no client data or raw observations."""
+        path = verify_path(token)
+        if path.resolve() != path:
+            abort(404)
+        expected = request.args.get("sha256")
+        try:
+            result = data.profile_owned_matrix(path, expected_file_sha256=expected)
+        except data.MatrixSourceChanged as exc:
+            return jsonify({"error": str(exc)}), 409
+        except (OSError, ValueError, TypeError, KeyError, ImportError) as exc:
+            return jsonify({"error": str(exc)}), 400
+        response = jsonify(result)
+        response.headers["Cache-Control"] = "no-store"
+        return response
 
     @blueprint.route("/data/source/<token>/matrix/workbench", methods=["GET", "POST"])
     def owned_matrix_workbench(token: str):

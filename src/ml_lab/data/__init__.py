@@ -50,6 +50,7 @@ from .transform import apply_transformation, load_recipe, preview_transformation
 from .table import read_table_page
 from .matrix_edits import MatrixDraftError, commit_matrix_draft
 from .matrix_exchange import export_working_matrix, decode_working_matrix_export
+from .matrix_profile import profile_owned_matrix
 from .matrix_owner import MatrixSourceError, MatrixSourceChanged, resolve_matrix_source, preview_owned_matrix, resolve_selected_matrix
 from .types import (
     ColumnProfile,
@@ -84,6 +85,7 @@ __all__ = [
     "resolve_matrix_source",
     "resolve_selected_matrix",
     "preview_owned_matrix",
+    "profile_owned_matrix",
     "export_working_matrix",
     "decode_working_matrix_export",
     "ColumnProfile",
