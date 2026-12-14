@@ -30,6 +30,9 @@ class MatrixDraftError(ValueError):
 def _source_record(path: Path, expected_sha256: str):
     if path.is_symlink() or not path.is_file():
         raise MatrixDraftError("Source must be an existing regular file, not a symlink")
+    from .matrix_registration import has_matrix_manifest
+    if has_matrix_manifest(path):
+        raise MatrixDraftError("Use the universal matrix workbench for registered matrices")
     record = inspect_file(path)
     if (record.format != "delimited_text" or record.parse_status != "parsed"
             or record.malformed_row_count or not record.has_header

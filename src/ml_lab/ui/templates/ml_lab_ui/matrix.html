@@ -5,7 +5,7 @@
 <a class="back" href="{{ source_url }}">← Source table</a>
 <section class="workspace-head">
   <div><p class="eyebrow">Data Lab · local derived dataset</p><h1>{{ "Legacy matrix draft" if legacy else "Working matrix" }}</h1>
-    <p class="lede">{{ source.relative_path }} — {{ "Edit a draft, then save to a new dataset." if legacy else "Inspect, select, reorder and edit a working matrix. Derive a duration by explicitly selecting its start and end columns under Working transformations. Download the explicit extraction and its provenance together." }} The source is never overwritten.</p></div>
+    <p class="lede">{{ source.relative_path }} — {{ "Edit a draft, then save to a new dataset." if legacy else "Inspect, select, reorder and edit a working matrix. Derive a duration by explicitly selecting its start and end columns under Working transformations. Download the extraction with its provenance, or save it as a new project dataset." }} The source is never overwritten.</p></div>
 </section>
 {% if legacy %}
 <details class="panel" id="matrix-profile-panel" data-profile-url="{{ profile_url }}" data-inspector-url="{{ url_for(request.blueprint + '.pah_shared_asset', asset='matrix_inspector.mjs') }}">
@@ -21,10 +21,10 @@
 </section>
 {% else %}
 <section id="matrix-working" class="matrix-workspace" data-workbench-url="{{ workbench_url }}"
-  data-finalize-url="{{ finalize_url }}" data-shared-workbench-url="{{ url_for(request.blueprint + '.pah_shared_asset', asset='matrix_workbench.mjs') }}">
+  data-finalize-url="{{ finalize_url }}" data-register-url="{{ register_url }}" data-shared-workbench-url="{{ url_for(request.blueprint + '.pah_shared_asset', asset='matrix_workbench.mjs') }}">
   <p role="status">Loading shared working matrix…</p>
 </section>
-<p class="muted">Project-local registration of this working matrix is pending. For the existing cell-edit-only save workflow, <a href="?legacy=1">open the legacy draft editor</a> (separate draft).</p>
+<p class="muted">Saving publishes a new dataset in the project. Existing source files are not modified. A saved dataset can be selected again if activation is unavailable.</p>
 {% endif %}
 {% endblock %}
 {% block scripts %}{% if legacy %}<script defer src="{{ url_for(request.blueprint + '.static', filename='ml_lab_matrix_profile.js') }}"></script><script defer src="{{ url_for(request.blueprint + '.static', filename='ml_lab_matrix_editor.js') }}"></script>{% else %}<script defer src="{{ url_for(request.blueprint + '.static', filename='ml_lab_matrix_working.js') }}"></script>{% endif %}{% endblock %}

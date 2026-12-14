@@ -28,6 +28,10 @@ def automatic_predictor_metadata(path: str | Path) -> frozenset[str]:
     Call only after dataset verification. Ordinary tables may legitimately have
     columns with these same names; never classify them by spelling alone.
     """
+    from ml_lab.data.matrix_registration import has_matrix_manifest, read_registered_matrix
+    if has_matrix_manifest(path):
+        decoded, manifest, _ = read_registered_matrix(path)
+        return frozenset(c['title'] for c in decoded['columns'] if c['id'] in manifest.get('predictor_metadata_ids', []))
     from ml_lab.data.xml_null_export import is_null_aware_collection_main
     from ml_lab.data.xml_relational_export import main_metadata
     if not is_null_aware_collection_main(path):
@@ -190,6 +194,13 @@ def describe_selection(
     if manifest.exists() or manifest.is_symlink():
         companion, companion_relative = _project_file(store, manifest)
         selection['collection_manifest'] = {'path': companion_relative, 'sha256': _digest(companion)}
+    from ml_lab.data.matrix_registration import has_matrix_manifest, matrix_manifest_path, read_registered_matrix
+    if has_matrix_manifest(absolute):
+        companion, relative_manifest = _project_file(store, matrix_manifest_path(absolute))
+        _, matrix_manifest, manifest_digest = read_registered_matrix(absolute)
+        if matrix_manifest['sha256'] != original_sha or _digest(companion) != manifest_digest:
+            raise DatasetSelectionError('Matrix manifest changed during selection')
+        selection['matrix_manifest'] = {'path': relative_manifest, 'sha256': manifest_digest}
     return selection
 
 

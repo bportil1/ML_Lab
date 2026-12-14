@@ -2229,15 +2229,18 @@ def create_ui_blueprint(
     def matrix_editor(token: str):
         path = verify_path(token)
         record = data.inspect_file(path)
+        from ml_lab.data.matrix_registration import has_matrix_manifest
+        legacy = request.args.get("legacy") == "1" and not has_matrix_manifest(path)
         if (record.format != "delimited_text" or record.parse_status != "parsed"
                 or record.malformed_row_count or not record.has_header):
             abort(400)
         return render_template(
             "ml_lab_ui/matrix.html", version=__version__, source=record.to_record(),
-            legacy=request.args.get("legacy") == "1",
-            source_dtypes=(data.describe_dataset(path)["dtypes"] if request.args.get("legacy") == "1" else []),
+            legacy=legacy,
+            source_dtypes=(data.describe_dataset(path)["dtypes"] if legacy else []),
             workbench_url=url_for(request.blueprint + ".owned_matrix_workbench", token=token, sha256=record.sha256),
             finalize_url=url_for(request.blueprint + ".owned_matrix_finalize", token=token),
+            register_url=url_for(request.blueprint + ".owned_matrix_register", token=token),
             rows_url=url_for(request.blueprint + ".source_rows", token=token),
             save_url=url_for(request.blueprint + ".save_matrix_draft", token=token),
             profile_url=url_for(request.blueprint + ".owned_matrix_profile", token=token, sha256=record.sha256),
@@ -2297,6 +2300,32 @@ def create_ui_blueprint(
         response = jsonify(result)
         response.headers["Cache-Control"] = "no-store"
         return response
+
+    @blueprint.post("/data/source/<token>/matrix/register")
+    def owned_matrix_register(token: str):
+        path = verify_path(token)
+        if path.resolve() != path:
+            abort(404)
+        generation = _generation_before_materialization()
+        try:
+            result = data.register_owned_matrix(path, request.get_json(silent=True),
+                                                project_root=project_root, output_root=derived_output_root)
+        except data.MatrixSourceChanged as exc:
+            return jsonify({"error": str(exc)}), 409
+        except (OSError, ValueError, TypeError, KeyError, ImportError) as exc:
+            return jsonify({"error": str(exc)}), 400
+        # Publication is complete; a concurrent selection must not destroy the
+        # result or replace the newer active dataset. Return explicit links.
+        activated, reason = _activate_materialized_dataset(result["path"], generation)
+        result.update(workbench_activated=activated, workbench_activation_error=reason,
+                      source_url=source_url(result["path"]), provenance_url=provenance_url(result["path"]),
+                      experiment_url=experiment_dataset_url(result["path"]),
+                      workbench_dataset_url=workbench_dataset_url(result["path"]),
+                      workbench_feature_url=(url_for(request.blueprint + ".workbench_feature_profiling")
+                                             if activated else None))
+        response = jsonify(result)
+        response.headers["Cache-Control"] = "no-store"
+        return response, 201
 
     @blueprint.post("/data/source/<token>/matrix/save")
     def save_matrix_draft(token: str):

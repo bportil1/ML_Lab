@@ -94,6 +94,9 @@ def _read_frame(path: Path) -> tuple[pd.DataFrame, Any]:
         raise ValueError(f"unsupported provenance dataset: {path}")
     if record.parse_status == "failed" or record.encoding is None or record.delimiter is None:
         raise ValueError(f"dataset could not be parsed: {record.error or path}")
+    from .matrix_registration import has_matrix_manifest, registered_matrix_frame
+    if has_matrix_manifest(path):
+        return registered_matrix_frame(path), record
     from .xml_null_export import is_null_aware_collection_main, read_null_aware_collection_frame
     if is_null_aware_collection_main(path):
         return read_null_aware_collection_frame(path), record
@@ -210,10 +213,14 @@ def persist_transformation_provenance(
     manifest_path: str | Path | None = None,
     warnings: Iterable[str] = (),
     created_at: str | None = None,
+    published_path: str | Path | None = None,
 ) -> dict[str, Any]:
     """Persist an authoritative ML Lab transformation event beside a derived dataset."""
     source = describe_dataset(source_path)
     derived = describe_dataset(derived_path)
+    # Optional final location for an owner-staged directory publication.
+    if published_path is not None:
+        derived["path"] = str(Path(published_path).expanduser().absolute())
     recipe_snapshot = json.loads(json.dumps(dict(recipe), default=str))
     operation_records = [json.loads(json.dumps(dict(item), default=str)) for item in operations]
     recipe_sha = _json_sha256(recipe_snapshot)

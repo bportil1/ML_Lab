@@ -119,6 +119,9 @@ def _read_frame(path: str | Path, *, allow_malformed_rows: bool = False) -> tupl
             f"source contains {record.malformed_row_count} malformed row(s); "
             "repair them first or set allow_malformed_rows=true explicitly"
         )
+    from .matrix_registration import has_matrix_manifest
+    if has_matrix_manifest(source):
+        raise ValueError('Use the universal matrix workbench for registered matrices; general transformation publication is not yet matrix-aware')
     from .xml_null_export import is_null_aware_collection_main, read_null_aware_collection_frame
     if is_null_aware_collection_main(source):
         return read_null_aware_collection_frame(source), record

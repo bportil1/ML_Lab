@@ -58,7 +58,7 @@ def install_workbench_routes(
             raise WorkbenchConflict("The active dataset changed during export; use the selection link to choose this output")
         selected = describe_selection(store, path)
         active = current.get("active_dataset")
-        if active and active.get("collection_manifest") == selected.get("collection_manifest") and all(active[key] == selected[key] for key in
+        if active and active.get("collection_manifest") == selected.get("collection_manifest") and active.get("matrix_manifest") == selected.get("matrix_manifest") and all(active[key] == selected[key] for key in
                           ("path", "dataset_id", "sha256", "provenance", "column_names")):
             # Preserve an intentionally customized feature/target selection
             # when the output identity and provenance have not changed.

@@ -80,6 +80,8 @@ def read_table_page(
     if xml_null_aware:
         # Verify the artifact and its encoding manifest before interpreting tokens.
         verify_null_aware_collection_table(record.path)
+    from .matrix_registration import has_matrix_manifest, read_registered_matrix
+    matrix = read_registered_matrix(record.path)[0] if has_matrix_manifest(record.path) else None
     columns = tuple(record.columns)
     if sort_column is not None and sort_column not in columns:
         raise ValueError(f"unknown sort column: {sort_column}")
@@ -97,28 +99,33 @@ def read_table_page(
     start = (page - 1) * page_size if page_size is not None else 0
     stop = start + page_size if page_size is not None else None
 
-    with Path(record.path).open("r", encoding=record.encoding, newline="", errors="strict") as handle:
-        reader = csv.reader(handle, delimiter=record.delimiter, quotechar='"', doublequote=True, strict=True)
-        if record.has_header:
-            try:
-                next(reader)
-            except StopIteration:
-                pass
-        for row in reader:
-            if len(row) != expected_width:
-                skipped_malformed += 1
-                continue
-            valid_count += 1
-            if xml_null_aware:
-                row = [raw if columns[index] == 'Comments' else decode_value(raw)
-                       for index, raw in enumerate(row)]
-            if not _matches(row, search=search.strip(), filters=active_filters, columns=columns):
-                continue
-            if all_matching is not None:
-                all_matching.append(list(row))
-            elif matched_count >= start and (stop is None or matched_count < stop):
-                page_rows.append(list(row))
-            matched_count += 1
+    def source_rows():
+        if matrix is not None:
+            for item in matrix['rows']:
+                yield [None if item['values'].get(c['id']) is None else str(item['values'][c['id']])
+                       for c in matrix['columns']]
+            return
+        with Path(record.path).open("r", encoding=record.encoding, newline="", errors="strict") as handle:
+            reader = csv.reader(handle, delimiter=record.delimiter, quotechar='"', doublequote=True, strict=True)
+            if record.has_header:
+                next(reader, None)
+            yield from reader
+
+    for row in source_rows():
+        if len(row) != expected_width:
+            skipped_malformed += 1
+            continue
+        valid_count += 1
+        if xml_null_aware:
+            row = [raw if columns[index] == 'Comments' else decode_value(raw)
+                   for index, raw in enumerate(row)]
+        if not _matches(row, search=search.strip(), filters=active_filters, columns=columns):
+            continue
+        if all_matching is not None:
+            all_matching.append(list(row))
+        elif matched_count >= start and (stop is None or matched_count < stop):
+            page_rows.append(list(row))
+        matched_count += 1
 
     if all_matching is not None:
         if sort_column is not None:

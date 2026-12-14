@@ -368,6 +368,21 @@ def inspect_file(path: str | Path, *, root: str | Path | None = None, preview_ro
     base = Path(root).expanduser() if root is not None else candidate.parent
     suffix = candidate.suffix.lower()
     if suffix in {".csv", ".tsv"}:
+        from .matrix_registration import has_matrix_manifest, read_registered_matrix
+        try:
+            if has_matrix_manifest(candidate):
+                decoded, manifest, _ = read_registered_matrix(candidate)
+                names = tuple(c['title'] for c in decoded['columns'])
+                return DataFileRecord(path=str(candidate.resolve()), relative_path=str(candidate.relative_to(base)),
+                                      size_bytes=candidate.stat().st_size, sha256=manifest['sha256'], suffix=suffix,
+                                      format='delimited_text', supported=True, parse_status='parsed', encoding='utf-8',
+                                      delimiter=',' if suffix == '.csv' else '\t', has_header=True,
+                                      row_count=len(decoded['rows']), column_count=len(names), columns=names)
+        except (OSError, ValueError, TypeError, KeyError, ImportError) as exc:
+            return DataFileRecord(path=str(candidate.resolve()), relative_path=str(candidate.relative_to(base)),
+                                  size_bytes=candidate.stat().st_size, sha256=_sha256(candidate), suffix=suffix,
+                                  format='delimited_text', supported=True, parse_status='failed',
+                                  tabular_ready=False, error=f'Matrix manifest: {exc}')
         return _inspect_delimited(candidate, base, preview_rows=preview_rows)
     if suffix == ".xml":
         return _inspect_xml(candidate, base)

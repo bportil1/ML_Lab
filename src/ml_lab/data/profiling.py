@@ -87,6 +87,13 @@ def _load_frame(record: Any, *, max_rows: int | None, random_state: int) -> tupl
         raise ValueError(f"unsupported profile source: {record.path}")
     if record.column_count is None or record.encoding is None or record.delimiter is None:
         raise ValueError(f"source could not be structurally parsed: {record.path}")
+    from .matrix_registration import has_matrix_manifest, registered_matrix_frame
+    if has_matrix_manifest(record.path):
+        frame = registered_matrix_frame(record.path)
+        count = len(frame)
+        if max_rows and max_rows < count:
+            frame = frame.sample(n=max_rows, random_state=random_state).reset_index(drop=True)
+        return frame, count, 0
     from .xml_null_export import is_null_aware_collection_main, decode_value
     xml_null_aware = is_null_aware_collection_main(record.path)
     if xml_null_aware:

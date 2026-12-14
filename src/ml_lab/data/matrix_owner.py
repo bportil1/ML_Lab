@@ -63,6 +63,26 @@ def resolve_matrix_source(path: str | Path, *, expected_source: dict | None = No
     if selected.is_symlink():
         raise MatrixSourceError('Matrix source must not be a symlink')
     source = selected.resolve()
+    from .matrix_registration import has_matrix_manifest, read_registered_matrix
+    if has_matrix_manifest(source):
+        if collection_manifest is not None or source.with_suffix(source.suffix + '.collection.json').exists():
+            raise MatrixSourceError('Conflicting matrix and collection manifests')
+        try:
+            decoded, manifest, manifest_sha = read_registered_matrix(source)
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            raise MatrixSourceChanged('Registered matrix is unavailable or changed') from exc
+        artifact_id = 'matrix-file:sha256:' + _sha(str(source).encode('utf-8'))
+        identity = {'owner': 'ml_lab', 'artifact_id': artifact_id,
+                    'revision': 'sha256:' + _sha((artifact_id + manifest['sha256'] + manifest_sha).encode()),
+                    'file_sha256': manifest['sha256'], 'collection_manifest_sha256': None,
+                    'matrix_manifest_sha256': manifest_sha, 'has_header': True}
+        if expected_source is not None and expected_source != identity:
+            raise MatrixSourceChanged('Registered matrix revision changed; reopen workbench')
+        return validate({'schema_version': '1.0', 'data_scope': 'complete', 'source': identity,
+                         'columns': decoded['columns'], 'rows': decoded['rows'],
+                         'capabilities': {'edit': False, 'select': True, 'export': True, 'transform': True}})
+    if expected_source is not None and expected_source.get('matrix_manifest_sha256'):
+        raise MatrixSourceChanged('Registered matrix manifest is missing')
     raw = _regular_bytes(source)
     byte_sha = _sha(raw)
     if expected_source is not None and (not isinstance(expected_source, dict) or
@@ -208,6 +228,9 @@ def resolve_selected_matrix(store, selection: dict, *, expected_source: dict | N
         raise MatrixSourceChanged('Selected dataset is stale or unavailable; reselect in Data') from exc
     snapshot = resolve_matrix_source(path, expected_source=expected_source)
     pin = verified.get('collection_manifest')
+    matrix_pin = verified.get('matrix_manifest')
+    if matrix_pin and snapshot['source'].get('matrix_manifest_sha256') != matrix_pin['sha256']:
+        raise MatrixSourceChanged('Selected matrix manifest changed')
     if (snapshot['source']['file_sha256'] != verified['sha256'] or
             (pin and snapshot['source']['collection_manifest_sha256'] != pin['sha256'])):
         raise MatrixSourceChanged('Selected dataset or collection manifest changed')
