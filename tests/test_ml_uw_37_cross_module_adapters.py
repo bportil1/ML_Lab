@@ -96,7 +96,8 @@ def test_registry_is_opt_in_and_original_registry_unchanged():
     assert {'hierarchy_handoff', 'pypique_graph', 'pypique_backing',
             'pypique_graph_directed', 'pypique_graph_undirected',
             'shared_graph'} <= set(first.names)
-    assert set(KINDS) == {'structured', *first.names}
+    # The JSON UI has a native XML collection path; ZIP adapters are explicit CLI/API inputs.
+    assert set(KINDS) == {'structured', 'xml_collection', *(name for name in first.names if not name.startswith('analysis_export:'))}
 
 
 def test_ast_handoff_tree_preserves_spans_ordinals_and_provenance():

@@ -37,6 +37,12 @@ def _parser() -> argparse.ArgumentParser:
     data_inspect.add_argument("--preview-rows", type=int, default=20, help="Rows sampled for structural detection")
     data_inspect.add_argument("--output", default="analysis/data/inventory.json", help="Inventory JSON destination")
 
+    analysis_import = data_sub.add_parser("import-analysis", help="Verify and import a local structured analytical ZIP")
+    analysis_import.add_argument("archive", help="Explicit local Code Analyzer structured export ZIP")
+    analysis_import.add_argument("--output", required=True, help="New local output directory (must not exist)")
+    analysis_import.add_argument("--lens", action="append", choices=["system", "ast_graph_view", "source_sequence_view", "graph_view", "control_flow_view"], help="Repeat to select graph projections; defaults to all available lenses")
+    analysis_import.add_argument("--allow-historical", action="store_true", help="Explicitly accept a historical or partial export")
+
     xml_inventory = data_sub.add_parser("xml-collection-inventory", help="Safely inventory a directory of XML sources")
     xml_inventory.add_argument("directory", help="Local directory containing XML sources")
     xml_inventory.add_argument("--recursive", action=argparse.BooleanOptionalAction, default=True)
@@ -262,6 +268,17 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.command == "data":
+        if args.data_command == "import-analysis":
+            from ml_lab.structured.adapters import AnalysisExport
+            from ml_lab.structured import StructuredContractError
+            try:
+                package = AnalysisExport.load(args.archive, allow_historical=args.allow_historical)
+                receipt = package.export_to(args.output, lenses=args.lens)
+            except (StructuredContractError, OSError) as exc:
+                print("Analysis import rejected: " + str(exc))
+                return 2
+            print(json.dumps(receipt, indent=2))
+            return 0
         if args.data_command == "xml-collection-inventory":
             inventory = data.inventory_xml_collection(
                 args.directory,

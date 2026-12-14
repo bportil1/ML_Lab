@@ -272,3 +272,55 @@ Keep raw inputs, explicit recipes, experiment revisions, and original observatio
 | **PAH** | Optional orchestrator for launching and coordinating independent applications, including ML_Lab. |
 
 **Document author: Bryan Portillo. ML_Lab software development and research integration: Bryan Portillo.** This guide distinguishes established ML methods and adapted ideas from earlier research implementations from the ML_Lab application interfaces and workflows described here. Scientific results and their reproducibility remain dependent on documented inputs, assumptions, and execution environment.
+
+### Importing portable Code Analyzer analysis exports
+
+Code Analyzer GS-22 produces a `code-analyzer.structured-export@1` ZIP. Import
+an explicitly selected local file into a new directory inside your ML_Lab
+project (create the parent directory first):
+
+```bash
+ml-lab data import-analysis /path/to/code-analysis-export.zip --output /path/to/project/analysis/code_analysis_import
+```
+
+The importer verifies member checksums, record counts, snapshot/revision seals,
+graph endpoints and derived tables against the retained snapshot. No Code
+Analyzer installation, parser execution, producer database access, network
+access or arbitrary ZIP member extraction is required. Integrity checks do not
+establish producer authenticity or current source freshness.
+
+Open `file_metrics.csv` or `graph_metrics.csv` in Data Lab. Keep `source_id`,
+`language`, `file_status`, and (for graph metrics) `lens` as metadata unless
+explicitly choosing an appropriate encoding. Blank numeric cells indicate
+unavailable metrics, not zero. These descriptive units do not establish
+independent observations or a prediction target.
+
+In Structured Uncertainty, open a generated `*.structured.json` as a validated
+StructuredObject. The AST is a validated tree/forest; control flow, source
+sequence, file overview and candidate relationship graphs are separate lenses.
+No graph node is inferred to be an observation. Original graph records and
+evidence mappings are attached to each node/edge. The original retained ZIP
+preserves all native parser artifacts and source text. This is a CLI import,
+not a direct ZIP upload workflow in the UI.
+
+By default all available nonempty graph lenses are converted. Repeat `--lens`
+(e.g. `--lens ast_graph_view --lens system`) to select a subset. Empty and
+unselected lenses are reported in `import_receipt.json`; no synthetic nodes
+are added. Historical or partial archives require `--allow-historical`.
+The output includes the exact private original ZIP and a receipt linking every
+output to its archive and analysis revision. The output directory must not
+exist. Store outputs outside tracked source folders: the ZIP contains source text.
+
+```python
+from ml_lab.structured.adapters import AnalysisExport, cross_module_adapters
+
+package = AnalysisExport.load("code-analysis-export.zip")
+frame = package.metric_frame()  # nullable integer metrics; metadata kept as strings
+ast = cross_module_adapters().adapt("analysis_export:ast_graph_view", package).object
+for relationship in package.records("relationships.jsonl"):
+    pass  # inspect all retained targets and candidate statuses
+```
+
+Candidate or syntactic relationships are not verified semantic, causal,
+probabilistic or runtime execution links. The package and projections are
+loaded in memory, subject to available memory and intrinsic format limits.

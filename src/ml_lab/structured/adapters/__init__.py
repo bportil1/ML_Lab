@@ -4,6 +4,7 @@ from .json_data import JSONAdapter
 from .graph import GraphAdapter, GRAPH_SCHEMA
 from .xml_structure import XMLStructureAdapter, XML_SCHEMA
 from .ast_handoff import HierarchyHandoffAdapter, AST_HANDOFF_SCHEMA
+from .analysis_export import AnalysisExport, AnalysisExportGraphAdapter, LENSES as ANALYSIS_EXPORT_LENSES
 from .cross_module import (
     PyPIQUEConcludedAdapter, SharedGraphProjectionAdapter,
     PYPIQUE_SCHEMA, SHARED_GRAPH_SCHEMA,
@@ -31,6 +32,8 @@ def cross_module_adapters() -> AdapterRegistry:
     registry.register('pypique_graph_undirected', PyPIQUEConcludedAdapter(edge_filter='undirected'))
     registry.register('pypique_backing', PyPIQUEConcludedAdapter(graph_part='learned_probabilistic_backing'))
     registry.register('shared_graph', SharedGraphProjectionAdapter())
+    for lens in ('system', *ANALYSIS_EXPORT_LENSES):
+        registry.register('analysis_export:' + lens, AnalysisExportGraphAdapter(lens))
     return registry
 
 
@@ -38,4 +41,5 @@ __all__ = ['AdaptationResult', 'AdapterRegistry', 'SourceAdapter',
            'JSONAdapter', 'XMLStructureAdapter', 'GraphAdapter',
            'XML_SCHEMA', 'GRAPH_SCHEMA', 'default_adapters', 'cross_module_adapters',
            'HierarchyHandoffAdapter', 'AST_HANDOFF_SCHEMA', 'PyPIQUEConcludedAdapter',
-           'SharedGraphProjectionAdapter', 'PYPIQUE_SCHEMA', 'SHARED_GRAPH_SCHEMA']
+           'SharedGraphProjectionAdapter', 'PYPIQUE_SCHEMA', 'SHARED_GRAPH_SCHEMA',
+           'AnalysisExport', 'AnalysisExportGraphAdapter']
