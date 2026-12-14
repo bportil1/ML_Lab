@@ -23,6 +23,16 @@ def _forbids_numeric(spec):
             (semantic == 'binary' and spec.get('kind') in ('integer', 'number', 'boolean')))
 
 
+def _numeric_series(series, *, matrix_column):
+    """Do not silently turn an observed value into missing model input."""
+    import pandas as pd
+    converted = pd.to_numeric(series, errors='raise')
+    if matrix_column and (series.notna() & converted.isna()).any():
+        raise ValueError(f'Matrix column {series.name!r} contains observed values that convert to missing; '
+                         'explicitly resolve those values in the working matrix before numerical modeling')
+    return converted
+
+
 def numeric_model_columns(frame, columns: Sequence[str]):
     """Explicit numeric model selection; never reinterpret a declared category.
 
@@ -30,7 +40,6 @@ def numeric_model_columns(frame, columns: Sequence[str]):
     conversion is a model input operation, not an edit of the source matrix.
     Existing callers still enforce their own finite/missing-value policy.
     """
-    import pandas as pd
     from .matrix_profile import _suggest
     for name in columns:
         spec = frame.attrs.get('matrix_columns', {}).get(name, {})
@@ -40,7 +49,9 @@ def numeric_model_columns(frame, columns: Sequence[str]):
         if (spec.get('kind') == 'text' and spec.get('statistical_type', 'unspecified') == 'unspecified'
                 and _suggest(name, frame[name].dropna().tolist())['statistical_type'] == 'identifier'):
             raise ValueError(f'Matrix column {name!r} appears identifier-like; explicitly encode a numeric feature first')
-    return frame.loc[:, list(columns)].apply(pd.to_numeric, errors='raise')
+    specs = frame.attrs.get('matrix_columns', {})
+    return frame.loc[:, list(columns)].apply(
+        lambda series: _numeric_series(series, matrix_column=series.name in specs))
 
 
 def read_model_table(path, *, preserve_columns: Sequence[str] = (), require_numeric_features: bool = False):
@@ -75,7 +86,7 @@ def read_model_table(path, *, preserve_columns: Sequence[str] = (), require_nume
         if declared == 'unspecified' and spec['kind'] == 'text':
             numeric = _suggest(name, values)['statistical_type'] in NUMERIC_TYPES and '' not in values
         if numeric:
-            result[name] = pd.to_numeric(result[name], errors='raise')
+            result[name] = _numeric_series(result[name], matrix_column=True)
     if require_numeric_features:
         for name in result.columns:
             if name not in keep and not pd.api.types.is_numeric_dtype(result[name]):
