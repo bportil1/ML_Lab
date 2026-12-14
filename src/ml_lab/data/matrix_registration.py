@@ -35,17 +35,17 @@ def _bytes(path):
     return path.read_bytes()
 
 
-def _recorded_manifest_hash(path):
+def _provenance_bytes(path):
     sidecar = Path(str(path) + '.provenance.json')
     if not sidecar.exists() and not sidecar.is_symlink():
         return None
-    # Ordinary Data Lab events and collection events are not matrix markers.
-    try:
-        event = json.loads(_bytes(sidecar))
-    except (OSError, ValueError, TypeError):
-        if matrix_manifest_path(path).exists():
-            raise
-        return None  # Ordinary lineage is independently validated by its owner.
+    return _bytes(sidecar)
+
+
+def _manifest_hash_from_event(raw):
+    if raw is None:
+        return None
+    event = json.loads(raw)
     if not isinstance(event, dict):
         return None
     recipe = event.get('recipe')
@@ -60,13 +60,26 @@ def _recorded_manifest_hash(path):
     return None
 
 
+def _recorded_manifest_hash(path):
+    try:
+        raw = _provenance_bytes(path)
+        if raw is not None:
+            json.loads(raw)
+    except (OSError, ValueError, TypeError):
+        if matrix_manifest_path(path).exists():
+            raise
+        return None  # Ordinary lineage is independently validated by its owner.
+    # A recognizable but damaged matrix recipe must not fall back to plain CSV.
+    return _manifest_hash_from_event(raw)
+
+
 def has_matrix_manifest(path):
     sidecar = matrix_manifest_path(path)
     return sidecar.exists() or sidecar.is_symlink() or _recorded_manifest_hash(path) is not None
 
 
-def read_registered_matrix(path):
-    """Verify the explicit format and reconstruct all scalar values and IDs."""
+def read_registered_matrix_binding(path):
+    """Verify the table, manifest and optional lineage as one captured binding."""
     path = Path(path)
     sidecar = matrix_manifest_path(path)
     collection = path.with_suffix(path.suffix + '.collection.json')
@@ -74,7 +87,8 @@ def read_registered_matrix(path):
         raise ValueError('Conflicting matrix and collection manifests')
     raw, metadata = _bytes(path), _bytes(sidecar)
     digest = _sha(metadata)
-    recorded = _recorded_manifest_hash(path)
+    lineage = _provenance_bytes(path)
+    recorded = _manifest_hash_from_event(lineage)
     if recorded is not None and recorded != digest:
         raise ValueError('Registered matrix manifest checksum mismatch')
     manifest = json.loads(metadata)
@@ -86,8 +100,16 @@ def read_registered_matrix(path):
             or len(set(metadata_ids)) != len(metadata_ids)
             or not set(metadata_ids) <= {c['id'] for c in decoded['columns']}):
         raise ValueError('Invalid matrix metadata column identities')
-    if _bytes(path) != raw or _bytes(sidecar) != metadata:
+    if (_bytes(path) != raw or _bytes(sidecar) != metadata
+            or _provenance_bytes(path) != lineage
+            or collection.exists() or collection.is_symlink()):
         raise ValueError('Registered matrix changed during resolution')
+    return decoded, manifest, digest, None if lineage is None else _sha(lineage)
+
+
+def read_registered_matrix(path):
+    """Verify the explicit format and reconstruct all scalar values and IDs."""
+    decoded, manifest, digest, _ = read_registered_matrix_binding(path)
     return decoded, manifest, digest
 
 
