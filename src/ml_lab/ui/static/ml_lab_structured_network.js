@@ -1,6 +1,6 @@
 /* Whole-network empirical information controller; scientific analysis is owned
  * by ML_Lab, presentation by the installed PAH_Shared matrix and graph engines.
- * All results are ephemeral and source SHA-bound. Never infer structural,
+ * Live and saved results are source SHA-bound. Never infer structural,
  * probabilistic, causal, or propagation edges from empirical MI/CMI.
  */
 (() => {
@@ -60,6 +60,7 @@
     el('inspector').textContent = 'Select a graph node, link or matrix cell.';
     pairLookup.clear(); nodeLookup.clear();
     result = null; action('export').disabled = true;
+    el('publication')?.replaceChildren();
   }
   function pretty(value) { return JSON.stringify(value, null, 2); }
   function inspect(kind, id) {
@@ -175,7 +176,8 @@
       const response = await fetch(panel.dataset.networkUrl, {
         method:'POST', credentials:'same-origin', cache:'no-store',
         headers:{'Content-Type':'application/json', 'Accept':'application/json',
-                 'X-ML-Lab-Network':'explicit-analysis'},
+                 'X-ML-Lab-Network':'explicit-analysis',
+                 ...(el('publish')?.checked ? {'X-ML-Lab-Publish':'explicit-analysis-publication'} : {})},
         body:JSON.stringify(payload),
       });
       const data = await response.json();
@@ -183,32 +185,42 @@
       if (!response.ok) throw new Error(data.error || `Network analysis failed (${response.status})`);
       if (data.source_revision !== sourceRevision || data.view.source_revision !== sourceRevision)
         throw new Error('Source changed while computing the network; reopen the file.');
-      result = data;
-      pairLookup = new Map(data.report.pairs.map(x => [x.id, x]));
-      nodeLookup = new Map(data.report.nodes.map(x => [x.id, x]));
-      el('results').hidden = false;
-      el('summary').textContent = `${data.report.support.total_variables} variables · ${data.report.support.pairs_requested} pairs attempted · ${data.report.support.pairs_measured} measured · ${data.report.support.aligned_rows} aligned rows · ${data.report.metric} · source ${data.report.source_digest.slice(0, 24)}…`;
-      const joint = data.report.joint_dependency;
-      el('summary').textContent += joint.status === 'ok'
-        ? ` · full-joint H=${joint.joint_entropy_bits.toFixed(3)} bits · total correlation=${joint.total_correlation_bits.toFixed(3)} bits (n=${joint.support})`
-        : ` · full-joint dependency unavailable (${joint.reason})`;
-      el('metadata').textContent = pretty({estimator:data.report.estimator,
-        conditioning:data.report.conditioning, joint_dependency:data.report.joint_dependency,
-        support:data.report.support,
-        limitations:data.report.limitations, source_digest:data.report.source_digest});
-      action('export').disabled = false;
-      try {
-        if (!matrixModule) matrixModule = await import(panel.dataset.sharedMatrixUrl);
-        if (token !== epoch) return;
-        renderMatrix();
-        status('Information matrix ready. Every attempted pair is preserved.');
-      } catch (error) {
-        if (token !== epoch) return;
-        status(`Shared read-only matrix unavailable: ${error.message}. The complete report is available for export; update PAH_Shared locally.`);
+      await showReport(data, token);
+      if (token !== epoch) return;
+      const publication = el('publication');
+      if (publication && data.publication_error) publication.textContent = `Report computed but publication failed: ${data.publication_error}`;
+      else if (publication && data.publication_url) {
+        const link = document.createElement('a'); link.href = data.publication_url;
+        link.textContent = 'Open saved information report'; publication.replaceChildren('Saved. ', link);
       }
-      if (!association || association.open) await openAssociation();
     } catch (error) { if (token === epoch) { reset(); status(`Network unavailable: ${error.message}`); } }
     finally { busy = false; action('compute').disabled = false; }
+  }
+  async function showReport(data, token) {
+    result = data;
+    pairLookup = new Map(data.report.pairs.map(x => [x.id, x]));
+    nodeLookup = new Map(data.report.nodes.map(x => [x.id, x]));
+    el('results').hidden = false;
+    el('summary').textContent = `${data.report.support.total_variables} variables · ${data.report.support.pairs_requested} pairs attempted · ${data.report.support.pairs_measured} measured · ${data.report.support.aligned_rows} aligned rows · ${data.report.metric} · source ${data.report.source_digest.slice(0, 24)}…`;
+    const joint = data.report.joint_dependency;
+    el('summary').textContent += joint.status === 'ok'
+      ? ` · full-joint H=${joint.joint_entropy_bits.toFixed(3)} bits · total correlation=${joint.total_correlation_bits.toFixed(3)} bits (n=${joint.support})`
+      : ` · full-joint dependency unavailable (${joint.reason})`;
+    el('metadata').textContent = pretty({estimator:data.report.estimator,
+      conditioning:data.report.conditioning, joint_dependency:data.report.joint_dependency,
+      support:data.report.support,
+      limitations:data.report.limitations, source_digest:data.report.source_digest});
+    action('export').disabled = false;
+    try {
+      if (!matrixModule) matrixModule = await import(panel.dataset.sharedMatrixUrl);
+      if (token !== epoch) return;
+      renderMatrix();
+      status('Information matrix ready. Every attempted pair is preserved.');
+    } catch (error) {
+      if (token !== epoch) return;
+      status(`Shared read-only matrix unavailable: ${error.message}. The complete report is available for export; update PAH_Shared locally.`);
+    }
+    if (!association || association.open) await openAssociation();
   }
   // The matrix is the default analysis view. Mount the optional association
   // graph only when its disclosure is opened in the current view.
@@ -230,7 +242,12 @@
   for (const name of ['variables','conditioning','bins','missing','min-samples','min-stratum']) el(name)?.addEventListener('change',()=>{
     epoch++; reset(); status('Settings changed. Compute explicitly.');
   });
-  action('compute').addEventListener('click', compute);
+  action('compute')?.addEventListener('click', compute);
+  if (el('saved')) {
+    const token = ++epoch;
+    Promise.resolve().then(() => showReport(JSON.parse(el('saved').textContent), token))
+      .catch(error => { reset(); status(`Saved report unavailable: ${error.message}`); });
+  }
   el('threshold').addEventListener('change', renderGraph);
   action('fit').addEventListener('click', () => viewer?.fit());
   action('overview').addEventListener('click', () => viewer?.overview());

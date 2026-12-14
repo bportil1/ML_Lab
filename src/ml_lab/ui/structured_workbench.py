@@ -59,6 +59,14 @@ def _strict_json(text):
         raise StructuredContractError('invalid JSON: ' + str(exc)) from exc
 
 
+def _reject_analysis_input(payload):
+    from ml_lab.artifacts.analysis_publication import SCHEMA, NETWORK_PUBLICATION_SCHEMA, REPORT_SCHEMAS
+    from ml_lab.structured.network_information import SCHEMA as NETWORK_REPORT
+    if isinstance(payload, dict) and isinstance(payload.get('schema'), str) and payload['schema'] in (
+            {SCHEMA, NETWORK_PUBLICATION_SCHEMA, NETWORK_REPORT} | REPORT_SCHEMAS):
+        raise StructuredContractError('Saved analysis is a result, not an observation input. Open it in Internal Artifacts.')
+
+
 def read_source(root, path, kind, sha256=None, *, include_dataset=False):
     """Explicit project-relative artifact, no symlinks, no DB, SHA-pinned."""
     from .internal_artifact_selection import INTERNAL_XML_KIND, read_internal_xml
@@ -126,6 +134,7 @@ def read_source(root, path, kind, sha256=None, *, include_dataset=False):
             schema = parsed.get('schema') if isinstance(parsed, dict) else None
             if relative.endswith(('.csv.collection.json', '.tsv.collection.json')) and schema != 'ml-lab.xml-collection-materialization@1':
                 raise StructuredContractError('Invalid collection companion manifest; repair the publication in Data.')
+            _reject_analysis_input(parsed)
             if schema in (RELATIONAL_SCHEMA, RELATED_SCHEMA):
                 dataset = (HierarchicalDataset.from_dict(parsed) if schema == RELATIONAL_SCHEMA else
                            read_related_tables(root, parsed, descriptor_path=relative, descriptor_sha256=fingerprint,
@@ -214,6 +223,7 @@ def read_source(root, path, kind, sha256=None, *, include_dataset=False):
                 warnings.append("Legacy table-only manifest: no recorded producer provenance. Original hierarchy is not available.")
         else:
             payload = _strict_json(text)
+            _reject_analysis_input(payload)
             if isinstance(payload, dict) and payload.get('schema') == 'ml-lab.xml-collection-materialization@1':
                 raise StructuredContractError('This is an XML collection manifest: select Auto or XML collection manifest format.')
             outcome = cross_module_adapters().adapt(adapter, payload)

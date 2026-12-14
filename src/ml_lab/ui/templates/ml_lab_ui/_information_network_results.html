@@ -1,0 +1,24 @@
+  <div data-network-results hidden>
+    <p data-network-summary class="tiny muted"></p>
+    <h3>Full variable-by-variable information matrix <small>no display threshold applied</small></h3>
+    <p class="tiny muted">Diagonal entries show single-variable entropy H(X); off-diagonal entries show MI or CMI. A dash means insufficient data or unsupported conditioning. Matrix cells open their complete evidence record. Color intensity groups measured associations into four relative display bands; diagonal entropy has a distinct neutral fill.</p>
+    <div class="mlwb-network-matrix-scroll pah-readonly-matrix-scroll" role="region" aria-label="Complete information matrix scroll area" tabindex="0"><table class="pah-readonly-matrix" data-network-matrix data-mlwb-grid-passive="true" aria-label="Complete information matrix"></table></div>
+    <section class="mlwb-network-selection">
+        <h3>Selected variable or association</h3>
+        <p data-network-selection-status role="status" class="tiny muted"></p>
+        <button type="button" class="button secondary" data-network-action="clear">Clear selection</button>
+        <pre data-network-inspector class="mlwb-structured-json">Select a matrix cell, or a node or link in the optional association graph.</pre>
+        <p class="tiny muted">Edge values are empirical MI/CMI in bits, with per-pair support. No arrow represents an inferred direction.</p>
+      </section>
+    <details data-network-association-view>
+        <summary>Optional empirical association graph (not source topology)</summary>
+        <label>Graph display threshold (bits) <input data-network-threshold type="number" min="0" step="0.01" value="0.10"></label>
+        <div class="button-row" data-network-graph-controls hidden>
+          <button type="button" class="button secondary" data-network-action="fit">Fit</button>
+          <button type="button" class="button secondary" data-network-action="overview">Overview</button>
+        </div>
+        <p class="tiny muted">Graph exports describe the supplied threshold-filtered presentation, not the complete scientific report. Use Export complete report JSON above for every attempted pair and its provenance.</p>
+        <div data-network-surface class="mlwb-shared-graph-surface" aria-label="Observed-variable information graph"></div>
+      </details>
+    <details data-mlwb-disclosure="workbench_structured.details.15"><summary>Estimator limitations and provenance</summary><pre data-network-metadata class="mlwb-structured-json"></pre></details>
+  </div>

@@ -1,7 +1,7 @@
 """IAW-07: project-bound, read-only internal publication browser."""
 from pathlib import Path
 
-from flask import Blueprint, render_template, request, make_response
+from flask import Blueprint, render_template, request, make_response, jsonify
 
 from ml_lab.artifacts import (inspect_artifact_lifecycle, resolve_internal_artifact,
                               resolve_xml_collection_hia_bridge)
@@ -10,7 +10,7 @@ from ml_lab.artifacts import (inspect_artifact_lifecycle, resolve_internal_artif
 def install_artifact_routes(blueprint: Blueprint, *, project_root: Path) -> None:
     @blueprint.get('/workbench/artifacts')
     def workbench_artifacts():
-        report = selected = structure = analysis = lifecycle = None
+        report = selected = structure = analysis = lifecycle = saved_network = None
         error = None
         status = 200
         path = request.args.get('primary_path')
@@ -34,10 +34,20 @@ def install_artifact_routes(blueprint: Blueprint, *, project_root: Path) -> None
                     checked, doc, lineage = inspect_analysis_publication(project_root, path)
                     if checked.verification.status != 'verified' or checked.descriptor.artifact_id != identity:
                         raise ValueError('Analysis publication changed during inspection.')
+                    if request.args.get('download') == 'publication':
+                        response = jsonify(doc)
+                        response.headers['Content-Disposition'] = 'attachment; filename="analysis-publication.json"'
+                        response.headers['Cache-Control'] = 'no-store'
+                        return response
                     analysis = {'source': doc['source'], 'configuration': doc['configuration'],
                                 'software': doc['software'], 'report_schema': doc['report']['schema'],
                                 'report': doc['report'],
                                 'lineage': lineage}
+                    from ml_lab.artifacts.analysis_publication import NETWORK_PUBLICATION_SCHEMA
+                    if doc['schema'] == NETWORK_PUBLICATION_SCHEMA:
+                        from .structured_network_view import association_view
+                        saved_network = {'source_revision': doc['source']['revision'], 'report': doc['report'],
+                            'view': association_view(doc['report'], source_revision=doc['source']['revision'])}
                 if inspect:
                     if item.verification.status != 'verified' or item.descriptor.kind != 'xml_collection':
                         raise ValueError('Structure inspection requires a verified XML collection.')
@@ -46,10 +56,16 @@ def install_artifact_routes(blueprint: Blueprint, *, project_root: Path) -> None
                     if view.artifact_id != identity:
                         raise ValueError('Publication identity changed during inspection; refresh the inventory.')
                     structure = view.to_dict()
-        except (ValueError, OSError, TypeError) as exc:
+        except (ValueError, OSError, TypeError, KeyError, RecursionError) as exc:
             error = str(exc)
             status = 400
+        from .workbench_structured_routes import (_shared_graph_available, _shared_graph_asset_revision,
+                                                    _structured_controller_revision)
         response = make_response(render_template('ml_lab_ui/artifacts.html', report=report,
-                                 selected=selected, structure=structure, analysis=analysis, lifecycle=lifecycle, error=error), status)
+                                 selected=selected, structure=structure, analysis=analysis, lifecycle=lifecycle, error=error,
+                                 saved_network=saved_network, shared_graph_available=_shared_graph_available(),
+                                 shared_graph_revision=_shared_graph_asset_revision(),
+                                 shared_matrix_revision=_shared_graph_asset_revision('readonly_matrix.mjs'),
+                                 graph_controller_revision=_structured_controller_revision()), status)
         response.headers['Cache-Control'] = 'no-store'
         return response

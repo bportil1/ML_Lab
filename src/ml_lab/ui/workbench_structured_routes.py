@@ -443,11 +443,14 @@ def install_structured_routes(blueprint: Blueprint, *, name: str, project_root: 
 
     @blueprint.post('/workbench/structured/network')
     def workbench_structured_network():
-        """Explicit, SHA-pinned all-variable empirical analysis; no job or write."""
+        """Explicit, SHA-pinned all-variable empirical analysis; optional explicit publication; no job."""
         if (not request.is_json or
                 request.headers.get('X-ML-Lab-Network') != 'explicit-analysis'):
             return jsonify({'error': 'explicit same-origin JSON network request required'}), 400
         try:
+            publish = request.headers.get('X-ML-Lab-Publish') == 'explicit-analysis-publication'
+            if publish and not request.args.get('view_binding'):
+                raise StructuredViewConflict('Publishing requires an exact source selection; reopen Structural Uncertainty.')
             selection = current_selection()
             payload = _strict_json(request.get_data(as_text=True))
             allowed = {'source_revision', 'variables', 'conditioning', 'bins',
@@ -457,7 +460,7 @@ def install_structured_routes(blueprint: Blueprint, *, name: str, project_root: 
             source_revision = 'sha256:' + selection['sha256']
             if payload.get('source_revision') != source_revision:
                 raise StructuredContractError('source revision mismatch: reopen the source')
-            source, _ = read_source(project_root, selection['path'],
+            source, metadata = read_source(project_root, selection['path'],
                                     selection['kind'], selection['sha256'])
             report = analyze_observed_network(
                 source, variables=tuple(payload.get('variables', []))
@@ -471,7 +474,23 @@ def install_structured_routes(blueprint: Blueprint, *, name: str, project_root: 
             )
             view = association_view(report, source_revision=source_revision)
             revalidate_selection(selection)
-            return jsonify({'source_revision': source_revision, 'report': report, 'view': view})
+            response = {'source_revision': source_revision, 'report': report, 'view': view}
+            if publish:
+                from ml_lab.artifacts.analysis_publication import publish_information_analysis
+                configuration = {'source_revision': source_revision,
+                    'variables': report['variables'], 'conditioning': report['conditioning'],
+                    'bins': payload.get('bins') or {}, **{key: report['estimator'][key] for key in
+                        ('missing_policy', 'min_samples', 'min_stratum_samples')}}
+                try:
+                    published = publish_information_analysis(project_root, source=source,
+                        metadata=metadata, configuration=configuration, report=report)
+                    response['publication'] = published
+                    descriptor = published['descriptor']
+                    response['publication_url'] = url_for(request.blueprint + '.workbench_artifacts',
+                        primary_path=descriptor['primary_path'], artifact_id=descriptor['artifact_id'])
+                except (ValueError, OSError, TypeError, KeyError, RecursionError) as exc:
+                    response['publication_error'] = str(exc)
+            return jsonify(response)
         except (StructuredContractError, ValueError, TypeError, OSError, RecursionError) as exc:
             return jsonify({'error': str(exc)}), 409
 
