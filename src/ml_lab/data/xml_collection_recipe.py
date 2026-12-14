@@ -75,11 +75,30 @@ def inspect_xml_collection_recipe(
                                    acknowledge_variants=acknowledge_variants)
 
 
+def _has_strict_ancestor(path: str, paths: set[str]) -> bool:
+    # Canonical segments escape embedded slashes (including namespace URIs).
+    parent = path.rpartition("/")[0]
+    while parent:
+        if parent in paths:
+            return True
+        parent = parent.rpartition("/")[0]
+    return False
+
+
 def _catalog_from_artifacts(inventory: XmlCollectionInventory, artifacts: Mapping[str, Any],
                             record_root_canonical_path: str | None, *,
                             acknowledge_variants: bool) -> dict[str, Any]:
     all_profiles = [{p.canonical_path: p for p in art.element_profiles} for art in artifacts.values()]
     shared_roots = set.intersection(*(set(x) for x in all_profiles))
+    # Compare canonical field identities against the complete extractable union,
+    # not just candidate scores or an arbitrary fraction of the largest root.
+    document_fields: set[str] = set()
+    repeated_paths = {p.canonical_path for profiles in all_profiles
+                      for p in profiles.values() if p.repeated}
+    for artifact in artifacts.values():
+        document_root = min(artifact.element_profiles, key=lambda profile: profile.depth)
+        document_fields.update(field.field_id for field in build_xml_record_selection(
+            artifact, document_root.canonical_path, include_empty_leaf_fields=True).fields)
     options = []
     for path in shared_roots:
         profiles = [profiles[path] for profiles in all_profiles]
@@ -92,6 +111,10 @@ def _catalog_from_artifacts(inventory: XmlCollectionInventory, artifacts: Mappin
             "min_records": min(p.occurrence_count for p in profiles),
             "candidate_score": round(sum(p.record_candidate_score for p in profiles) / len(profiles), 4),
             "field_count": len(field_ids),
+            "covers_all_fields": field_ids == document_fields,
+            # A nested root would erase the outer population, including parents
+            # that have no occurrences of this child. Manual selection is exempt.
+            "inside_repeated_population": _has_strict_ancestor(path, repeated_paths),
         })
     options.sort(key=lambda row: (-row["candidate_score"], -row["min_records"], row["canonical_path"]))
     chosen = (record_root_canonical_path or "").strip()
@@ -124,6 +147,7 @@ def _catalog_from_artifacts(inventory: XmlCollectionInventory, artifacts: Mappin
         "source_fingerprints": {rel: f"sha256:{art.source_sha256}" for rel, art in artifacts.items()},
         "acknowledge_variants": bool(acknowledge_variants),
         "record_root_options": options,
+        "full_group_field_count": len(document_fields),
         "record_root_canonical_path": chosen or None,
         "fields": fields,
         "notes": ["Record root must be present in every source.",
@@ -287,10 +311,11 @@ def prepare_full_xml_collection_recipe(
     """Prepare a conservative all-fields recipe for one compatible XML group.
 
     The helper keeps C2/C3 compatibility gates intact, automatically acknowledges
-    reviewed structural variants, chooses the strongest shared logical record root,
-    selects every scalar field observed under that root, allows missing variant fields,
-    and defaults repeated branches to ``keep_nested`` so no repeated values are
-    silently discarded. It prepares a recipe only; callers still preview and explicitly
+    reviewed structural variants, and chooses a shared logical root only if it
+    covers every extractable field and does not bypass a repeated ancestor.
+    Missing variant fields remain null-aligned. A broadened root or multi-level
+    repeated hierarchy uses linked child tables; simple existing nested recipes
+    retain ``keep_nested``. Callers still preview and explicitly
     confirm materialization through XML-C5/C7.
     """
     selected = list(dict.fromkeys(str(path) for path in selected_paths))
@@ -312,36 +337,31 @@ def prepare_full_xml_collection_recipe(
             shared_candidates.update(group.get("shared_record_root_candidates", []))
             break
 
-    candidate_options = [
-        option for option in options
-        if option.get("canonical_path") in shared_candidates
-    ]
-    if candidate_options:
-        chosen = max(
-            candidate_options,
-            key=lambda option: (
-                float(option.get("candidate_score", 0.0)),
-                int(option.get("min_records", 0)),
-                int(option.get("field_count", 0)),
-                str(option.get("canonical_path", "")).count("/"),
-            ),
+    def preferred_root(choices):
+        candidate_options = [option for option in choices
+                             if option["canonical_path"] in shared_candidates]
+        if candidate_options:
+            return max(candidate_options, key=lambda option: (
+                float(option["candidate_score"]), int(option["min_records"]),
+                int(option["field_count"]), option["canonical_path"].count("/"),
+            ))
+        return max(choices, key=lambda option: (
+            int(option["min_records"]), float(option["candidate_score"]),
+            int(option["field_count"]), option["canonical_path"].count("/"),
+        ))
+
+    if not catalog["full_group_field_count"]:
+        raise XmlCollectionRecipeError("no extractable scalar fields were found in the XML group")
+    eligible = [option for option in options if option["covers_all_fields"]
+                and not option["inside_repeated_population"]]
+    if not eligible:
+        raise XmlCollectionRecipeError(
+            "no shared record root covers all extractable fields without bypassing a repeated parent; "
+            "revise the source group or use an explicit custom recipe"
         )
-    else:
-        max_field_count = max(int(option.get("field_count", 0)) for option in options)
-        threshold = max(1, int(max_field_count * 0.8))
-        broad_options = [
-            option for option in options
-            if int(option.get("field_count", 0)) >= threshold
-        ] or options
-        chosen = max(
-            broad_options,
-            key=lambda option: (
-                int(option.get("min_records", 0)),
-                float(option.get("candidate_score", 0.0)),
-                str(option.get("canonical_path", "")).count("/"),
-                int(option.get("field_count", 0)),
-            ),
-        )
+    chosen = preferred_root(eligible)
+    preferred = preferred_root(options)
+    broadened = chosen["canonical_path"] != preferred["canonical_path"]
 
     record_root = str(chosen["canonical_path"])
     catalog = inspect_xml_collection_recipe(
@@ -349,18 +369,32 @@ def prepare_full_xml_collection_recipe(
         record_root_canonical_path=record_root, max_source_bytes=max_source_bytes,
     )
     fields = [str(item["field_id"]) for item in catalog.get("fields", [])]
-    if not fields:
-        raise XmlCollectionRecipeError("no extractable scalar fields were found under the shared record root")
+    # Recheck after the fresh source inspection; never authorize an incomplete
+    # automatic recipe, even if the root ranking or catalog changes later.
+    if not fields or len(fields) != catalog["full_group_field_count"] or not any(
+            option["canonical_path"] == record_root and option["covers_all_fields"]
+            and not option["inside_repeated_population"]
+            for option in catalog["record_root_options"]):
+        raise XmlCollectionRecipeError("automatic full-group field coverage could not be verified")
 
     provisional = build_xml_collection_recipe(
         inventory, similarity, selected, record_root, fields,
         acknowledge_variants=True, allow_missing_fields=True, rules=(),
         max_source_bytes=max_source_bytes,
     )
-    rules = [
-        {"branch_canonical_path": branch, "strategy": "keep_nested"}
-        for branch in provisional.get("required_repeated_branches", [])
-    ]
+    branches = provisional["required_repeated_branches"]
+    branch_paths = set(branches)
+    recursive = any(_has_strict_ancestor(branch, branch_paths) for branch in branches)
+    if broadened or recursive:
+        # Explicit population keys preserve immediate parents and avoid joining
+        # independent repeated siblings. Short deterministic names avoid path-
+        # derived filename collisions; the manifest records each full path.
+        rules = [{"branch_canonical_path": branch, "strategy": "separate_table",
+                  "separate_table_name": f"population_{index}"}
+                 for index, branch in enumerate(branches, 1)]
+    else:
+        rules = [{"branch_canonical_path": branch, "strategy": "keep_nested"}
+                 for branch in branches]
     recipe = build_xml_collection_recipe(
         inventory, similarity, selected, record_root, fields,
         acknowledge_variants=True, allow_missing_fields=True, rules=rules,

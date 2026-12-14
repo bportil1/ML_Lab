@@ -16,7 +16,7 @@
 <section class="panel" data-mlwb-fold="xml_collection_recipe.panel.2">
   <h2>Reviewed collection</h2>
   <p>{{ catalog.selected_sources|length }} sources, with fingerprints checked against fresh inventory and comparison evidence.</p>
-  {% if auto_all %}<div class="tip"><strong>Full-group extraction prepared.</strong> All files in this structural group and all extractable fields are selected. Missing fields are aligned as empty values, and repeated branches default to <strong>Keep nested</strong> so repeated values are not silently discarded.</div>{% endif %}
+  {% if auto_all %}<div class="tip"><strong>Full-group extraction prepared.</strong> All {{ catalog.full_group_field_count }} extractable canonical fields across the selected files are included. Missing fields are aligned as null, distinct from empty text. The automatic root covers the complete field union without skipping a repeated ancestor. Repeated values remain nested or in linked child tables; review the observation root and strategies below before extraction.</div>{% endif %}
   <div class="table-wrap"><table class="interactive-table" data-page-size="25"><thead><tr><th>Source</th><th>SHA-256 fingerprint</th></tr></thead>
   <tbody>{% for source in catalog.selected_sources %}<tr><td>{{ source }}</td><td><code>{{ catalog.source_fingerprints[source] }}</code></td></tr>{% endfor %}</tbody></table></div>
 </section>
@@ -64,7 +64,7 @@
   {% if recipe %}
   <section class="panel" data-mlwb-fold="xml_collection_recipe.panel.5">
     <h2>3. Repeated-branch strategies</h2>
-    <p class="muted">Configure a shared rule for each branch used by the selected fields. Rules only apply to sources in which the branch is repeated.</p>
+    <p class="muted">Configure a shared rule for each branch used by the selected fields. Keep nested and Separate table retain collection-wide population structure, including singleton or absent branches in individual sources. Reduction rules apply to repeated branches.</p>
     {% for branch in recipe.required_repeated_branches %}
     <div class="panel">
       <input type="hidden" name="branch_path" value="{{ branch }}">
