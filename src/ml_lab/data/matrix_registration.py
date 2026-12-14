@@ -170,8 +170,8 @@ def register_owned_matrix(path, request, *, project_root, output_root='analysis/
     source = Path(path).expanduser().absolute()
     result = finalize_owned_matrix(source, request, header_mode=header_mode, collection_manifest=collection_manifest)
     source_frame = None
-    if (collection_manifest is not None or (header_mode != "auto" and not request["source"].get("matrix_manifest_sha256")
-            and not request["source"].get("collection_manifest_sha256"))):
+    if (collection_manifest is not None or request["source"].get("collection_manifest_sha256")
+            or (header_mode != "auto" and not request["source"].get("matrix_manifest_sha256"))):
         # Record the actual explicitly interpreted source, not a second auto-header guess.
         import pandas as pd
         snapshot = resolve_matrix_source(source, expected_source=request["source"], header_mode=header_mode, collection_manifest=collection_manifest)

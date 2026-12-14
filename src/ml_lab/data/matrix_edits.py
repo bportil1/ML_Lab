@@ -31,6 +31,9 @@ def _source_record(path: Path, expected_sha256: str):
     from .matrix_registration import has_matrix_manifest
     if has_matrix_manifest(path):
         raise MatrixDraftError("Use the universal matrix workbench for registered matrices")
+    from .xml_population_matrix import discover_collection_manifest
+    if discover_collection_manifest(path) is not None:
+        raise MatrixDraftError("Use the universal matrix workbench for XML collection populations")
     record = inspect_file(path)
     if (record.format != "delimited_text" or record.parse_status != "parsed"
             or record.malformed_row_count or not record.has_header

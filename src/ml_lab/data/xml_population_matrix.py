@@ -14,6 +14,48 @@ POPULATION_METADATA = frozenset({RECORD_ID, OUTPUT_ID, PARENT_ID, NESTED,
 LINK_COLUMNS = frozenset({RECORD_ID, OUTPUT_ID, PARENT_ID, NESTED, '__source_file', '__source_row', '__parent_record'})
 
 
+def discover_collection_manifest(path: str | Path) -> Path | None:
+    """Find a declared local population without scanning unrelated directories.
+
+    The exporters name child tables ``<main stem>__<population>.<suffix>``.
+    Consider only those possible sibling manifest names; a prefix is never
+    sufficient to establish membership. The caller must verify the binding
+    before decoding values. A damaged candidate fails closed.
+    """
+    target = Path(path).expanduser().absolute()
+    direct = target.with_suffix(target.suffix + '.collection.json')
+    candidates = [direct]
+    stem = target.stem
+    for i in range(len(stem) - 1):
+        if stem[i:i + 2] == '__' and i:
+            candidates.append(target.with_name(stem[:i] + target.suffix + '.collection.json'))
+    matches = []
+    for candidate in candidates:
+        if not candidate.exists() and not candidate.is_symlink():
+            continue
+        if candidate.is_symlink() or candidate.resolve() != candidate or not candidate.is_file():
+            raise ValueError('Collection manifest must be a regular local sibling file')
+        try:
+            doc = json.loads(candidate.read_bytes())
+            if (not isinstance(doc, dict) or doc.get('schema') != 'ml-lab.xml-collection-materialization@1'
+                    or not isinstance(doc.get('main_dataset'), dict)
+                    or not isinstance(doc.get('child_datasets'), list)):
+                raise ValueError('Invalid collection manifest structure')
+            members = [doc['main_dataset'], *doc['child_datasets']]
+            if any(not isinstance(member, dict) for member in members):
+                raise ValueError('Invalid collection member declaration')
+        except (UnicodeError, ValueError, TypeError) as exc:
+            raise ValueError(f'Invalid candidate collection manifest: {candidate.name}') from exc
+        declared = [member for member in members if member.get('path') == str(target)]
+        if len(declared) > 1 or (candidate == direct and (declared != [doc['main_dataset']])):
+            raise ValueError('Invalid direct or duplicate collection membership')
+        if declared:
+            matches.append(candidate)
+    if len(matches) > 1:
+        raise ValueError('Conflicting collection manifest bindings')
+    return matches[0] if matches else None
+
+
 def population_declaration(manifest, table):
     """Find the producer-declared population for exactly one verified table."""
     relationships = manifest.get('relationships')

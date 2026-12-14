@@ -14,7 +14,7 @@ from pathlib import Path
 
 from .intake import _SAMPLE_BYTES, _detect_encoding, _dialect
 from .xml_null_export import COMMENTS, decode_value, verify_null_aware_collection_table
-from .xml_population_matrix import population_declaration, verify_population_manifest, POPULATION_METADATA, LINK_COLUMNS
+from .xml_population_matrix import population_declaration, verify_population_manifest, discover_collection_manifest, POPULATION_METADATA, LINK_COLUMNS
 from .xml_relational_export import RECORD_ID, OUTPUT_ID, PARENT_ID
 
 
@@ -34,6 +34,13 @@ def _regular_bytes(path: Path) -> bytes:
     if path.is_symlink() or not path.is_file():
         raise MatrixSourceError('Matrix source and manifest must be regular local files, not symlinks')
     return path.read_bytes()
+
+
+def _discover_manifest(source: Path) -> Path | None:
+    try:
+        return discover_collection_manifest(source)
+    except (OSError, ValueError, TypeError, KeyError) as exc:
+        raise MatrixSourceError(f'Invalid collection manifest: {exc}') from exc
 
 
 def _contract():
@@ -72,7 +79,7 @@ def resolve_matrix_source(path: str | Path, *, expected_source: dict | None = No
     if has_matrix_manifest(source):
         if header_mode == "absent":
             raise MatrixSourceError("Registered matrices require their declared header")
-        if collection_manifest is not None or source.with_suffix(source.suffix + '.collection.json').exists():
+        if collection_manifest is not None or _discover_manifest(source) is not None:
             raise MatrixSourceError('Conflicting matrix and collection manifests')
         try:
             decoded, manifest, manifest_sha, provenance_sha = read_registered_matrix_binding(source)
@@ -97,8 +104,8 @@ def resolve_matrix_source(path: str | Path, *, expected_source: dict | None = No
             expected_source.get('file_sha256') != byte_sha):
         raise MatrixSourceChanged('Matrix source revision changed; reopen workbench')
     manifest_path = (Path(collection_manifest).expanduser().absolute() if collection_manifest is not None
-                     else source.with_suffix(source.suffix + '.collection.json'))
-    has_manifest = collection_manifest is not None or manifest_path.exists() or manifest_path.is_symlink()
+                     else _discover_manifest(source))
+    has_manifest = manifest_path is not None
     manifest_sha = None
     declared = None
     population = None
@@ -197,8 +204,8 @@ def resolve_matrix_source(path: str | Path, *, expected_source: dict | None = No
     if has_manifest:
         if _sha(_regular_bytes(manifest_path)) != manifest_sha:
             raise MatrixSourceChanged('Collection manifest changed during resolution')
-    elif manifest_path.exists() or manifest_path.is_symlink():
-        raise MatrixSourceChanged('Collection manifest appeared during resolution')
+    if collection_manifest is None and _discover_manifest(source) != manifest_path:
+        raise MatrixSourceChanged('Collection manifest binding changed during resolution')
     origin = None
     if population:
         if _regular_bytes(event_binding[0]) != event_binding[1]:

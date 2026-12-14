@@ -2239,6 +2239,13 @@ def create_ui_blueprint(
     def source_view(token: str):
         path = verify_path(token)
         try:
+            if path.suffix.lower() in {".csv", ".tsv"}:
+                from ml_lab.data.xml_population_matrix import discover_collection_manifest
+                manifest = discover_collection_manifest(path)
+                if manifest is not None and manifest != path.with_suffix(path.suffix + ".collection.json"):
+                    # A generic table viewer would treat the child null tokens as text.
+                    return redirect(url_for(request.blueprint + ".matrix_editor", token=token,
+                                            collection_token=sign_path(str(manifest))))
             record = data.inspect_file(path)
         except (OSError, ValueError):
             abort(404)
@@ -2302,10 +2309,17 @@ def create_ui_blueprint(
         from ml_lab.data.matrix_registration import has_matrix_manifest
         header_mode = request.args.get("header_mode", "auto")
         bound_manifest = _bound_collection_manifest()
+        if bound_manifest is None:
+            from ml_lab.data.xml_population_matrix import discover_collection_manifest
+            try:
+                discovered = discover_collection_manifest(path)
+            except (OSError, ValueError, TypeError, KeyError):
+                abort(400)
+            bound_manifest = discovered
         collection_manifest = path.with_suffix(path.suffix + ".collection.json")
         pinned_header = (bound_manifest is not None or has_matrix_manifest(path)
                          or collection_manifest.exists() or collection_manifest.is_symlink())
-        binding = {"collection_token": request.args["collection_token"]} if bound_manifest else {}
+        binding = {"collection_token": request.args.get("collection_token") or sign_path(str(bound_manifest))} if bound_manifest else {}
         if bound_manifest:
             from ml_lab.data.xml_null_export import verify_null_aware_collection_table
             try:

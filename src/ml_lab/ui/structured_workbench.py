@@ -96,10 +96,21 @@ def read_source(root, path, kind, sha256=None, *, include_dataset=False):
     # header names resemble paths. A present but invalid manifest fails closed.
     if suffix in ('.csv', '.tsv') and (kind in ('auto', 'tabular') or kind.startswith('paths:')):
         companion = selected.with_name(selected.name + '.collection.json')
-        if matrix_source and (companion.exists() or companion.is_symlink()):
-            raise StructuredContractError('Conflicting matrix and collection manifests')
-        if companion.exists() or companion.is_symlink():
-            return read_source(root, relative + '.collection.json', 'auto', sha256, include_dataset=include_dataset)
+        from ml_lab.data.xml_population_matrix import discover_collection_manifest
+        from ml_lab.data.xml_null_export import verify_null_aware_collection_table
+        try:
+            discovered = discover_collection_manifest(selected)
+            if discovered is not None:
+                if matrix_source:
+                    raise ValueError('Conflicting matrix and collection manifests')
+                if discovered == companion:
+                    return read_source(root, relative + '.collection.json', 'auto', sha256, include_dataset=include_dataset)
+                member = verify_null_aware_collection_table(selected, manifest=discovered)
+                manifest_relative = discovered.relative_to(Path(root).resolve()).as_posix()
+                return read_internal_xml(root, manifest_relative, sha256, population=member['name'],
+                                         include_dataset=include_dataset)
+        except (OSError, ValueError, TypeError, KeyError) as exc:
+            raise StructuredContractError('Invalid collection companion or population: ' + str(exc)) from exc
     if kind == 'auto' or selected_population is not None:
         if selected_population is not None and suffix != '.json':
             raise StructuredContractError('Related population selection requires its JSON descriptor.')

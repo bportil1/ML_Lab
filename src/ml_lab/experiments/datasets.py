@@ -79,6 +79,13 @@ def _verified_source(store: ExperimentStore, path: str | Path) -> tuple[Path, st
     from ml_lab.data import inspect_file
 
     absolute, relative = _project_file(store, path)
+    from ml_lab.data.xml_population_matrix import discover_collection_manifest
+    try:
+        manifest = discover_collection_manifest(absolute)
+    except (OSError, ValueError, TypeError, KeyError) as exc:
+        raise DatasetSelectionError('Collection manifest binding is invalid') from exc
+    if manifest is not None and manifest != absolute.with_suffix(absolute.suffix + '.collection.json'):
+        raise DatasetSelectionError('Open the related population matrix and save it as a project dataset before scientific selection')
     record = inspect_file(absolute)
     if (record.format != "delimited_text" or record.parse_status != "parsed"
             or record.malformed_row_count or not record.tabular_ready):
