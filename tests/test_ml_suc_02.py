@@ -228,11 +228,17 @@ def test_actual_handlers_with_local_request_double(tmp_path, monkeypatch):
     main, status = form('select_internal', path=relative, artifact_id=identity)
     assert status == 200 and main['source']['path'] == relative
     pop = next(p for p in main['source']['populations'] if p['parent'] is not None)
-    child, status = form('select_population', population_id=pop['id'],
+    child, status = form('select_population', population_id=pop['id'], focus_node=pop['anchor'],
         view_revision=main['source']['sha256'], view_generation=str(ctx['generation']), view_binding=main['view_binding'])
     assert status == 200 and child['source']['population_id'] == pop['id']
     assert child['view_binding'] != main['view_binding']
     assert child['source']['rows'] == pop['records']
+    assert child['focus_node'] == pop['anchor']
+    returned, status = form('select_population', population_id=main['source']['population_id'],
+        focus_node='not an original node', view_revision=child['source']['sha256'],
+        view_generation=str(ctx['generation']), view_binding=child['view_binding'])
+    assert status == 200 and returned['focus_node'] is None
+    assert returned['source']['population_id'] == main['source']['population_id']
 
 
 def test_structure_only_matrix_disabled_and_linked_population_url_pinned(tmp_path):

@@ -154,7 +154,12 @@ def test_real_shared_renderer_context_selection_search_and_export(page):
     assert 'q'*10001 in page.locator('[data-graph-inspector]').text_content()
     assert 'Selected population variables: x' in page.locator('[data-graph-node-context]').text_content()
     assert page.locator('[data-node-id="C"]').get_attribute('data-mlwb-hierarchy-role')=='active_observed'
-    page.locator('[data-graph-action="zoom-in"]').click()
+    # The current Shared workbench owns these controls; the owner toolbar is
+    # deliberately hidden when that API is present. Retain older-viewer coverage.
+    zoom = page.locator('[data-graph-action="zoom-in"]')
+    if not zoom.is_visible():
+        zoom = page.locator('[data-graph-surface]').get_by_role('button', name='Zoom in', exact=True)
+    zoom.click()
     assert page.locator('[data-node-id="C"]').get_attribute('data-mlwb-hierarchy-role')=='active_observed'
     page.locator('[data-graph-row-population]').select_option('parents')
     assert page.locator('[data-graph-rows] button').count()==1
@@ -162,9 +167,15 @@ def test_real_shared_renderer_context_selection_search_and_export(page):
     page.locator('[data-graph-rows] button').click()
     page.get_by_role('button',name='Analyze parents').click()
     assert page.evaluate('window.selectedPopulation')=='parents'
-    page.locator('[data-graph-action="overview"]').click()
+    overview = page.locator('[data-graph-action="overview"]')
+    if not overview.is_visible():
+        overview = page.locator('[data-graph-surface]').get_by_role('button', name='Overview', exact=True)
+    overview.click()
     assert page.locator('[data-graph-surface] [data-mlwb-hierarchy-role]').count()==0
-    page.locator('[data-graph-action="context"]').click()
+    context = page.locator('[data-graph-action="context"]')
+    if not context.is_visible():
+        context = page.locator('[data-graph-surface]').get_by_role('button', name='Context', exact=True)
+    context.click()
     assert page.locator('[data-graph-surface] [data-mlwb-hierarchy-role]').count()==4
     page.locator('[data-graph-action="export"]').click()
     exported=page.evaluate('window.exported')

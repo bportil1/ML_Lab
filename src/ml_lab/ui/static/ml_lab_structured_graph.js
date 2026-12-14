@@ -20,6 +20,11 @@
   const populationActions = root.querySelector('[data-graph-population-actions]');
   const populationStatus = root.querySelector('[data-graph-population-status]');
   const populationFilter = root.querySelector('[data-graph-row-population]');
+  const hierarchyFilter = root.querySelector('[data-graph-row-hierarchy]');
+  const hierarchyStatus = root.querySelector('[data-graph-hierarchy-status]');
+  const focusField = document.querySelector('[data-graph-population-form] [name="focus_node"]');
+  let selectedNode = null;
+  let initialFocus = root.dataset.graphFocusNode || null;
   let viewer = null;
   let workbench = null;
   // Source-owned hierarchy/metric styles and inspectors stay in this document.
@@ -52,6 +57,10 @@
     recordPage = 0;
     if(recordSearch) recordSearch.value = '';
     if(populationFilter) {populationFilter.replaceChildren(new Option('All source records', ''));}
+    selectedNode = null;
+    if (hierarchyFilter) { hierarchyFilter.value = ''; hierarchyFilter.disabled = true; }
+    if (hierarchyStatus) hierarchyStatus.textContent = '';
+    if (focusField) focusField.value = '';
     if(contextControls) contextControls.hidden = true;
     if(contextPanel) contextPanel.hidden = true;
     if(nodeContext) nodeContext.textContent = 'Select a node to inspect its structural context.';
@@ -68,11 +77,57 @@
     const record = snapshot.inspector?.[kind === 'node' ? 'nodes' : 'edges']?.[id];
     inspector.textContent = record ? JSON.stringify(record, null, 2)
       : 'This display summary has no original source record.';
+    selectedNode = kind === 'node' && record && nodeInfo(id) ? id : null;
+    if (focusField) focusField.value = selectedNode || '';
+    updateHierarchyChoices();
+    if (hierarchyFilter && hierarchyFilter.value) {
+      recordPage = 0;
+      renderRows(graphModule, snapshot.view);
+    }
     renderNodeContext(kind, id, record);
   }
   function nodeInfo(id) {
     const nodes = snapshot?.hierarchy_context?.nodes;
     return nodes && Object.hasOwn(nodes, id) ? nodes[id] : null;
+  }
+  function isHierarchy() {
+    return ['tree','forest','dag'].includes(snapshot?.hierarchy_context?.topology);
+  }
+  function updateHierarchyChoices() {
+    if (!hierarchyFilter) return;
+    const hierarchical = isHierarchy();
+    hierarchyFilter.disabled = !hierarchical;
+    for (const option of hierarchyFilter.options) {
+      option.disabled = !!option.value && (!hierarchical || (option.value !== 'roots' && !selectedNode));
+    }
+    if (hierarchyFilter.selectedOptions[0]?.disabled) {
+      hierarchyFilter.value = '';
+      recordPage = 0;
+      if (snapshot) renderRows(graphModule, snapshot.view);
+    }
+  }
+  function hierarchyMembers() {
+    const mode = hierarchyFilter?.value;
+    if (!mode || !isHierarchy()) return null;
+    const nodes = snapshot.hierarchy_context.nodes;
+    if (mode === 'roots') return new Set(Object.keys(nodes).filter(id => !nodes[id].incoming.length));
+    const info = nodeInfo(selectedNode);
+    if (!info) return new Set();
+    if (mode === 'parents') return new Set(info.incoming);
+    if (mode === 'children') return new Set(info.outgoing);
+    if (mode === 'level') return new Set(Object.keys(nodes).filter(id => nodes[id].level === info.level));
+    // Traverse the complete verified adjacency, not the visible graph page.
+    // In a DAG a shared descendant can be reached from several parents.
+    const direction = mode === 'ancestors' ? 'incoming' : 'outgoing';
+    const visited = new Set([selectedNode]), stack = [...info[direction]];
+    while (stack.length) {
+      const id = stack.pop();
+      if (visited.has(id)) continue;
+      visited.add(id);
+      for (const neighbor of nodes[id][direction]) if (!visited.has(neighbor)) stack.push(neighbor);
+    }
+    visited.delete(selectedNode);
+    return visited;
   }
   function populationIds(info) {
     return new Set([...(info?.anchors || []), ...(info?.bindings || []).map(b=>b.population_id).filter(x=>x!==null)]);
@@ -149,6 +204,7 @@
       `Analysis population: ${payload.population_context.selected}. Anchors and variable bindings are declared; ancestry does not imply population membership.` :
       payload.hierarchy_context?.mapping_declared ? 'Source-specific declared bindings shown. No estimates computed.' :
       'No verified node-to-column mapping supplied. Manual binding remains available; unmapped nodes are not asserted to be unobserved.';
+    updateHierarchyChoices();
     decorateNodes();
   }
   function exportSource() {
@@ -167,8 +223,13 @@
       ['node', view.nodes || []], ['edge', view.edges || []],
     ];
     const chosenPopulation = populationFilter?.value || '';
+    const hierarchy = hierarchyMembers();
+    if (hierarchyStatus) hierarchyStatus.textContent = hierarchy === null ?
+      'Browse all original records. Select a node to navigate its hierarchy.' :
+      `${hierarchy.size} structural nodes in ${hierarchyFilter.selectedOptions[0].textContent}${selectedNode && hierarchyFilter.value !== 'roots' ? ' · focus ' + selectedNode : ''}. Search and population filters may narrow this list only.`;
     const matches = (kind, record) => {
       const info = kind === 'node' ? nodeInfo(record.id) : null;
+      if(hierarchy !== null && (kind !== 'node' || !hierarchy.has(record.id))) return false;
       if(chosenPopulation && !populationIds(info).has(chosenPopulation)) return false;
       return !query || [kind,record.id,record.label,record.kind,record.source,record.target,
         ...(info?.anchors || []), ...(info?.bindings || []).flatMap(b=>[b.population_id,b.variable_id])]
@@ -254,6 +315,10 @@
       root.dispatchEvent(new CustomEvent('mlwb:source-open', {detail: {payload, module, viewer}}));
       renderRows(module, payload.view);
       viewer.fit();
+      // Restore only the owner-validated node from a population transition.
+      // Emit the normal selection event so every scientific inspector rebinds.
+      if (initialFocus && nodeInfo(initialFocus)) viewer.select('node', initialFocus, {recenter:true});
+      initialFocus = null;
     } catch (error) {
       reset();
       say(`Graph preview unavailable: ${error.message}`);
@@ -277,7 +342,7 @@
     viewer.select('node', data.node_id);
   });
   root.addEventListener('mlwb:source-focus', event => {
-    if (viewer && event.detail?.node_id) viewer.select('node', event.detail.node_id, {recenter:true});
+    if (viewer && typeof event.detail?.node_id === 'string' && nodeInfo(event.detail.node_id)) viewer.select('node', event.detail.node_id, {recenter:true});
   });
   button.addEventListener('click', open);
   // Defer automatic opening until all HIA/sandbox listeners are installed.
@@ -287,6 +352,9 @@
     if(document.readyState==='complete') autoOpen();
     else window.addEventListener('load',autoOpen,{once:true});
   }
+  hierarchyFilter?.addEventListener('change',()=>{
+    if(snapshot){recordPage=0;renderRows(graphModule,snapshot.view);}
+  });
   populationFilter?.addEventListener('change',()=>{
     if(snapshot){recordPage=0;renderRows(graphModule,snapshot.view);}
   });

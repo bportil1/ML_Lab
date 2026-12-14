@@ -489,6 +489,7 @@ def install_structured_routes(blueprint: Blueprint, *, name: str, project_root: 
         mode = None
         context = None
         binding = None
+        focus_node = None
         try:
             store, context = current_context()
             view = load_view(store, context)
@@ -528,6 +529,12 @@ def install_structured_routes(blueprint: Blueprint, *, name: str, project_root: 
                     source, metadata = read_source(project_root, previous['path'], prefix + pid)
                     if metadata['dataset_digest'] != previous_meta['dataset_digest']:
                         raise StructuredContractError('Relational dataset changed; reopen it.')
+                    # Focus is presentation-only and must name an original node
+                    # in the newly verified population graph. Never carry a
+                    # display summary or arbitrary client ID into an estimator.
+                    requested_focus = request.form.get('focus_node')
+                    if requested_focus and any(n['id'] == requested_focus for n in source.nodes):
+                        focus_node = requested_focus
                     mode = view['mode']
                 elif action == 'follow_active' or (view is None and action in ('', 'browse')):
                     source, metadata = resolve_active_source(project_root, context)
@@ -587,7 +594,7 @@ def install_structured_routes(blueprint: Blueprint, *, name: str, project_root: 
         return render_template('ml_lab_ui/workbench_structured.html', version=__version__,
                                section=section, sections=SECTIONS, selection=selection,
                                active_context=context, view_mode=mode, view_binding=binding,
-                               source=metadata, kinds=LOCAL_FILE_KINDS, discovered=discovered, report=report, chart=chart,
+                               source=metadata, focus_node=focus_node if metadata is not None else None, kinds=LOCAL_FILE_KINDS, discovered=discovered, report=report, chart=chart,
                                report_json=(json.dumps(report, indent=2, ensure_ascii=False)
                                             if report is not None else ''),
                                error=error, values=submitted, model_text=model_text,

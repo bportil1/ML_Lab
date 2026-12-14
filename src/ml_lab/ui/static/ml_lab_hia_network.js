@@ -74,7 +74,7 @@
     const info=event.detail;
     if (!graph || info?.source_revision!==graph.view.source_revision) return;
     const scope=info.selection?.scope;
-    if(scope?.kind==='node' && typeof scope.node_id==='string') $('node').value=scope.node_id;
+    if(scope?.kind==='node' && typeof scope.node_ids?.[0]==='string') $('node').value=scope.node_ids[0];
   });
   root.addEventListener('click',event=>{
     const id=event.target.closest('[data-hia-member]')?.dataset.hiaMember;

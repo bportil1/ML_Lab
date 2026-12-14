@@ -88,6 +88,19 @@
       selection: selected, source_revision: result.source_revision, source_digest: result.source_digest,
     }}));
   }
+  function invalidateScope(message) {
+    report = null;
+    members.replaceChildren();
+    action('export-scope').disabled = true;
+    action('previous').disabled = true;
+    action('next').disabled = true;
+    pageInfo.textContent = '';
+    info.textContent = message;
+    root.dispatchEvent(new CustomEvent('mlwb:hia-scope', {detail: {
+      selection:null, source_revision:graph.view.source_revision, source_digest:overview.source_digest,
+    }}));
+    for (const item of root.querySelectorAll('[data-graph-surface] .mlwb-hia-in-scope')) item.classList.remove('mlwb-hia-in-scope');
+  }
   async function select(next, pageOffset = 0) {
     if (!graph || !overview?.available) return;
     if (next.kind === 'branch' && !overview.branch_selection_allowed) {
@@ -95,6 +108,11 @@
       return;
     }
     const token = ++epoch;
+    if (JSON.stringify(selection) !== JSON.stringify(next)) {
+      // Invalidate the previous analytical scope immediately; an in-flight or
+      // rejected inspection must not leave its controls pointing at old IDs.
+      invalidateScope('Verifying new structural scope…');
+    }
     selection = next;
     offset = pageOffset;
     say(`Inspecting ${next.kind} in verified source…`);
@@ -112,9 +130,7 @@
       render(data);
     } catch (error) {
       if (token !== epoch) return;
-      report = null;
-      members.replaceChildren();
-      action('export-scope').disabled = true;
+      invalidateScope('No verified scope available.');
       say(`Hierarchy inspection unavailable: ${error.message}`);
     }
   }
@@ -169,6 +185,8 @@
       // A node can be selected while the verified hierarchy inventory loads.
       if(viewer.selection?.kind === 'node') {
         selectedNode = viewer.selection.id; nodeId.textContent = selectedNode;
+        const depth = graph.hierarchy_context?.nodes?.[selectedNode]?.level;
+        if (Number.isInteger(depth)) levelInput.value = String(depth);
         action('node').disabled = false; action('branch').disabled = !overview.branch_selection_allowed;
         select(scope('node', selectedNode));
       }
@@ -181,9 +199,22 @@
   });
   root.addEventListener('mlwb:graph-select', event => {
     const detail = event.detail;
-    if (!overview?.available || detail?.kind !== 'node' ||
-        detail.source_revision !== graph?.view.source_revision) return;
+    if (!overview?.available || detail?.source_revision !== graph?.view.source_revision) return;
+    if (detail.kind !== 'node') {
+      selectedNode = null; nodeId.textContent = 'None';
+      action('node').disabled = true; action('branch').disabled = true;
+      // A node inspection tracks the focused node. An independently chosen
+      // branch, level or network remains explicit until a new scope is chosen.
+      if (selection?.kind === 'node') {
+        epoch++; selection = null; offset = 0;
+        invalidateScope('Select an original node to inspect its scope.');
+        say('No node selected.');
+      }
+      return;
+    }
     selectedNode = detail.id;
+    const depth = graph.hierarchy_context?.nodes?.[selectedNode]?.level;
+    if (Number.isInteger(depth)) levelInput.value = String(depth);
     nodeId.textContent = selectedNode;
     action('node').disabled = false;
     action('branch').disabled = !overview.branch_selection_allowed;
