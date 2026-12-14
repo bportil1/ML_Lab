@@ -49,6 +49,7 @@ from .reporting import save_inventory, save_profile, save_xml_structure
 from .transform import apply_transformation, load_recipe, preview_transformation, transform_dataframe
 from .table import read_table_page
 from .matrix_edits import MatrixDraftError, commit_matrix_draft
+from .matrix_exchange import export_working_matrix, decode_working_matrix_export
 from .types import (
     ColumnProfile,
     DataFileRecord,
@@ -77,6 +78,8 @@ from .types import (
 __all__ = [
     "MatrixDraftError",
     "commit_matrix_draft",
+    "export_working_matrix",
+    "decode_working_matrix_export",
     "ColumnProfile",
     "compare_files",
     "compare_paths",
