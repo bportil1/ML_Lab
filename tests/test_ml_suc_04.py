@@ -4,6 +4,7 @@ Browser fixtures use the actual Jinja markup and local Shared renderer, with
 owner-generated responses substituted for HTTP. No remote resources are used.
 """
 from pathlib import Path
+from test_wcs07_shared_matrix import install_readonly_matrix
 import json
 
 from ml_lab.structured import HierarchicalDataset
@@ -68,6 +69,7 @@ def test_matrix_first_then_explicit_source_graph_preserves_result(tmp_path, page
         throw Error('Unexpected fixture request: '+url);
       };
     }''', {'result':result,'graph':payload(source,meta),'shared':_renderer().read_text()})
+    install_readonly_matrix(page)
     for script in ('ml_lab_structured_graph.js','ml_lab_structured_network.js'):
         page.add_script_tag(content=(STATIC/script).read_text())
     assert page.evaluate('calls') == []

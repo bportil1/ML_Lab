@@ -1,6 +1,7 @@
 """Consolidated presentation, preserved distinct scientific operations and exports."""
 import json
 from pathlib import Path
+from test_wcs07_shared_matrix import install_readonly_matrix
 
 import pytest
 
@@ -93,6 +94,7 @@ def test_matrix_first_and_lazy_actual_association_view(page, tmp_path):
       URL.createObjectURL=blob=>{if(blob.type==='application/json')window.exported=blob.text().then(JSON.parse);return original(blob)};
       HTMLAnchorElement.prototype.click=function(){};
     }''', {'result': result, 'shared': _renderer().read_text()})
+    install_readonly_matrix(page)
     page.add_script_tag(content=(STATIC/'ml_lab_structured_network.js').read_text())
     assert page.evaluate('calls') == 0
     page.locator('[data-network-action=compute]').click()

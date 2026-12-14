@@ -36,7 +36,7 @@ def _shared_graph_available() -> bool:
         return False
 
 
-def _shared_graph_asset_revision() -> str | None:
+def _shared_graph_asset_revision(asset: str = "interactive_graph_view.mjs") -> str | None:
     """Fingerprint the *installed* PAH_Shared renderer used by this process.
 
     A fixed /pah-shared URL previously allowed Firefox's cached ES module to
@@ -46,7 +46,7 @@ def _shared_graph_asset_revision() -> str | None:
     try:
         from importlib.resources import files
         root = files('pah_shared').joinpath('static')
-        content = root.joinpath('interactive_graph_view.mjs').read_bytes()
+        content = root.joinpath(asset).read_bytes()
         return hashlib.sha256(content).hexdigest()[:20]
     except (ImportError, ModuleNotFoundError, OSError, TypeError):
         return None
@@ -603,4 +603,5 @@ def install_structured_routes(blueprint: Blueprint, *, name: str, project_root: 
                                model_query_ids=model_query_ids(model_text),
                                shared_graph_available=_shared_graph_available(),
                                shared_graph_revision=_shared_graph_asset_revision(),
+                               shared_matrix_revision=_shared_graph_asset_revision("readonly_matrix.mjs"),
                                graph_controller_revision=_structured_controller_revision()), status

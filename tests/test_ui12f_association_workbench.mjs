@@ -38,7 +38,7 @@ function fixture(url){
   for(const name of ['status','variables','conditioning','association-view','surface','graph-controls','results','matrix','inspector','threshold','bins','missing','min-samples','min-stratum','summary','metadata'])fields[name]=doc.createElement('div');
   for(const name of ['compute','export','fit','overview','clear'])actions[name]=doc.createElement('button');
   Object.assign(fields['association-view'],{open:false}); fields.threshold.value='.5';fields.bins.value='{}';
-  panel.dataset={revision,networkUrl:'/fixture',sharedGraphUrl:url};
+  panel.dataset={revision,networkUrl:'/fixture',sharedGraphUrl:url,sharedMatrixUrl:new URL('readonly_matrix.mjs',sharedURL).href};
   panel.querySelector=s=>s.includes('action=')?actions[s.match(/"([^"]+)"/)[1]]:fields[s.slice(14,-1)];
   doc.querySelector=()=>panel;
   let calls=0;globalThis.document=doc;globalThis.fetch=async()=>{calls++;return {ok:true,json:async()=>structuredClone({source_revision:revision,report,view})};};

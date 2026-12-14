@@ -1,5 +1,5 @@
 /* Whole-network empirical information controller; scientific analysis is owned
- * by ML_Lab, visualization by the single installed PAH_Shared graph engine.
+ * by ML_Lab, presentation by the installed PAH_Shared matrix and graph engines.
  * All results are ephemeral and source SHA-bound. Never infer structural,
  * probabilistic, causal, or propagation edges from empirical MI/CMI.
  */
@@ -13,7 +13,32 @@
   const names = field => field.multiple ? Array.from(field.selectedOptions, x => x.value) : field.value.split(',').map(x => x.trim()).filter(Boolean);
   let result = null, module = null, viewer = null, busy = false, epoch = 0;
   let pairLookup = new Map(), nodeLookup = new Map();
-  let workbench = null, displayedView = null;
+  let workbench = null, displayedView = null, matrix = null, matrixModule = null;
+  let selectedEvidence = null;
+  const evidenceKey = (kind,id) => JSON.stringify([kind,id]);
+  function selectionStatus(text) { if (el('selection-status')) el('selection-status').textContent = text; }
+  function clearSelection() {
+    selectedEvidence = null; matrix?.clear(); selectionStatus('');
+    el('inspector').textContent = 'Select a graph node, link or matrix cell.';
+    if (viewer && displayedView && viewer.selection) viewer.update(displayedView, {preserveSelection:false});
+  }
+  function syncGraphSelection() {
+    if (!selectedEvidence) return;
+    const {kind,id} = selectedEvidence;
+    const present = kind === 'node' || result.view.edges.some(edge => edge.id === id);
+    const visible = kind === 'node' || displayedView?.edges.some(edge => edge.id === id);
+    if (!viewer || (association && !association.open)) {
+      selectionStatus(present ? 'Evidence selected. Open the optional graph to see its corresponding record.' : 'Matrix-only evidence: no measured graph edge.');
+      return;
+    }
+    if (present && visible) {
+      if (viewer.selection?.kind !== kind || viewer.selection?.id !== id) viewer.select(kind,id,{recenter:true});
+      selectionStatus('Corresponding graph record selected.');
+    } else {
+      if (viewer.selection) viewer.update(displayedView,{preserveSelection:false});
+      selectionStatus(present ? 'Matrix-only selection at the current graph threshold.' : 'Matrix-only evidence: no measured graph edge.');
+    }
+  }
   function legacyControls(show) {
     for (const name of ['fit', 'overview']) action(name).hidden = !show;
   }
@@ -30,7 +55,8 @@
     el('surface').replaceChildren();
     el('graph-controls').hidden = true;
     el('results').hidden = true;
-    el('matrix').replaceChildren();
+    matrix?.destroy(); matrix = null; el('matrix').replaceChildren();
+    selectedEvidence = null; selectionStatus('');
     el('inspector').textContent = 'Select a graph node, link or matrix cell.';
     pairLookup.clear(); nodeLookup.clear();
     result = null; action('export').disabled = true;
@@ -39,6 +65,7 @@
   function inspect(kind, id) {
     const data = kind === 'edge' ? pairLookup.get(id) : nodeLookup.get(id);
     if (!data) return;
+    selectedEvidence = {kind,id}; matrix?.select(evidenceKey(kind,id));
     el('inspector').textContent = pretty({
       record_type: kind === 'edge' ? 'empirical_association' : 'observed_variable',
       ...data,
@@ -64,7 +91,7 @@
   function renderGraph() {
     if (!result || (association && !association.open)) return;
     if (!module) {
-      el('surface').textContent = 'PAH_Shared interactive graph viewer unavailable. The complete measured matrix remains available above. Install the shared SU-02 renderer locally for graph visualization.';
+      el('surface').textContent = `PAH_Shared interactive graph viewer unavailable. ${matrix ? 'The complete measured matrix remains available above.' : 'The complete report remains available for export.'} Install the shared renderer locally for graph visualization.`;
       return;
     }
     const threshold = Number(el('threshold').value);
@@ -77,7 +104,7 @@
       if (!viewer) {
         const options = {
           onSelect: ({kind, id, source_revision}) => {
-            if (source_revision === sourceRevision) inspect(kind, id);
+            if (source_revision === sourceRevision) { inspect(kind, id); selectionStatus(matrix ? 'Corresponding matrix evidence selected.' : 'Graph evidence selected; shared matrix unavailable.'); }
           },
         };
         // Prefer the canonical UI-12 workbench. Keep older shared packages
@@ -94,73 +121,41 @@
         viewer.fit();
       } else viewer.update(view, {preserveSelection:true});
       displayedView = view;
+      syncGraphSelection();
       legacyControls(!workbench);
       el('graph-controls').hidden = false;
-      status(`Empirical network ready: ${view.edges.length} of ${result.view.edges.length} measured associations supplied to the graph at ≥ ${threshold} bits. Matrix includes every attempted pair.${workbench ? '' : ' Basic shared viewer: update the local PAH_Shared package to enable the graph workbench.'}`);
+      status(`Empirical network ready: ${view.edges.length} of ${result.view.edges.length} measured associations supplied to the graph at ≥ ${threshold} bits. ${matrix ? 'Matrix includes every attempted pair.' : 'Complete report available for export; shared matrix unavailable.'}${workbench ? '' : ' Basic shared viewer: update the local PAH_Shared package to enable the graph workbench.'}`);
     } catch (error) {
       status(`Shared graph rejected a view: ${error.message}`);
     }
   }
   function renderMatrix() {
-    const report = result.report, table = el('matrix');
-    const nodes = report.nodes, pairs = report.pairs;
-    // Avoid an argument-count ceiling on the full pair population.
+    const {nodes,pairs} = result.report;
     let max = 0;
-    for (const pair of pairs) {
-      if (Number.isFinite(pair.value_bits)) max = Math.max(max, Math.abs(pair.value_bits));
-    }
-    const pairKey = (a, b) => JSON.stringify([a, b]);
+    const pairKey = (a,b) => JSON.stringify([a,b]);
     const byPair = new Map();
     for (const pair of pairs) {
-      byPair.set(pairKey(pair.source_id, pair.target_id), pair);
-      byPair.set(pairKey(pair.target_id, pair.source_id), pair);
+      if (Number.isFinite(pair.value_bits)) max = Math.max(max,Math.abs(pair.value_bits));
+      byPair.set(pairKey(pair.source_id,pair.target_id),pair);
+      byPair.set(pairKey(pair.target_id,pair.source_id),pair);
     }
-    const head = document.createElement('thead'), header = document.createElement('tr');
-    const corner = document.createElement('th'); corner.scope = 'col';
-    function setLabel(cell, name) {
-      const label = document.createElement('span'); label.className = 'pah-matrix-label';
-      label.textContent = name; cell.title = name; cell.append(label);
-    }
-    setLabel(corner, 'Variable / variable'); header.append(corner);
-    for (const node of nodes) {
-      const cell = document.createElement('th'); cell.scope = 'col';
-      setLabel(cell, node.variable_id); header.append(cell);
-    }
-    head.append(header); table.append(head);
-    const body = document.createElement('tbody');
-    for (const a of nodes) {
-      const row = document.createElement('tr');
-      const label = document.createElement('th'); label.scope = 'row';
-      setLabel(label, a.variable_id); row.append(label);
-      for (const b of nodes) {
-        const cell = document.createElement('td');
+    const axes = nodes.map(node=>({id:node.id,label:node.variable_id}));
+    matrix = matrixModule.mountReadonlyMatrix(el('matrix'), {
+      rows:axes, columns:axes, cornerLabel:'Variable / variable',
+      describeCell(a,b) {
         const same = a.id === b.id;
-        const pair = same ? null : byPair.get(pairKey(a.id, b.id));
-        const value = same ? a.entropy_bits : pair?.value_bits;
-        const id = same ? a.id : pair?.id;
-        const kind = same ? 'node' : 'edge';
-        const button = document.createElement('button');
-        button.type = 'button'; button.className = 'mlwb-network-matrix-cell pah-matrix-value';
-        const measured = Number.isFinite(value);
-        button.textContent = measured ? Number(value).toFixed(3) : '—';
-        button.title = same ? `${a.variable_id}: H(X) · n=${a.support}`
-          : `${a.variable_id} ↔ ${b.variable_id} · n=${pair?.support ?? 0} · ${pair?.status ?? 'unavailable'}`;
-        button.addEventListener('click', () => {
-          inspect(kind, id);
-          if (viewer && (same || result.view.edges.some(e => e.id === id))) {
-            const visible = same || displayedView?.edges.some(e => e.id === id);
-            if (visible) viewer.select(kind, id, {recenter:true});
-          }
-        });
-        cell.dataset.matrixState = !measured ? 'unavailable' : same ? 'diagonal' : 'measured';
-        cell.dataset.matrixPalette = 'blue';
-        cell.dataset.strength = String(measured && !same && max > 0
-          ? Math.min(4, Math.ceil(4 * Math.abs(value) / max)) : 0);
-        cell.append(button); row.append(cell);
+        const node = nodeLookup.get(a.id);
+        const pair = same ? null : byPair.get(pairKey(a.id,b.id));
+        const value = same ? node.entropy_bits : pair?.value_bits;
+        const measured = Number.isFinite(value), id = same ? a.id : pair?.id;
+        return {key:id === undefined ? null : evidenceKey(same?'node':'edge',id),
+          text:measured?Number(value).toFixed(3):'—',
+          title:same?`${a.label}: H(X) · n=${node.support}`:
+            `${a.label} ↔ ${b.label} · n=${pair?.support ?? 0} · ${pair?.status ?? 'unavailable'}`,
+          state:!measured?'unavailable':same?'diagonal':'measured',palette:'blue',
+          strength:measured&&!same&&max>0?Math.min(4,Math.ceil(4*Math.abs(value)/max)):0};
       }
-      body.append(row);
-    }
-    table.append(body);
+    }, {onSelect:({key})=>{const [kind,id]=JSON.parse(key); inspect(kind,id); syncGraphSelection();}});
   }
   async function compute() {
     if (busy) return;
@@ -201,9 +196,16 @@
         conditioning:data.report.conditioning, joint_dependency:data.report.joint_dependency,
         support:data.report.support,
         limitations:data.report.limitations, source_digest:data.report.source_digest});
-      renderMatrix();
       action('export').disabled = false;
-      status('Information matrix ready. Every attempted pair is preserved.');
+      try {
+        if (!matrixModule) matrixModule = await import(panel.dataset.sharedMatrixUrl);
+        if (token !== epoch) return;
+        renderMatrix();
+        status('Information matrix ready. Every attempted pair is preserved.');
+      } catch (error) {
+        if (token !== epoch) return;
+        status(`Shared read-only matrix unavailable: ${error.message}. The complete report is available for export; update PAH_Shared locally.`);
+      }
       if (!association || association.open) await openAssociation();
     } catch (error) { if (token === epoch) { reset(); status(`Network unavailable: ${error.message}`); } }
     finally { busy = false; action('compute').disabled = false; }
@@ -223,7 +225,7 @@
   }
   association?.addEventListener('toggle', () => {
     if (association.open) openAssociation();
-    else workbench?.restore(); // Keep the graph in its owner panel when collapsed.
+    else { workbench?.restore(); syncGraphSelection(); } // Preserve report selection while collapsed.
   });
   for (const name of ['variables','conditioning','bins','missing','min-samples','min-stratum']) el(name)?.addEventListener('change',()=>{
     epoch++; reset(); status('Settings changed. Compute explicitly.');
@@ -232,10 +234,7 @@
   el('threshold').addEventListener('change', renderGraph);
   action('fit').addEventListener('click', () => viewer?.fit());
   action('overview').addEventListener('click', () => viewer?.overview());
-  action('clear').addEventListener('click', () => {
-    el('inspector').textContent = 'Select a graph node, link or matrix cell.';
-    if (viewer && displayedView) viewer.update(displayedView, {preserveSelection:false});
-  });
+  action('clear').addEventListener('click', clearSelection);
   action('export').addEventListener('click', () => {
     if (!result) return;
     const data = new Blob([JSON.stringify({source_revision:result.source_revision,

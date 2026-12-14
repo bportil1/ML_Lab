@@ -21,6 +21,12 @@ def shared_css():
         pytest.skip('install standalone PAH_Shared WCS-07 before testing shared CSS')
 
 
+def install_readonly_matrix(page):
+    shared = pytest.importorskip('pah_shared')
+    code = shared.static_asset('readonly_matrix.mjs').read_text()
+    page.evaluate("""code=>{document.querySelector('[data-mlwb-information-network]').dataset.sharedMatrixUrl=URL.createObjectURL(new Blob([code],{type:'text/javascript'}));}""", code)
+
+
 def styles(page, css):
     for name in ('ml_lab.css','pah-module-theme.css','ml_lab_pah_compat.css',
                  'ml_lab_workbench.css','ml_lab_pypique_visual.css',
@@ -112,6 +118,7 @@ def test_dynamic_information_matrix_and_slash_pair_identity(page, shared_css):
     page.set_content(f'<body class="mlwb-page"><div data-mlwb-information-network data-revision="revision" data-network-url="/fixture">{fields}{actions}{others}<div data-network-results hidden><div class="pah-readonly-matrix-scroll"><table class="pah-readonly-matrix" data-network-matrix data-mlwb-grid-passive="true"></table></div></div></div></body>')
     styles(page,shared_css)
     page.evaluate('(data)=>{window.fetch=async()=>new Response(JSON.stringify(data),{status:200})}',data)
+    install_readonly_matrix(page)
     page.add_script_tag(content=(STATIC/'ml_lab_structured_network.js').read_text())
     page.locator('[data-network-action=compute]').click()
     page.wait_for_function('document.querySelectorAll("[data-network-matrix] td").length===576')
@@ -138,4 +145,9 @@ def test_mounted_shared_asset_allowlist(tmp_path, shared_css):
     assert response.status_code==200 and response.mimetype=='text/css'
     assert response.get_data(as_text=True)==shared_css
     assert response.headers['Cache-Control']=='private, no-store'
+    module=client.get('/ml/pah-shared/readonly_matrix.mjs')
+    assert module.status_code==200 and module.mimetype=='text/javascript'
+    from pah_shared import static_asset
+    assert module.get_data()==static_asset('readonly_matrix.mjs').read_bytes()
+    assert module.headers['Cache-Control']=='private, no-store'
     assert client.get('/ml/pah-shared/unknown.css').status_code==404

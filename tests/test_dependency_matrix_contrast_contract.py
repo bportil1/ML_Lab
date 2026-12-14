@@ -23,8 +23,12 @@ def test_whole_network_matrix_uses_same_palette_and_preserves_graph_contract():
     html = (TEMPLATES / 'workbench_structured.html').read_text()
     assert 'readonly_matrix.css' in html and 'pah-readonly-matrix-scroll' in html
     js = (STATIC / 'ml_lab_structured_network.js').read_text()
-    assert 'pah-matrix-value' in js and 'cell.dataset.matrixState' in js
-    assert 'label.textContent = name; cell.title = name' in js
+    assert 'mountReadonlyMatrix' in js and 'describeCell(a,b)' in js
+    assert 'readonly_matrix.mjs' in html and 'data-shared-matrix-url' in html
+    from pah_shared import static_asset
+    shared = static_asset('readonly_matrix.mjs').read_text()
+    assert 'pah-matrix-value' in shared and 'cell.dataset.matrixState' in shared
+    assert 'span.textContent = name; cell.title = name' in shared
     assert 'data.tone' not in js and 'button.dataset.tone' not in js
     assert 'Math.max(0.00001, ...pairs' not in js
     css = (STATIC / 'ml_lab_workbench.css').read_text()

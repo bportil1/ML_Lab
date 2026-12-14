@@ -86,3 +86,18 @@ def test_shared_graph_asset_is_not_cachable_by_browser():
     assert 'await import(root.dataset.graphModuleUrl)' in controller
     assert 'array missing or exceeds (5000|15000)' in controller
     assert 'Check the actual served asset' in controller
+
+
+def test_readonly_matrix_revision_follows_installed_bytes(monkeypatch, tmp_path):
+    assets = tmp_path / 'static'
+    assets.mkdir()
+    matrix = assets / 'readonly_matrix.mjs'
+    matrix.write_bytes(b'old matrix')
+    monkeypatch.setattr(importlib.resources, 'files', lambda package: tmp_path)
+    revision = _isolated_function(ROUTES, '_shared_graph_asset_revision', file=UI / 'workbench_structured_routes.py')
+    first = revision('readonly_matrix.mjs')
+    matrix.write_bytes(b'new matrix')
+    assert first != revision('readonly_matrix.mjs')
+    assert "asset='readonly_matrix.mjs', v=shared_matrix_revision" in TEMPLATE
+    matrix.unlink()
+    assert revision('readonly_matrix.mjs') is None

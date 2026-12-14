@@ -82,6 +82,7 @@
 <section class="panel mlwb-information-network" id="mlwb-network" data-mlwb-information-network
          data-network-url="{{ url_for(request.blueprint + '.workbench_structured_network', source_revision='sha256:' + source.sha256, generation=active_context.generation, view_binding=view_binding) }}"
          data-revision="sha256:{{ selection.sha256 }}"
+         data-shared-matrix-url="{{ url_for(request.blueprint + '.pah_shared_asset', asset='readonly_matrix.mjs', v=shared_matrix_revision|default('')) }}"
          {% if shared_graph_available %}data-shared-graph-url="{{ url_for(request.blueprint + '.pah_shared_asset', asset='interactive_graph_view.mjs', v=shared_graph_revision) }}"{% endif %} data-mlwb-fold="suc04.information-matrix">
   <h2>Information matrix</h2>
   <p><strong>Source:</strong> {{ source.path }} · {{ source.topology }} · {{ source.rows }} aligned observations{% if source.population_id %} · Population: {{ source.population_id }}{% endif %}</p>
@@ -110,6 +111,8 @@
     <div class="mlwb-network-matrix-scroll pah-readonly-matrix-scroll" role="region" aria-label="Complete information matrix scroll area" tabindex="0"><table class="pah-readonly-matrix" data-network-matrix data-mlwb-grid-passive="true" aria-label="Complete information matrix"></table></div>
     <section class="mlwb-network-selection">
         <h3>Selected variable or association</h3>
+        <p data-network-selection-status role="status" class="tiny muted"></p>
+        <button type="button" class="button secondary" data-network-action="clear">Clear selection</button>
         <pre data-network-inspector class="mlwb-structured-json">Select a matrix cell, or a node or link in the optional association graph.</pre>
         <p class="tiny muted">Edge values are empirical MI/CMI in bits, with per-pair support. No arrow represents an inferred direction.</p>
       </section>
@@ -119,7 +122,6 @@
         <div class="button-row" data-network-graph-controls hidden>
           <button type="button" class="button secondary" data-network-action="fit">Fit</button>
           <button type="button" class="button secondary" data-network-action="overview">Overview</button>
-          <button type="button" class="button secondary" data-network-action="clear">Clear selection</button>
         </div>
         <p class="tiny muted">Graph exports describe the supplied threshold-filtered presentation, not the complete scientific report. Use Export complete report JSON above for every attempted pair and its provenance.</p>
         <div data-network-surface class="mlwb-shared-graph-surface" aria-label="Observed-variable information graph"></div>
