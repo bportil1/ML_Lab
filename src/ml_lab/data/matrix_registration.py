@@ -163,18 +163,12 @@ def register_owned_matrix(path, request, *, project_root, output_root='analysis/
     """
     from .matrix_owner import finalize_owned_matrix, resolve_matrix_source, MatrixSourceError
     from .provenance import persist_transformation_provenance
-    from ml_lab.experiments.datasets import automatic_predictor_metadata
 
     source = Path(path).expanduser().absolute()
     result = finalize_owned_matrix(source, request)
-    original = resolve_matrix_source(source, expected_source=request['source'])
     decoded = decode_working_matrix_export(result)
     if not decoded['rows']:
         raise MatrixSourceError('A registered dataset requires at least one observation')
-    # Preserve exclusion of original provenance columns, even after renaming.
-    reserved = automatic_predictor_metadata(source)
-    ids = {c['id'] for c in original['columns'] if c['title'] in reserved}
-    result['manifest']['predictor_metadata_ids'] = [c['id'] for c in decoded['columns'] if c['id'] in ids]
     output = _output_directory(project_root, output_root)
     destination = output / ('matrix-' + uuid.uuid4().hex)
     staging = Path(tempfile.mkdtemp(prefix='.matrix-staging-', dir=output))

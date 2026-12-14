@@ -201,7 +201,7 @@ def preview_owned_matrix(path: str | Path, request: dict | None = None, *,
 
 
 def finalize_owned_matrix(path: str | Path, request: dict, *, collection_manifest=None) -> dict:
-    """Read-only exchange; no local persistence or dataset registration yet."""
+    """Read-only exchange with the same scientific metadata as publication."""
     from .matrix_exchange import export_working_matrix
     if (not isinstance(request, dict) or set(request) !=
             {'source', 'working_source', 'operations', 'column_ids', 'row_ids', 'format'}
@@ -210,7 +210,17 @@ def finalize_owned_matrix(path: str | Path, request: dict, *, collection_manifes
         raise MatrixSourceError('Finalization requires an explicit column layout and all source rows')
     snapshot = resolve_matrix_source(path, expected_source=request['source'],
                                      collection_manifest=collection_manifest)
-    return export_working_matrix(snapshot, request)
+    result = export_working_matrix(snapshot, request)
+    # Both download and project publication must preserve metadata exclusions
+    # by stable ID, including after column renames or layout changes.
+    from ml_lab.experiments.datasets import automatic_predictor_metadata
+    reserved = automatic_predictor_metadata(path)
+    metadata_ids = {c['id'] for c in snapshot['columns'] if c['title'] in reserved}
+    result['manifest']['predictor_metadata_ids'] = [
+        c['id'] for c in result['manifest']['columns'] if c['id'] in metadata_ids]
+    resolve_matrix_source(path, expected_source=request['source'],
+                          collection_manifest=collection_manifest)
+    return result
 
 
 def resolve_selected_matrix(store, selection: dict, *, expected_source: dict | None = None) -> dict:
