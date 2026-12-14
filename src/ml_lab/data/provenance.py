@@ -7,6 +7,7 @@ import os
 import tempfile
 from datetime import datetime, timezone
 from importlib import metadata
+from itertools import count
 from pathlib import Path
 from typing import Any, Iterable, Mapping
 
@@ -283,14 +284,18 @@ def persist_transformation_provenance(
     return event
 
 
-def trace_lineage(path: str | Path, *, max_depth: int = 100) -> dict[str, Any]:
+def trace_lineage(path: str | Path, *, max_depth: int | None = None) -> dict[str, Any]:
     """Trace recorded ML Lab transformation events from a dataset back to its raw root.
 
     Only explicit ML Lab provenance sidecars are treated as authoritative edges. Similarity
     or dataset-comparison heuristics are intentionally not promoted into lineage. Parent
     traversal follows the event linkage recorded when the transformation was created; a
     sidecar that merely appears beside a source later does not retroactively create history.
+    The default follows all recorded events, with cycle detection; an explicit
+    max_depth is an optional budget, not an authoritative partial chain.
     """
+    if max_depth is not None and (type(max_depth) is not int or max_depth < 1):
+        raise ValueError("max_depth must be a positive integer or None")
     target_path = Path(path).expanduser().resolve()
     if not target_path.is_file():
         raise FileNotFoundError(f"dataset not found: {target_path}")
@@ -303,9 +308,12 @@ def trace_lineage(path: str | Path, *, max_depth: int = 100) -> dict[str, Any]:
     expected_event_id: str | None = None
     root: dict[str, Any] = target
 
-    for _ in range(max_depth):
+    for _ in (count() if max_depth is None else range(max_depth)):
         sidecar = provenance_sidecar_path(current_path)
         if not sidecar.is_file():
+            if expected_event_id is not None:
+                warnings.append(f"Recorded parent provenance sidecar is missing: {sidecar}")
+                valid = False
             root = describe_dataset(current_path) if current_path.is_file() else root
             break
         try:

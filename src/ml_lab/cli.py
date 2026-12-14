@@ -93,7 +93,7 @@ def _parser() -> argparse.ArgumentParser:
 
     data_lineage = data_sub.add_parser("lineage", help="Trace authoritative ML Lab provenance for a CSV/TSV dataset")
     data_lineage.add_argument("path", help="Dataset path to trace back through recorded ML Lab transformations")
-    data_lineage.add_argument("--max-depth", type=int, default=100, help="Maximum recorded transformation depth")
+    data_lineage.add_argument("--max-depth", type=int, default=None, help="Optional maximum recorded transformation depth (default: complete lineage)")
     data_lineage.add_argument("--output", default=None, help="Optional JSON destination for the lineage artifact")
 
     ui = sub.add_parser("ui", help="Start the optional standalone ML Lab web UI")

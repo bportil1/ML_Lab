@@ -17,8 +17,6 @@ from .types import (
 )
 
 
-_MAX_ATTRIBUTE_VALUE_SAMPLES = 10_000
-_MAX_TEXT_VALUE_SAMPLES = 10_000
 _SCAN_CHUNK_BYTES = 64 * 1024
 _XML_DECL_RE = re.compile(br"<\?xml\s+[^>]*encoding\s*=\s*['\"]([^'\"]+)['\"]", re.IGNORECASE)
 _IDENTIFIER_NAMES = {"id", "identifier", "uuid", "guid", "key", "uid"}
@@ -239,14 +237,16 @@ def inspect_xml_structure(
     max_source_bytes: int | None = None,
     max_unique_paths: int | None = None,
     max_namespaces: int | None = None,
-    max_attribute_value_samples: int = _MAX_ATTRIBUTE_VALUE_SAMPLES,
-    max_text_value_samples: int = _MAX_TEXT_VALUE_SAMPLES,
+    max_attribute_value_samples: int | None = None,
+    max_text_value_samples: int | None = None,
 ) -> XmlStructureArtifact:
-    """Safely parse XML and produce a bounded structural-analysis artifact.
+    """Safely parse XML and produce a complete structural-analysis artifact.
 
     Sprint 2 extends the ingestion artifact with path-level hierarchy, attribute,
     cardinality, optional/repeated branch, likely-ID, and record-candidate analysis.
-    Parsing remains streaming and source files remain immutable.
+    Parsing remains streaming and source files remain immutable. Value evidence
+    is exhaustive unless the caller explicitly requests a sample budget; the
+    recorded sample and occurrence counts distinguish those cases.
     """
 
     source = Path(path).expanduser().resolve()
@@ -265,9 +265,9 @@ def inspect_xml_structure(
     source_size = source.stat().st_size
     if max_source_bytes is not None and source_size > max_source_bytes:
         raise XmlSafetyError(f"XML source size limit exceeded ({max_source_bytes:,} bytes)")
-    if max_attribute_value_samples < 1:
+    if max_attribute_value_samples is not None and (type(max_attribute_value_samples) is not int or max_attribute_value_samples < 1):
         raise ValueError("max_attribute_value_samples must be at least 1")
-    if max_text_value_samples < 1:
+    if max_text_value_samples is not None and (type(max_text_value_samples) is not int or max_text_value_samples < 1):
         raise ValueError("max_text_value_samples must be at least 1")
 
     if source_sha256 is None:
@@ -341,7 +341,8 @@ def inspect_xml_structure(
                     attr_key = str(attr_name)
                     attr_stats = stats.attributes.setdefault(attr_key, _AttributeStats())
                     attr_stats.occurrence_count += 1
-                    if attr_stats.sampled_value_count < max_attribute_value_samples:
+                    if (max_attribute_value_samples is None or
+                            attr_stats.sampled_value_count < max_attribute_value_samples):
                         attr_stats.sampled_value_count += 1
                         attr_stats.distinct_values.add(str(attr_value))
 
@@ -364,7 +365,8 @@ def inspect_xml_structure(
                 stats.mixed_content_occurrence_count += 1
             if element.text is not None and element.text.strip():
                 stats.text_occurrence_count += 1
-                if stats.text_sampled_value_count < max_text_value_samples:
+                if (max_text_value_samples is None or
+                        stats.text_sampled_value_count < max_text_value_samples):
                     text_value = element.text.strip()
                     stats.text_sampled_value_count += 1
                     stats.distinct_text_values.add(text_value)

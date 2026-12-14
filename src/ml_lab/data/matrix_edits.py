@@ -18,8 +18,6 @@ from typing import Any, Mapping, Sequence
 from .intake import inspect_file
 from .provenance import describe_dataset, persist_transformation_provenance
 
-MAX_DRAFT_EDITS = 5000
-MAX_CELL_CHARS = 16_384
 _SHA256 = re.compile(r"[0-9a-f]{64}\Z")
 
 
@@ -49,8 +47,8 @@ def _source_record(path: Path, expected_sha256: str):
 
 def _validate_edits(edits: Sequence[Mapping[str, Any]], *, rows: int,
                     columns: int, dtypes: Sequence[str]) -> dict[tuple[int, int], str]:
-    if not isinstance(edits, list) or not 1 <= len(edits) <= MAX_DRAFT_EDITS:
-        raise MatrixDraftError(f"Submit between 1 and {MAX_DRAFT_EDITS} edited cells")
+    if not isinstance(edits, list) or not edits:
+        raise MatrixDraftError("Submit at least one edited cell")
     changes: dict[tuple[int, int], str] = {}
     for item in edits:
         if not isinstance(item, dict):
@@ -58,7 +56,7 @@ def _validate_edits(edits: Sequence[Mapping[str, Any]], *, rows: int,
         row, col, value = item.get("row"), item.get("column"), item.get("value")
         if (type(row) is not int or type(col) is not int or not 1 <= row <= rows
                 or not 0 <= col < columns or not isinstance(value, str)
-                or len(value) > MAX_CELL_CHARS or "\x00" in value):
+                or "\x00" in value):
             raise MatrixDraftError("Invalid row, column or cell value")
         key = row, col
         if key in changes:

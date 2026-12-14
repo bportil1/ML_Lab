@@ -275,7 +275,8 @@ def _data_lineage(payload: dict[str, Any]) -> dict[str, Any]:
     path = payload.get("path")
     if not isinstance(path, (str, bytes)) or not str(path):
         raise PayloadError("data.lineage payload must contain path")
-    return data.trace_lineage(str(path), max_depth=int(payload.get("max_depth", 100)))
+    max_depth = payload.get("max_depth")
+    return data.trace_lineage(str(path), max_depth=None if max_depth is None else int(max_depth))
 
 
 def _data_transform_apply(payload: dict[str, Any]) -> dict[str, Any]:

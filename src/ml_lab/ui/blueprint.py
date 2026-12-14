@@ -95,7 +95,7 @@ def _transform_column_catalog(source: str) -> list[dict[str, Any]]:
     """Build lightweight UI metadata for column selection without changing data."""
     profile = data.profile_file(
         source,
-        max_rows=5_000,
+        max_rows=None,
         relationship_rows=0,
         max_relationship_columns=2,
         max_relationship_pairs=0,

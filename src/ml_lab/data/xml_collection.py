@@ -216,7 +216,7 @@ def inventory_xml_collection(
             namespaces=tuple((item.prefix, item.uri) for item in artifact.namespaces),
             element_count=artifact.element_count,
             unique_path_count=artifact.unique_element_path_count,
-            record_candidates=tuple(item.to_record() for item in artifact.record_candidates[:10]),
+            record_candidates=tuple(item.to_record() for item in artifact.record_candidates),
         ))
     return XmlCollectionInventory(str(root), recursive, include_hidden, includes, excludes,
                                   tuple(result), total_bytes)

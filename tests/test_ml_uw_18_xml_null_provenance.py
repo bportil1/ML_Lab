@@ -84,7 +84,7 @@ def test_preview_limit_and_non_mutation(tmp_path):
     result = preview_xml_null_provenance(a, aa, inventory, 'a.xml', max_records=1)
     assert result['truncated'] is True and result['preview_record_count'] == 1
     assert a.read_bytes() == original
-    for invalid in (0, 501, True, -1):
+    for invalid in (0, True, -1, 1.5):
         with pytest.raises(XmlNullProvenanceError, match='max_records'):
             preview_xml_null_provenance(a, aa, inventory, 'a.xml', max_records=invalid)
 

@@ -179,8 +179,8 @@ def preview_xml_null_provenance(
     gets a typed None plus the exact reason. Repeated values are returned as
     separate observations; they are *not* a single scalar null.
     """
-    if not isinstance(max_records, int) or isinstance(max_records, bool) or not 1 <= max_records <= 500:
-        raise XmlNullProvenanceError('max_records must be between 1 and 500')
+    if not isinstance(max_records, int) or isinstance(max_records, bool) or max_records < 1:
+        raise XmlNullProvenanceError('max_records must be a positive integer')
     if not isinstance(inventory, Mapping) or inventory.get('schema') != INVENTORY_SCHEMA:
         raise XmlNullProvenanceError('unsupported XML field inventory')
     if not isinstance(artifact, XmlStructureArtifact):
