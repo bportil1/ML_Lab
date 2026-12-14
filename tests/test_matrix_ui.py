@@ -28,8 +28,11 @@ def test_matrix_editor_mounts_and_saves_derived_dataset(tmp_path):
     matrix_url = source_url + "/matrix"
     matrix = client.get(matrix_url)
     assert matrix.status_code == 200
-    assert b"matrix-draft" in matrix.data
-    assert b"ml_lab_matrix_editor.js" in matrix.data
+    assert b"matrix-working" in matrix.data
+    assert b"ml_lab_matrix_working.js" in matrix.data
+    legacy = client.get(matrix_url + "?legacy=1")
+    assert b"matrix-draft" in legacy.data
+    assert b"ml_lab_matrix_editor.js" in legacy.data
     sha = data.inspect_file(original).sha256
     result = client.post(matrix_url + "/save", json={"source_sha256": sha,
                          "edits": [{"row": 2, "column": 1, "value": "gamma"}]})

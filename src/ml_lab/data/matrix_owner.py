@@ -157,7 +157,8 @@ def resolve_matrix_source(path: str | Path, *, expected_source: dict | None = No
 
 
 def preview_owned_matrix(path: str | Path, request: dict | None = None, *,
-                         collection_manifest: str | Path | None = None) -> dict:
+                         collection_manifest: str | Path | None = None,
+                         expected_file_sha256: str | None = None) -> dict:
     """Initial preview or replay against a fresh complete owner snapshot.
 
     Only the Shared preview request contract is accepted; in particular the
@@ -171,9 +172,25 @@ def preview_owned_matrix(path: str | Path, request: dict | None = None, *,
             raise MatrixSourceError('An exact owner matrix source identity is required')
     snapshot = resolve_matrix_source(path, expected_source=None if request is None else request['source'],
                                      collection_manifest=collection_manifest)
+    if expected_file_sha256 is not None and snapshot['source']['file_sha256'] != expected_file_sha256:
+        raise MatrixSourceChanged('Matrix source changed; reopen the source page')
     if request is None:
         request = {'source': snapshot['source'], 'operations': [], 'page': 0, 'page_size': 50}
-    return preview(snapshot, request)
+    from .matrix_profile import profile_matrix_snapshot
+    return preview(snapshot, request, profile_builder=profile_matrix_snapshot)
+
+
+def finalize_owned_matrix(path: str | Path, request: dict, *, collection_manifest=None) -> dict:
+    """Read-only exchange; no local persistence or dataset registration yet."""
+    from .matrix_exchange import export_working_matrix
+    if (not isinstance(request, dict) or set(request) !=
+            {'source', 'working_source', 'operations', 'column_ids', 'row_ids', 'format'}
+            or not isinstance(request['source'], dict) or request['row_ids'] is not None
+            or not isinstance(request['column_ids'], list) or not request['column_ids']):
+        raise MatrixSourceError('Finalization requires an explicit column layout and all source rows')
+    snapshot = resolve_matrix_source(path, expected_source=request['source'],
+                                     collection_manifest=collection_manifest)
+    return export_working_matrix(snapshot, request)
 
 
 def resolve_selected_matrix(store, selection: dict, *, expected_source: dict | None = None) -> dict:

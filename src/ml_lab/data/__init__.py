@@ -51,7 +51,7 @@ from .table import read_table_page
 from .matrix_edits import MatrixDraftError, commit_matrix_draft
 from .matrix_exchange import export_working_matrix, decode_working_matrix_export
 from .matrix_profile import profile_owned_matrix
-from .matrix_owner import MatrixSourceError, MatrixSourceChanged, resolve_matrix_source, preview_owned_matrix, resolve_selected_matrix
+from .matrix_owner import MatrixSourceError, MatrixSourceChanged, resolve_matrix_source, preview_owned_matrix, resolve_selected_matrix, finalize_owned_matrix
 from .types import (
     ColumnProfile,
     DataFileRecord,

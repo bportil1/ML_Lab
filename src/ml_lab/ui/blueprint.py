@@ -459,7 +459,7 @@ def create_ui_blueprint(
             except (ModuleNotFoundError, FileNotFoundError, OSError):
                 abort(404)
         else:
-            if asset not in {"matrix_editor.mjs", "matrix_inspector.mjs", "matrix.css", "readonly_matrix.css"}:
+            if asset not in {"matrix_editor.mjs", "matrix_inspector.mjs", "matrix_workbench.mjs", "matrix.css", "readonly_matrix.css"}:
                 abort(404)
             try:
                 from pah_shared import static_asset
@@ -471,7 +471,7 @@ def create_ui_blueprint(
         # unchanged URL can preserve an obsolete validator after offline
         # package updates. Never cache the opt-in graph engine; the Structured
         # Uncertainty page also uses its content hash as the import URL version.
-        if asset in {"readonly_matrix.css", "matrix_inspector.mjs", "matrix.css"}:
+        if asset in {"readonly_matrix.css", "matrix_editor.mjs", "matrix_inspector.mjs", "matrix_workbench.mjs", "matrix.css"}:
             headers = {"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"}
         elif asset in interactive:
             revision = hashlib.sha256(contents).hexdigest()[:20]
@@ -2234,7 +2234,10 @@ def create_ui_blueprint(
             abort(400)
         return render_template(
             "ml_lab_ui/matrix.html", version=__version__, source=record.to_record(),
-            source_dtypes=data.describe_dataset(path)["dtypes"],
+            legacy=request.args.get("legacy") == "1",
+            source_dtypes=(data.describe_dataset(path)["dtypes"] if request.args.get("legacy") == "1" else []),
+            workbench_url=url_for(request.blueprint + ".owned_matrix_workbench", token=token, sha256=record.sha256),
+            finalize_url=url_for(request.blueprint + ".owned_matrix_finalize", token=token),
             rows_url=url_for(request.blueprint + ".source_rows", token=token),
             save_url=url_for(request.blueprint + ".save_matrix_draft", token=token),
             profile_url=url_for(request.blueprint + ".owned_matrix_profile", token=token, sha256=record.sha256),
@@ -2271,10 +2274,25 @@ def create_ui_blueprint(
             if not isinstance(payload, dict):
                 return jsonify({"error": "Expected JSON object"}), 400
         try:
-            result = data.preview_owned_matrix(path, payload)
+            result = data.preview_owned_matrix(path, payload, expected_file_sha256=request.args.get("sha256"))
         except data.MatrixSourceChanged as exc:
             return jsonify({"error": str(exc)}), 409
-        except (OSError, ValueError, TypeError, KeyError) as exc:
+        except (OSError, ValueError, TypeError, KeyError, ImportError) as exc:
+            return jsonify({"error": str(exc)}), 400
+        response = jsonify(result)
+        response.headers["Cache-Control"] = "no-store"
+        return response
+
+    @blueprint.post("/data/source/<token>/matrix/finalize")
+    def owned_matrix_finalize(token: str):
+        path = verify_path(token)
+        if path.resolve() != path:
+            abort(404)
+        try:
+            result = data.finalize_owned_matrix(path, request.get_json(silent=True))
+        except data.MatrixSourceChanged as exc:
+            return jsonify({"error": str(exc)}), 409
+        except (OSError, ValueError, TypeError, KeyError, ImportError) as exc:
             return jsonify({"error": str(exc)}), 400
         response = jsonify(result)
         response.headers["Cache-Control"] = "no-store"

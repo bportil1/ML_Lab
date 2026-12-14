@@ -4,9 +4,10 @@
 {% block content %}
 <a class="back" href="{{ source_url }}">← Source table</a>
 <section class="workspace-head">
-  <div><p class="eyebrow">Data Lab · local derived dataset</p><h1>Matrix editor</h1>
-    <p class="lede">{{ source.relative_path }} — Edit a draft, then save to a new dataset. The source is never overwritten.</p></div>
+  <div><p class="eyebrow">Data Lab · local derived dataset</p><h1>{{ "Legacy matrix draft" if legacy else "Working matrix" }}</h1>
+    <p class="lede">{{ source.relative_path }} — {{ "Edit a draft, then save to a new dataset." if legacy else "Inspect, select, reorder and edit a working matrix. Download the explicit extraction and its provenance together." }} The source is never overwritten.</p></div>
 </section>
+{% if legacy %}
 <details class="panel" id="matrix-profile-panel" data-profile-url="{{ profile_url }}" data-inspector-url="{{ url_for(request.blueprint + '.pah_shared_asset', asset='matrix_inspector.mjs') }}">
   <summary>Inspect and group columns</summary>
   <p class="muted">Exact full-source counts; suggested statistical types do not change the stored values. Grouping and selection are exploratory here; the proposed layout is not applied to the legacy draft editor or saved in this step.</p>
@@ -18,5 +19,12 @@
   data-save-url="{{ save_url }}" data-shared-editor-url="{{ url_for(request.blueprint + '.pah_shared_asset', asset='matrix_editor.mjs') }}" data-dtypes='{{ source_dtypes|tojson }}' data-source-hash="{{ source.sha256 }}" data-row-count="{{ source.row_count }}">
   <div id="matrix-message" class="matrix-subtle" role="status" aria-live="polite">Loading shared matrix editor…</div>
 </section>
+{% else %}
+<section id="matrix-working" class="matrix-workspace" data-workbench-url="{{ workbench_url }}"
+  data-finalize-url="{{ finalize_url }}" data-shared-workbench-url="{{ url_for(request.blueprint + '.pah_shared_asset', asset='matrix_workbench.mjs') }}">
+  <p role="status">Loading shared working matrix…</p>
+</section>
+<p class="muted">Project-local registration of this working matrix is pending. For the existing cell-edit-only save workflow, <a href="?legacy=1">open the legacy draft editor</a> (separate draft).</p>
+{% endif %}
 {% endblock %}
-{% block scripts %}<script defer src="{{ url_for(request.blueprint + '.static', filename='ml_lab_matrix_profile.js') }}"></script><script defer src="{{ url_for(request.blueprint + '.static', filename='ml_lab_matrix_editor.js') }}"></script>{% endblock %}
+{% block scripts %}{% if legacy %}<script defer src="{{ url_for(request.blueprint + '.static', filename='ml_lab_matrix_profile.js') }}"></script><script defer src="{{ url_for(request.blueprint + '.static', filename='ml_lab_matrix_editor.js') }}"></script>{% else %}<script defer src="{{ url_for(request.blueprint + '.static', filename='ml_lab_matrix_working.js') }}"></script>{% endif %}{% endblock %}

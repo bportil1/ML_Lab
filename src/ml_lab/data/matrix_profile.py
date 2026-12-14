@@ -93,13 +93,18 @@ def _suggest(name: str, values: list[str]) -> dict:
 def profile_owned_matrix(path, *, expected_file_sha256: str | None = None,
                          collection_manifest=None) -> dict:
     """Resolve an authorized complete matrix and return only profile metadata."""
-    from pah_shared import matrix_column_profile
     snapshot = resolve_matrix_source(path, collection_manifest=collection_manifest)
     if expected_file_sha256 is not None and snapshot['source']['file_sha256'] != expected_file_sha256:
         raise MatrixSourceChanged('Matrix source changed; reopen the source page')
+    return profile_matrix_snapshot(snapshot)
+
+
+def profile_matrix_snapshot(snapshot: dict) -> dict:
+    """Owner inference for a complete original or replayed working snapshot."""
+    from pah_shared import matrix_column_profile
     inference = {}
     for col in snapshot['columns']:
-        if not col['visible']:
+        if not col['visible'] or col['kind'] != 'text':
             continue
         cid = col['id']
         values = [row['values'][cid] for row in snapshot['rows']

@@ -101,7 +101,7 @@ def test_signed_profile_route_and_asset(tmp_path):
     client = app.test_client()
     html = client.post('/module/data', data={'paths': str(path)}).get_data(as_text=True)
     source = re.search(r'href="([^"]+/data/source/[^"/]+)"', html).group(1).replace('&amp;', '&')
-    matrix = client.get(source + '/matrix')
+    matrix = client.get(source + '/matrix?legacy=1')
     assert b'matrix-profile-panel' in matrix.data
     assert b'ml_lab_matrix_profile.js' in matrix.data
     url = source + '/matrix/profile?sha256=' + hashlib.sha256(path.read_bytes()).hexdigest()
