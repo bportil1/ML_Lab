@@ -91,9 +91,9 @@ def _suggest(name: str, values: list[str]) -> dict:
 
 
 def profile_owned_matrix(path, *, expected_file_sha256: str | None = None,
-                         collection_manifest=None) -> dict:
+                         collection_manifest=None, header_mode: str = "auto") -> dict:
     """Resolve an authorized complete matrix and return only profile metadata."""
-    snapshot = resolve_matrix_source(path, collection_manifest=collection_manifest)
+    snapshot = resolve_matrix_source(path, collection_manifest=collection_manifest, header_mode=header_mode)
     if expected_file_sha256 is not None and snapshot['source']['file_sha256'] != expected_file_sha256:
         raise MatrixSourceChanged('Matrix source changed; reopen the source page')
     return profile_matrix_snapshot(snapshot)

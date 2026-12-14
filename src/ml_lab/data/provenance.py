@@ -217,9 +217,12 @@ def persist_transformation_provenance(
     warnings: Iterable[str] = (),
     created_at: str | None = None,
     published_path: str | Path | None = None,
+    source_frame: pd.DataFrame | None = None,
 ) -> dict[str, Any]:
     """Persist an authoritative ML Lab transformation event beside a derived dataset."""
-    source = describe_dataset(source_path)
+    source = describe_dataset(source_path, frame=source_frame)
+    if source_frame is not None:
+        source["interpretation"] = "owner_matrix"
     derived = describe_dataset(derived_path)
     # Optional final location for an owner-staged directory publication.
     if published_path is not None:
@@ -356,7 +359,7 @@ def trace_lineage(path: str | Path, *, max_depth: int = 100) -> dict[str, Any]:
 
         parent = event.get("parent")
         if not parent:
-            if source_payload.get("source_type") == "xml":
+            if source_payload.get("source_type") == "xml" or source_payload.get("interpretation") == "owner_matrix":
                 root = dict(source_payload)
             else:
                 root = describe_dataset(source_path)

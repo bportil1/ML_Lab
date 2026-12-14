@@ -22,7 +22,13 @@ _HEX = re.compile(r"[0-9a-f]{64}\Z")
 
 
 def _dir(root: Path) -> Path:
-    return root / "artifacts" / "xml_collection_recipes"
+    parent = root / "artifacts"
+    if parent.is_symlink():
+        raise ValueError("Recipe snapshot parent must not be a symlink")
+    folder = parent / "xml_collection_recipes"
+    if folder.is_symlink():
+        raise ValueError("Recipe snapshot directory must not be a symlink")
+    return folder
 
 
 def _bytes(doc: Any) -> bytes:
@@ -218,3 +224,42 @@ def list_xml_recipes(project_root: str | Path, *, inventory_snapshot_id: str | N
                 "stale_until_rebuilt": True}
     finally:
         db.close()
+
+
+def reopen_xml_recipe(project_root: str | Path, *, snapshot_id: str | None = None,
+                      recipe: dict | None = None, min_shared_fraction: float = 0.5) -> tuple[dict, dict]:
+    """Rebuild an editable draft from saved evidence, never authorize extraction.
+
+    A changed/missing source is a hard failure; a new collection review is
+    required instead of silently rebinding an old recipe to new observations.
+    """
+    from .xml_collection import inventory_xml_collection
+    from .xml_similarity import compare_xml_collection
+    from .xml_collection_recipe import inspect_xml_collection_recipe, build_xml_collection_recipe
+    if (snapshot_id is None) == (recipe is None):
+        raise ValueError("Choose one saved recipe snapshot or exported recipe JSON")
+    if snapshot_id is not None:
+        recipe = read_xml_recipe_snapshot(project_root, snapshot_id)["recipe"]
+    sources = _verified_recipe(recipe)
+    selected = [rel for rel, _ in sources]
+    inventory = inventory_xml_collection(recipe["root_path"], recursive=True, include_hidden=True,
+                                         include_globs=("*",), selected_paths=selected)
+    by_path = {item.relative_path: item for item in inventory.files}
+    for rel, digest in sources:
+        item = by_path.get(rel)
+        if item is None or item.status != "parsed" or item.sha256 != digest:
+            raise ValueError(f"Saved recipe source changed or unavailable: {rel}; review the collection again")
+    report = compare_xml_collection(inventory, min_shared_fraction=min_shared_fraction)
+    root = recipe["record_root_canonical_path"]
+    acknowledged = recipe.get("acknowledge_variants") is True
+    catalog = inspect_xml_collection_recipe(inventory, report, selected, acknowledge_variants=acknowledged,
+                                            record_root_canonical_path=root)
+    draft = build_xml_collection_recipe(inventory, report, selected, root, recipe["selected_field_ids"],
+                                        acknowledge_variants=acknowledged,
+                                        allow_missing_fields=recipe.get("allow_missing_fields") is True,
+                                        rules=recipe.get("rules", []))
+    expected = {rel: "sha256:" + digest for rel, digest in sources}
+    if catalog["source_fingerprints"] != expected or any(
+            expected[item["relative_path"]] != item["source_fingerprint"] for item in draft["selected_sources"]):
+        raise ValueError("Saved recipe sources changed during revalidation")
+    return catalog, draft

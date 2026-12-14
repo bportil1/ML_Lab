@@ -9,6 +9,18 @@
   <p class="lede">Configure one record root and field mapping across reviewed XML sources. Validate missing fields and repeated-branch strategies before collection extraction. No CSV files are generated here.</p>
 </div></section>
 {% if error %}<div class="alert data-alert" role="alert">{{ error }}</div>{% endif %}
+{% if saved_receipt %}<div class="tip" role="status">Saved immutable recipe snapshot <code>{{ saved_receipt.snapshot_id }}</code>. It can be reopened by ID or from the recipe catalog after rebuilding its index. No extraction was run.</div>{% endif %}
+<details class="panel" data-mlwb-disclosure="xml_collection_recipe.reopen">
+  <summary><strong>Reopen a saved collection recipe</strong></summary>
+  <form method="post" action="{{ url_for(request.blueprint + '.xml_collection_recipe') }}">
+    <label>Saved snapshot ID <input name="snapshot_id" placeholder="64 hexadecimal characters"></label>
+    <label>Or paste previously exported recipe JSON <textarea name="saved_recipe_json" rows="4" spellcheck="false"></textarea></label>
+    <label>Minimum shared fraction <input name="min_shared_fraction" type="number" min="0" max="1" step="any" value="{{ min_shared_fraction }}"></label>
+    <p class="muted">Reopening checks the exact saved source fingerprints and rebuilds the recipe against current XML. Changed sources require a new collection review. The saved recipe is never overwritten.</p>
+    <button class="button secondary" type="submit" name="mode" value="reopen">Reopen for editing</button>
+    <a href="{{ url_for(request.blueprint + '.xml_catalog_browser', section='recipes') }}">Browse indexed recipes</a>
+  </form>
+</details>
 {% if not catalog %}
 <section class="panel" data-mlwb-fold="xml_collection_recipe.panel.1" data-mlwb-fold-label="Choose a reviewed collection"><p>Select and review XML files on the collection review page, then choose <strong>Configure shared extraction recipe</strong>.</p>
 <a class="button secondary" href="{{ url_for(request.blueprint + '.xml_collection_review', directory=directory, recursive=('1' if recursive else '0'), include_hidden=('1' if include_hidden else '0'), include_glob=include_glob, exclude_glob=exclude_glob, max_files=max_files, min_shared_fraction=min_shared_fraction) }}">Return to collection review</a></section>
@@ -22,6 +34,9 @@
 </section>
 <form method="post" data-xml-workflow-draft action="{{ url_for(request.blueprint + '.xml_collection_recipe') }}">
   <input type="hidden" name="directory" value="{{ directory }}">
+  <input type="hidden" name="inspected_root" value="{{ catalog.record_root_canonical_path or '' }}">
+  <input type="hidden" name="source_fingerprints" value='{{ catalog.source_fingerprints|tojson }}'>
+  {% if reopened %}<input type="hidden" name="reopened" value="1">{% endif %}
   <input type="hidden" name="include_glob" value="{{ include_glob }}">
   <input type="hidden" name="exclude_glob" value="{{ exclude_glob }}">
   <input type="hidden" name="max_files" value="{{ max_files if max_files is not none else '' }}">
@@ -36,9 +51,10 @@
     <select id="xml-c4-root" name="record_root" required>
       <option value="">Choose a root present in every selected source</option>
       {% for root in catalog.record_root_options %}
-        <option value="{{ root.canonical_path }}" {% if record_root == root.canonical_path %}selected{% endif %}>{{ root.display_path }} — min {{ root.min_records }} records; {{ root.field_count }} fields; candidate score {{ root.candidate_score }}</option>
+        <option value="{{ root.canonical_path }}" {% if record_root == root.canonical_path %}selected{% endif %}>{{ root.display_path }} — min {{ root.min_records }} records; {{ root.field_count }} fields; candidate score {{ root.candidate_score }}{% if root.covers_all_fields %}; complete field coverage{% else %}; subset of document fields{% endif %}{% if root.inside_repeated_population %}; inside repeated parent{% endif %}</option>
       {% endfor %}
     </select>
+    <p class="muted">Changing the root resets fields and branch rules to the new scope. Inspect available fields before validating. Roots with incomplete field coverage intentionally restrict the extraction.</p>
     <button class="button secondary" type="submit" name="mode" value="fields">Inspect available fields</button>
   </section>
   {% if catalog.record_root_canonical_path %}
@@ -51,11 +67,11 @@
       <span class="muted" data-predictor-count role="status" aria-live="polite"></span>
     </div>
     <div class="table-wrap"><table class="interactive-table" data-page-size="50" data-predictor-table>
-      <thead><tr><th>Use</th><th>Field / path</th><th>Type</th><th>Present in</th><th>Absent in</th><th>Repeated in</th></tr></thead>
+      <thead><tr><th>Use</th><th>Field / path</th><th>Type</th><th>Present in</th><th>Absent in</th><th>Optional in</th><th>Repeated in</th></tr></thead>
       <tbody>{% for field in catalog.fields %}<tr>
         <td><input type="checkbox" name="field" data-predictor value="{{ field.field_id }}" {% if field.field_id in fields %}checked{% endif %} aria-label="Select {{ field.field_id }}"></td>
         <td><code>{{ field.relative_path }}</code></td><td>{{ field.kind }}</td>
-        <td>{{ field.present_in|length }}</td><td>{{ field.missing_in|length }}</td><td>{{ field.repeated_in|length }}</td>
+        <td>{{ field.present_in|length }}</td><td>{{ field.missing_in|length }}</td><td>{{ field.optional_in|length }}</td><td>{{ field.repeated_in|length }}</td>
       </tr>{% endfor %}</tbody></table></div>
     <label class="check"><input type="checkbox" name="reject_missing_fields" value="1" {% if not allow_missing_fields %}checked{% endif %}> Strict mode: reject missing selected fields instead of filling nulls (optional)</label>
     <button class="button secondary" type="submit" name="mode" value="branches">Inspect required repeated-branch rules</button>
@@ -90,6 +106,7 @@
     <div class="button-row">
       <button class="button" type="submit" name="mode" value="validate">Validate shared recipe</button>
       <button class="button secondary" type="submit" name="mode" value="export">Export validated recipe JSON</button>
+      <button class="button secondary" type="submit" name="mode" value="save">Save validated recipe snapshot</button>
     </div>
   </section>
   <section class="panel" data-mlwb-fold="xml_collection_recipe.panel.6">

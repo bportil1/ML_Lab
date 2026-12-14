@@ -20,6 +20,17 @@
   <div id="matrix-message" class="matrix-subtle" role="status" aria-live="polite">Loading shared matrix editor…</div>
 </section>
 {% else %}
+{% if not pinned_header %}
+<form class="panel" method="get" action="{{ header_url }}">
+  <label>First row interpretation <select name="header_mode">
+    <option value="auto" {% if header_mode == 'auto' %}selected{% endif %}>Automatic detection</option>
+    <option value="present" {% if header_mode == 'present' %}selected{% endif %}>First row is a header</option>
+    <option value="absent" {% if header_mode == 'absent' %}selected{% endif %}>First row is an observation</option>
+  </select></label>
+  <p class="muted">Current interpretation: {{ 'header' if source.has_header else 'observation' }}. Applying a different interpretation opens a new working draft. Save the result as a project dataset to use this interpretation in other scientific workflows.</p>
+  <button type="submit" class="button secondary">Apply header interpretation</button>
+</form>
+{% else %}<p class="muted">Header interpretation is fixed by the dataset manifest.</p>{% endif %}
 <section id="matrix-working" class="matrix-workspace" data-workbench-url="{{ workbench_url }}"
   data-finalize-url="{{ finalize_url }}" data-register-url="{{ register_url }}" data-shared-workbench-url="{{ url_for(request.blueprint + '.pah_shared_asset', asset='matrix_workbench.mjs') }}">
   <p role="status">Loading shared working matrix…</p>

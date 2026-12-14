@@ -109,6 +109,7 @@ def inventory_xml_collection(
     max_entries: int | None = None,
     max_total_bytes: int | None = None,
     max_file_bytes: int | None = None,
+    selected_paths: Iterable[str] | None = None,
 ) -> XmlCollectionInventory:
     """Inventory XML sources; fail closed when discovery limits are exceeded.
 
@@ -127,6 +128,7 @@ def inventory_xml_collection(
     if any(value is not None and value < 1 for value in (max_files, max_entries, max_total_bytes, max_file_bytes)):
         raise ValueError("all collection limits must be positive")
 
+    selected = None if selected_paths is None else set(selected_paths)
     discovered: list[tuple[Path, str]] = []
     examined = 0
     directory_count = 0
@@ -156,6 +158,8 @@ def inventory_xml_collection(
             if candidate.is_symlink():
                 continue
             relative = candidate.relative_to(root).as_posix()
+            if selected is not None and relative not in selected:
+                continue
             if candidate.suffix.casefold() != ".xml":
                 continue
             if not _matches(relative, includes) or _matches(relative, excludes):

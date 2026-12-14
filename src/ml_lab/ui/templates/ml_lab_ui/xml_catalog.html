@@ -58,14 +58,14 @@
     <div class="table-wrap"><table><thead><tr>
       {% if section == 'collections' %}<th>Inventory ID</th><th>Root</th><th>Files</th><th>Parsed</th><th>Failed</th>
       {% elif section == 'sources' %}<th>Inventory</th><th>Source path</th><th>Status</th><th>SHA-256</th><th>Size</th>
-      {% elif section == 'recipes' %}<th>Recipe ID</th><th>Inventory</th><th>Record root</th><th>Sources</th><th>Fields</th>
+      {% elif section == 'recipes' %}<th>Recipe ID</th><th>Inventory</th><th>Record root</th><th>Sources</th><th>Fields</th><th>Actions</th>
       {% else %}<th>Artifact ID</th><th>Type</th><th>Record root</th><th>Records</th><th>Complete</th>{% endif %}
     </tr></thead><tbody>
       {% for item in page.items %}
       <tr>
         {% if section == 'collections' %}<td><code>{{ item.snapshot_id }}</code></td><td>{{ item.root_path }}</td><td>{{ item.file_count }}</td><td>{{ item.parsed_count }}</td><td>{{ item.failed_count }}</td>
         {% elif section == 'sources' %}<td><code>{{ item.snapshot_id }}</code></td><td>{{ item.relative_path }}</td><td>{{ item.status }}</td><td><code>{{ item.sha256 }}</code></td><td>{{ item.size_bytes }}</td>
-        {% elif section == 'recipes' %}<td><code>{{ item.snapshot_id }}</code></td><td><code>{{ item.inventory_snapshot_id or '—' }}</code></td><td>{{ item.record_root }}</td><td>{{ item.source_count }}</td><td>{{ item.field_count }}</td>
+        {% elif section == 'recipes' %}<td><code>{{ item.snapshot_id }}</code></td><td><code>{{ item.inventory_snapshot_id or '—' }}</code></td><td>{{ item.record_root }}</td><td>{{ item.source_count }}</td><td>{{ item.field_count }}</td><td><form method="post" action="{{ url_for(request.blueprint + '.xml_collection_recipe') }}"><input type="hidden" name="snapshot_id" value="{{ item.snapshot_id }}"><button class="button mini secondary" type="submit" name="mode" value="reopen">Reopen for editing</button></form></td>
         {% else %}<td><code>{{ item.artifact_id }}</code></td><td>{{ item.kind }}</td><td>{{ item.record_root }}</td><td>{{ item.record_count }}</td><td>{{ 'yes' if item.complete else 'no' }}</td>{% endif %}
       </tr>
       {% else %}<tr><td colspan="5">No entries in this indexed view. Catalog updates require an explicit index rebuild.</td></tr>{% endfor %}

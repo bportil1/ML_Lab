@@ -45,7 +45,8 @@ def _contract():
 
 
 def resolve_matrix_source(path: str | Path, *, expected_source: dict | None = None,
-                          collection_manifest: str | Path | None = None) -> dict:
+                          collection_manifest: str | Path | None = None,
+                          header_mode: str = "auto") -> dict:
     """Resolve a trusted owner-selected CSV/TSV into a complete Shared snapshot.
 
     ``path`` and optional child ``collection_manifest`` must be resolved by the
@@ -56,6 +57,8 @@ def resolve_matrix_source(path: str | Path, *, expected_source: dict | None = No
     IDs are deterministic within a source revision, not claimed as business keys
     across externally rewritten files. No page, sample, or filter drops rows.
     """
+    if header_mode not in {"auto", "present", "absent"}:
+        raise MatrixSourceError("Header mode must be auto, present or absent")
     validate, _ = _contract()
     selected = Path(path).expanduser().absolute()
     if selected.suffix.lower() not in ('.csv', '.tsv'):
@@ -65,6 +68,8 @@ def resolve_matrix_source(path: str | Path, *, expected_source: dict | None = No
     source = selected.resolve()
     from .matrix_registration import has_matrix_manifest, read_registered_matrix_binding
     if has_matrix_manifest(source):
+        if header_mode == "absent":
+            raise MatrixSourceError("Registered matrices require their declared header")
         if collection_manifest is not None or source.with_suffix(source.suffix + '.collection.json').exists():
             raise MatrixSourceError('Conflicting matrix and collection manifests')
         try:
@@ -96,6 +101,8 @@ def resolve_matrix_source(path: str | Path, *, expected_source: dict | None = No
     if expected_source is not None and bool(expected_source.get('collection_manifest_sha256')) != has_manifest:
         raise MatrixSourceChanged('Collection manifest binding changed; reopen workbench')
     if has_manifest:
+        if header_mode == "absent":
+            raise MatrixSourceError("XML collection tables require their declared header")
         manifest_raw = _regular_bytes(manifest_path)
         manifest_sha = _sha(manifest_raw)
         if expected_source is not None and expected_source.get('collection_manifest_sha256') != manifest_sha:
@@ -120,7 +127,8 @@ def resolve_matrix_source(path: str | Path, *, expected_source: dict | None = No
         encoding, _ = _detect_encoding(raw[:_SAMPLE_BYTES])
         if b'\x00' in raw and encoding != 'utf-16':
             raise MatrixSourceError('NUL bytes in delimited source')
-        dialect, has_header, _ = _dialect(raw[:_SAMPLE_BYTES].decode(encoding, errors='replace'), source.suffix.lower())
+        dialect, has_header, _ = _dialect(raw[:_SAMPLE_BYTES].decode(encoding, errors='replace'), source.suffix.lower(),
+                                              header_mode=header_mode)
     artifact_id = 'matrix-file:sha256:' + _sha(str(source).encode('utf-8'))
     revision = _sha(json.dumps({'contract': 'ml-lab.matrix-owner@1', 'artifact': artifact_id, 'file': byte_sha,
                                 'manifest': manifest_sha, 'encoding': encoding,
@@ -178,7 +186,7 @@ def resolve_matrix_source(path: str | Path, *, expected_source: dict | None = No
 
 def preview_owned_matrix(path: str | Path, request: dict | None = None, *,
                          collection_manifest: str | Path | None = None,
-                         expected_file_sha256: str | None = None) -> dict:
+                         expected_file_sha256: str | None = None, header_mode: str = "auto") -> dict:
     """Initial preview or replay against a fresh complete owner snapshot.
 
     Only the Shared preview request contract is accepted; in particular the
@@ -191,7 +199,7 @@ def preview_owned_matrix(path: str | Path, request: dict | None = None, *,
         if not isinstance(request['source'], dict):
             raise MatrixSourceError('An exact owner matrix source identity is required')
     snapshot = resolve_matrix_source(path, expected_source=None if request is None else request['source'],
-                                     collection_manifest=collection_manifest)
+                                     collection_manifest=collection_manifest, header_mode=header_mode)
     if expected_file_sha256 is not None and snapshot['source']['file_sha256'] != expected_file_sha256:
         raise MatrixSourceChanged('Matrix source changed; reopen the source page')
     if request is None:
@@ -200,7 +208,7 @@ def preview_owned_matrix(path: str | Path, request: dict | None = None, *,
     return preview(snapshot, request, profile_builder=profile_matrix_snapshot)
 
 
-def finalize_owned_matrix(path: str | Path, request: dict, *, collection_manifest=None) -> dict:
+def finalize_owned_matrix(path: str | Path, request: dict, *, collection_manifest=None, header_mode: str = "auto") -> dict:
     """Read-only exchange with the same scientific metadata as publication."""
     from .matrix_exchange import export_working_matrix
     if (not isinstance(request, dict) or set(request) !=
@@ -209,7 +217,7 @@ def finalize_owned_matrix(path: str | Path, request: dict, *, collection_manifes
             or not isinstance(request['column_ids'], list) or not request['column_ids']):
         raise MatrixSourceError('Finalization requires an explicit column layout and all source rows')
     snapshot = resolve_matrix_source(path, expected_source=request['source'],
-                                     collection_manifest=collection_manifest)
+                                     collection_manifest=collection_manifest, header_mode=header_mode)
     result = export_working_matrix(snapshot, request)
     # Both download and project publication must preserve metadata exclusions
     # by stable ID, including after column renames or layout changes.
@@ -219,7 +227,7 @@ def finalize_owned_matrix(path: str | Path, request: dict, *, collection_manifes
     result['manifest']['predictor_metadata_ids'] = [
         c['id'] for c in result['manifest']['columns'] if c['id'] in metadata_ids]
     resolve_matrix_source(path, expected_source=request['source'],
-                          collection_manifest=collection_manifest)
+                          collection_manifest=collection_manifest, header_mode=header_mode)
     return result
 
 

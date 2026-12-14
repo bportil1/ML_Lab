@@ -89,7 +89,9 @@ def _detect_encoding(raw: bytes) -> tuple[str, list[str]]:
     return "latin-1", ["encoding detection fell back to latin-1"]
 
 
-def _dialect(sample: str, suffix: str) -> tuple[dict[str, object], bool, list[str]]:
+def _dialect(sample: str, suffix: str, *, header_mode: str = "auto") -> tuple[dict[str, object], bool, list[str]]:
+    if header_mode not in {"auto", "present", "absent"}:
+        raise ValueError("Header mode must be auto, present or absent")
     warnings: list[str] = []
     fallback = "\t" if suffix == ".tsv" else ","
     sniff = csv.Sniffer()
@@ -107,6 +109,9 @@ def _dialect(sample: str, suffix: str) -> tuple[dict[str, object], bool, list[st
     except csv.Error:
         kwargs = {"delimiter": fallback, "quotechar": '"'}
         warnings.append("delimiter sniffing failed; extension-based delimiter was used")
+
+    if header_mode != "auto":
+        return kwargs, header_mode == "present", warnings
 
     header_sample = sample
     try:
@@ -186,7 +191,7 @@ def _exported_indexes(raw_headers: list[str], displayed_headers: list[str], samp
     return indexes
 
 
-def _inspect_delimited(path: Path, root: Path, *, preview_rows: int) -> DataFileRecord:
+def _inspect_delimited(path: Path, root: Path, *, preview_rows: int, header_mode: str = "auto") -> DataFileRecord:
     size = path.stat().st_size
     digest = _sha256(path)
     suffix = path.suffix.lower()
@@ -215,7 +220,7 @@ def _inspect_delimited(path: Path, root: Path, *, preview_rows: int) -> DataFile
         )
 
     sample = raw.decode(encoding, errors="replace")
-    dialect_kwargs, has_header, dialect_warnings = _dialect(sample, suffix)
+    dialect_kwargs, has_header, dialect_warnings = _dialect(sample, suffix, header_mode=header_mode)
     warnings.extend(dialect_warnings)
     delimiter = str(dialect_kwargs["delimiter"])
 
@@ -361,7 +366,9 @@ def _unsupported(path: Path, root: Path) -> DataFileRecord:
     )
 
 
-def inspect_file(path: str | Path, *, root: str | Path | None = None, preview_rows: int = 20) -> DataFileRecord:
+def inspect_file(path: str | Path, *, root: str | Path | None = None, preview_rows: int = 20, header_mode: str = "auto") -> DataFileRecord:
+    if header_mode not in {"auto", "present", "absent"}:
+        raise ValueError("Header mode must be auto, present or absent")
     candidate = Path(path).expanduser()
     if not candidate.is_file():
         raise FileNotFoundError(f"not a file: {candidate}")
@@ -371,6 +378,8 @@ def inspect_file(path: str | Path, *, root: str | Path | None = None, preview_ro
         from .matrix_registration import has_matrix_manifest, read_registered_matrix
         try:
             if has_matrix_manifest(candidate):
+                if header_mode == "absent":
+                    raise ValueError("Registered matrices require their declared header")
                 decoded, manifest, _ = read_registered_matrix(candidate)
                 names = tuple(c['title'] for c in decoded['columns'])
                 return DataFileRecord(path=str(candidate.resolve()), relative_path=str(candidate.relative_to(base)),
@@ -383,7 +392,11 @@ def inspect_file(path: str | Path, *, root: str | Path | None = None, preview_ro
                                   size_bytes=candidate.stat().st_size, sha256=_sha256(candidate), suffix=suffix,
                                   format='delimited_text', supported=True, parse_status='failed',
                                   tabular_ready=False, error=f'Matrix manifest: {exc}')
-        return _inspect_delimited(candidate, base, preview_rows=preview_rows)
+        collection = candidate.with_suffix(candidate.suffix + ".collection.json")
+        if header_mode != "auto" and (collection.exists() or collection.is_symlink()):
+            if header_mode == "absent":
+                raise ValueError("XML collection tables require their declared header")
+        return _inspect_delimited(candidate, base, preview_rows=preview_rows, header_mode=header_mode)
     if suffix == ".xml":
         return _inspect_xml(candidate, base)
     return _unsupported(candidate, base)

@@ -154,7 +154,7 @@ def _output_directory(project_root, output_root):
     return output
 
 
-def register_owned_matrix(path, request, *, project_root, output_root='analysis/data/derived'):
+def register_owned_matrix(path, request, *, project_root, output_root='analysis/data/derived', header_mode='auto'):
     """Publish a new table, exchange manifest and ordinary Data Lab provenance.
 
     A unique hidden staging directory prevents discovery of incomplete results.
@@ -165,7 +165,17 @@ def register_owned_matrix(path, request, *, project_root, output_root='analysis/
     from .provenance import persist_transformation_provenance
 
     source = Path(path).expanduser().absolute()
-    result = finalize_owned_matrix(source, request)
+    result = finalize_owned_matrix(source, request, header_mode=header_mode)
+    source_frame = None
+    if (header_mode != "auto" and not request["source"].get("matrix_manifest_sha256")
+            and not request["source"].get("collection_manifest_sha256")):
+        # Record the actual explicitly interpreted source, not a second auto-header guess.
+        import pandas as pd
+        snapshot = resolve_matrix_source(source, expected_source=request["source"], header_mode=header_mode)
+        columns = snapshot["columns"]
+        source_frame = pd.DataFrame(
+            [[row["values"].get(c["id"]) for c in columns] for row in snapshot["rows"]],
+            columns=[c["title"] for c in columns], dtype=object)
     decoded = decode_working_matrix_export(result)
     if not decoded['rows']:
         raise MatrixSourceError('A registered dataset requires at least one observation')
@@ -181,17 +191,17 @@ def register_owned_matrix(path, request, *, project_root, output_root='analysis/
         recipe = {'schema': RECIPE_SCHEMA, 'source': request['source'],
                   'working_source': request['working_source'], 'operations': request['operations'],
                   'column_ids': request['column_ids'], 'format': request['format'],
-                  'matrix_manifest_sha256': _sha(manifest_bytes)}
+                  'matrix_manifest_sha256': _sha(manifest_bytes), 'header_mode': header_mode}
         event = persist_transformation_provenance(
             source_path=source, derived_path=temporary, published_path=published,
-            manifest_path=matrix_manifest_path(published), recipe=recipe,
+            manifest_path=matrix_manifest_path(published), recipe=recipe, source_frame=source_frame,
             operations=[{'type': 'finalize_matrix', 'working_operations': len(request['operations'])}])
         if event['source']['sha256'] != request['source']['file_sha256']:
             raise MatrixSourceError('Source changed while publishing matrix')
         if event['derived']['rows'] != len(decoded['rows']) or event['derived']['column_names'] != [c['title'] for c in decoded['columns']]:
             raise MatrixSourceError('Published dataset identity differs from finalized matrix')
         # Recheck source and all companion bindings after lineage preparation.
-        resolve_matrix_source(source, expected_source=request['source'])
+        resolve_matrix_source(source, expected_source=request['source'], header_mode=header_mode)
         read_registered_matrix(temporary)
         if destination.exists() or destination.is_symlink():
             raise FileExistsError('Matrix publication destination already exists')

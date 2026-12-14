@@ -112,14 +112,15 @@
   });
   async function operate(url, method, data, submitter = null, resume = false) {
     if (busy) { message('An XML operation is already running.'); return; }
-    const write = method === 'POST' && (url.pathname === routes[4].pathname && ['export','export_replace'].includes(data.get('mode')) ||
+    const write = method === 'POST' && (url.pathname === routes[3].pathname && data.get('mode') === 'save' ||
+      url.pathname === routes[4].pathname && ['export','export_replace'].includes(data.get('mode')) ||
       url.pathname === routes[5].pathname && ['resume','regenerate','resume_explicit','regenerate_explicit'].includes(data.get('action')));
     const startEpoch = epoch;
     saveDraft(); busy = true; pendingWrite = write;
     const oldScroll = [window.scrollX, window.scrollY];
     const sameStage = url.pathname === location.pathname;
     main.setAttribute('aria-busy', 'true');
-    message(write ? 'Writing dataset. Do not submit again while this operation runs.' : 'Working on the XML collection…');
+    message(write ? 'Writing project artifact. Do not submit again while this operation runs.' : 'Working on the XML collection…');
     // Prevent edits to the submitted snapshot until the server has responded.
     const locked = Array.from(main.children).filter(n => n !== status && !n.inert);
     locked.forEach(n => { n.inert = true; });

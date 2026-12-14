@@ -162,6 +162,7 @@ def build_xml_collection_recipe(
     selected_field_ids: Iterable[str], *, acknowledge_variants: bool = False,
     allow_missing_fields: bool = True,
     rules: Iterable[Mapping[str, Any]] | None = None,
+    prune_unused_rules: bool = False,
     max_source_bytes: int | None = None,
 ) -> dict[str, Any]:
     """Validate one shared root/field/rule plan against every selected XML source.
@@ -238,7 +239,11 @@ def build_xml_collection_recipe(
             "ready_for_preview": source_ready,
         })
     for branch in sorted(set(rule_map) - required_branches):
-        blocks.append(f"Unused or unknown repeated-branch rule: {branch}")
+        if prune_unused_rules:
+            del rule_map[branch]
+            warnings.append(f"Removed obsolete rule from working recipe: {branch}")
+        else:
+            blocks.append(f"Unused or unknown repeated-branch rule: {branch}")
     if any(field_catalog[fid]["missing_in"] for fid in identifiers):
         warnings.append("Missing fields will be materialized as null; field-level provenance is retained.")
     if any(field_catalog[fid]["repeated_in"] for fid in identifiers):

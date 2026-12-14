@@ -795,6 +795,7 @@ def create_ui_blueprint(
             inspect_xml_collection_recipe, build_xml_collection_recipe,
             prepare_full_xml_collection_recipe,
         )
+        from ml_lab.data.xml_recipe_catalog import reopen_xml_recipe, save_xml_recipe_snapshot
         directory = request.form.get("directory", "").strip()
         recursive = request.form.get("recursive", "") == "1"
         include_hidden = request.form.get("include_hidden", "") == "1"
@@ -810,63 +811,95 @@ def create_ui_blueprint(
         allow_missing = request.form.get("reject_missing_fields", "") != "1"
         mode = request.form.get("mode", "inspect")
         auto_all = mode == "auto_all" or request.form.get("auto_all", "") == "1"
+        reopened = request.form.get("reopened", "") == "1"
+        inspected_root = request.form.get("inspected_root")
+        saved_receipt = None
         catalog = recipe = None
         error = None
         try:
             if request.method == "POST":
-                if not directory or (max_files is not None and max_files < 1):
-                    raise ValueError("Choose an XML directory and a positive maximum file count.")
                 shared_fraction = float(fraction)
-                if not 0 <= shared_fraction <= 1:
-                    raise ValueError("Minimum shared fraction must be between 0 and 1.")
-                inventory = data.inventory_xml_collection(
-                    directory, recursive=recursive, include_hidden=include_hidden,
-                    include_globs=(include_glob,), exclude_globs=(exclude_glob,) if exclude_glob else (),
-                    max_files=max_files,
-                )
-                report = data.compare_xml_collection(inventory, min_shared_fraction=shared_fraction)
-
-                if auto_all:
-                    catalog, recipe = prepare_full_xml_collection_recipe(
-                        inventory, report, selected,
-                    )
-                    acknowledged = True
-                    record_root = str(recipe["record_root_canonical_path"])
-                    fields = list(recipe["selected_field_ids"])
-                    allow_missing = True
+                if not 0 < shared_fraction <= 1:
+                    raise ValueError("Minimum shared fraction must be greater than 0 and at most 1.")
+                if mode == "reopen":
+                    snapshot_id = request.form.get("snapshot_id", "").strip() or None
+                    text = request.form.get("saved_recipe_json", "").strip()
+                    catalog, recipe = reopen_xml_recipe(project_root, snapshot_id=snapshot_id,
+                                                        recipe=json.loads(text) if text else None,
+                                                        min_shared_fraction=shared_fraction)
+                    directory = catalog["root_path"]
+                    selected = catalog["selected_sources"]
+                    record_root = recipe["record_root_canonical_path"]
+                    fields = recipe["selected_field_ids"]
+                    allow_missing = recipe["allow_missing_fields"]
+                    acknowledged = recipe["acknowledge_variants"]
+                    recursive = include_hidden = reopened = True
+                    include_glob, exclude_glob, max_files = "*", "", None
                 else:
-                    catalog = inspect_xml_collection_recipe(
-                        inventory, report, selected, acknowledge_variants=acknowledged,
-                        record_root_canonical_path=record_root or None,
+                    if not directory or (max_files is not None and max_files < 1):
+                        raise ValueError("Choose an XML directory and a positive maximum file count.")
+                    inventory = data.inventory_xml_collection(
+                        directory, recursive=recursive, include_hidden=include_hidden,
+                        include_globs=(include_glob,), exclude_globs=(exclude_glob,) if exclude_glob else (),
+                        max_files=max_files, selected_paths=selected if reopened else None,
                     )
-                    if mode in {"branches", "validate", "export"}:
-                        paths = request.form.getlist("branch_path")
-                        rules = []
-                        for branch in paths:
-                            strategy = request.form.get(f"strategy::{branch}", "").strip()
-                            if strategy:
-                                rules.append({
-                                    "branch_canonical_path": branch, "strategy": strategy,
-                                    "join_delimiter": request.form.get(f"join_delimiter::{branch}", ""),
-                                    "aggregate_operation": request.form.get(f"aggregate_operation::{branch}", ""),
-                                    "pivot_key_field_id": request.form.get(f"pivot_key_field_id::{branch}", ""),
-                                    "pivot_value_field_id": request.form.get(f"pivot_value_field_id::{branch}", ""),
-                                    "separate_table_name": request.form.get(f"separate_table_name::{branch}", ""),
-                                })
-                        recipe = build_xml_collection_recipe(
-                            inventory, report, selected, record_root, fields,
-                            acknowledge_variants=acknowledged, allow_missing_fields=allow_missing,
-                            rules=rules,
+                    report = data.compare_xml_collection(inventory, min_shared_fraction=shared_fraction)
+                    if auto_all:
+                        catalog, recipe = prepare_full_xml_collection_recipe(inventory, report, selected)
+                        acknowledged = True
+                        record_root = str(recipe["record_root_canonical_path"])
+                        fields = list(recipe["selected_field_ids"])
+                        allow_missing = True
+                    else:
+                        catalog = inspect_xml_collection_recipe(
+                            inventory, report, selected, acknowledge_variants=acknowledged,
+                            record_root_canonical_path=record_root or None,
                         )
-                        if mode == "export":
-                            if recipe["status"] != "ready_for_collection_preview":
-                                raise ValueError("Resolve the recipe's blocking issues before exporting.")
-                            response = jsonify(recipe)
-                            response.headers["Content-Disposition"] = 'attachment; filename="xml_collection_recipe.json"'
-                            response.headers["Cache-Control"] = "no-store"
-                            return response
-                    elif mode not in {"inspect", "fields"}:
-                        raise ValueError("Unsupported XML recipe operation")
+                    # Bind successive editing requests to the same observed sources.
+                    evidence = request.form.get("source_fingerprints")
+                    if evidence is not None and json.loads(evidence) != catalog["source_fingerprints"]:
+                        catalog = recipe = None
+                        raise ValueError("Collection source revisions changed; review the collection again.")
+                    if not auto_all:
+                        root_changed = inspected_root is not None and inspected_root != record_root
+                        if mode == "fields" and (root_changed or inspected_root is None):
+                            fields = [field["field_id"] for field in catalog["fields"]]
+                        elif root_changed and mode not in {"inspect", "fields"}:
+                            fields = [field["field_id"] for field in catalog["fields"]]
+                            raise ValueError("Record root changed. Review its fields and inspect repeated-branch rules before validation.")
+                        elif mode in {"branches", "validate", "export", "save"} or (mode == "fields" and fields):
+                            rules = []
+                            for branch in request.form.getlist("branch_path"):
+                                strategy = request.form.get(f"strategy::{branch}", "").strip()
+                                if strategy:
+                                    rules.append({
+                                        "branch_canonical_path": branch, "strategy": strategy,
+                                        "join_delimiter": request.form.get(f"join_delimiter::{branch}", ""),
+                                        "aggregate_operation": request.form.get(f"aggregate_operation::{branch}", ""),
+                                        "pivot_key_field_id": request.form.get(f"pivot_key_field_id::{branch}", ""),
+                                        "pivot_value_field_id": request.form.get(f"pivot_value_field_id::{branch}", ""),
+                                        "separate_table_name": request.form.get(f"separate_table_name::{branch}", ""),
+                                    })
+                            recipe = build_xml_collection_recipe(
+                                inventory, report, selected, record_root, fields,
+                                acknowledge_variants=acknowledged, allow_missing_fields=allow_missing,
+                                rules=rules, prune_unused_rules=mode in {"fields", "branches"},
+                            )
+                            if {item["relative_path"]: item["source_fingerprint"] for item in recipe["selected_sources"]} != catalog["source_fingerprints"]:
+                                catalog = recipe = None
+                                raise ValueError("Collection source revisions changed during validation.")
+                            if mode in {"export", "save"}:
+                                if recipe["status"] != "ready_for_collection_preview":
+                                    raise ValueError("Resolve the recipe's blocking issues before saving or exporting.")
+                                if mode == "save":
+                                    saved_receipt = save_xml_recipe_snapshot(project_root, recipe)
+                                else:
+                                    response = jsonify(recipe)
+                                    response.headers["Content-Disposition"] = 'attachment; filename="xml_collection_recipe.json"'
+                                    response.headers["Cache-Control"] = "no-store"
+                                    return response
+                        elif mode not in {"inspect", "fields"}:
+                            raise ValueError("Unsupported XML recipe operation")
         except (OSError, KeyError, LookupError, TypeError, ValueError) as exc:
             error = f"{type(exc).__name__}: {exc}"
         return render_template(
@@ -877,6 +910,7 @@ def create_ui_blueprint(
             selected=selected, acknowledge_variants=acknowledged,
             record_root=record_root, fields=fields, allow_missing_fields=allow_missing,
             auto_all=auto_all, catalog=catalog, recipe=recipe, error=error,
+            reopened=reopened, saved_receipt=saved_receipt,
             strategy_catalog=data.xml_collection_strategy_catalog(),
         ), (400 if error else 200)
 
@@ -2222,28 +2256,36 @@ def create_ui_blueprint(
             data_url=url_for(request.blueprint + ".data_lab"),
             matrix_url=(url_for(request.blueprint + ".matrix_editor", token=token)
                         if record.format == "delimited_text" and record.parse_status == "parsed"
-                        and record.has_header and not record.malformed_row_count else None),
+                        and not record.malformed_row_count else None),
         )
 
     @blueprint.get("/data/source/<token>/matrix")
     def matrix_editor(token: str):
         path = verify_path(token)
-        record = data.inspect_file(path)
         from ml_lab.data.matrix_registration import has_matrix_manifest
+        header_mode = request.args.get("header_mode", "auto")
+        collection_manifest = path.with_suffix(path.suffix + ".collection.json")
+        pinned_header = has_matrix_manifest(path) or collection_manifest.exists() or collection_manifest.is_symlink()
+        if header_mode not in {"auto", "present", "absent"} or (pinned_header and header_mode == "absent"):
+            abort(400)
         legacy = request.args.get("legacy") == "1" and not has_matrix_manifest(path)
+        if legacy and header_mode != "auto":
+            abort(400)
+        record = data.inspect_file(path, header_mode="present" if pinned_header else header_mode)
         if (record.format != "delimited_text" or record.parse_status != "parsed"
-                or record.malformed_row_count or not record.has_header):
+                or record.malformed_row_count or (legacy and not record.has_header)):
             abort(400)
         return render_template(
             "ml_lab_ui/matrix.html", version=__version__, source=record.to_record(),
-            legacy=legacy,
+            legacy=legacy, header_mode=header_mode, pinned_header=pinned_header,
+            header_url=url_for(request.blueprint + ".matrix_editor", token=token),
             source_dtypes=(data.describe_dataset(path)["dtypes"] if legacy else []),
-            workbench_url=url_for(request.blueprint + ".owned_matrix_workbench", token=token, sha256=record.sha256),
-            finalize_url=url_for(request.blueprint + ".owned_matrix_finalize", token=token),
-            register_url=url_for(request.blueprint + ".owned_matrix_register", token=token),
+            workbench_url=url_for(request.blueprint + ".owned_matrix_workbench", token=token, sha256=record.sha256, header_mode=header_mode),
+            finalize_url=url_for(request.blueprint + ".owned_matrix_finalize", token=token, header_mode=header_mode),
+            register_url=url_for(request.blueprint + ".owned_matrix_register", token=token, header_mode=header_mode),
             rows_url=url_for(request.blueprint + ".source_rows", token=token),
             save_url=url_for(request.blueprint + ".save_matrix_draft", token=token),
-            profile_url=url_for(request.blueprint + ".owned_matrix_profile", token=token, sha256=record.sha256),
+            profile_url=url_for(request.blueprint + ".owned_matrix_profile", token=token, sha256=record.sha256, header_mode=header_mode),
             source_url=url_for(request.blueprint + ".source_view", token=token),
         )
 
@@ -2255,7 +2297,7 @@ def create_ui_blueprint(
             abort(404)
         expected = request.args.get("sha256")
         try:
-            result = data.profile_owned_matrix(path, expected_file_sha256=expected)
+            result = data.profile_owned_matrix(path, expected_file_sha256=expected, header_mode=request.args.get("header_mode", "auto"))
         except data.MatrixSourceChanged as exc:
             return jsonify({"error": str(exc)}), 409
         except (OSError, ValueError, TypeError, KeyError, ImportError) as exc:
@@ -2277,7 +2319,8 @@ def create_ui_blueprint(
             if not isinstance(payload, dict):
                 return jsonify({"error": "Expected JSON object"}), 400
         try:
-            result = data.preview_owned_matrix(path, payload, expected_file_sha256=request.args.get("sha256"))
+            result = data.preview_owned_matrix(path, payload, expected_file_sha256=request.args.get("sha256"),
+                                               header_mode=request.args.get("header_mode", "auto"))
         except data.MatrixSourceChanged as exc:
             return jsonify({"error": str(exc)}), 409
         except (OSError, ValueError, TypeError, KeyError, ImportError) as exc:
@@ -2292,7 +2335,7 @@ def create_ui_blueprint(
         if path.resolve() != path:
             abort(404)
         try:
-            result = data.finalize_owned_matrix(path, request.get_json(silent=True))
+            result = data.finalize_owned_matrix(path, request.get_json(silent=True), header_mode=request.args.get("header_mode", "auto"))
         except data.MatrixSourceChanged as exc:
             return jsonify({"error": str(exc)}), 409
         except (OSError, ValueError, TypeError, KeyError, ImportError) as exc:
@@ -2309,7 +2352,8 @@ def create_ui_blueprint(
         generation = _generation_before_materialization()
         try:
             result = data.register_owned_matrix(path, request.get_json(silent=True),
-                                                project_root=project_root, output_root=derived_output_root)
+                                                project_root=project_root, output_root=derived_output_root,
+                                                header_mode=request.args.get("header_mode", "auto"))
         except data.MatrixSourceChanged as exc:
             return jsonify({"error": str(exc)}), 409
         except (OSError, ValueError, TypeError, KeyError, ImportError) as exc:
