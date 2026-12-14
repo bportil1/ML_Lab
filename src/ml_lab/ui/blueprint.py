@@ -2240,6 +2240,28 @@ def create_ui_blueprint(
             source_url=url_for(request.blueprint + ".source_view", token=token),
         )
 
+    @blueprint.route("/data/source/<token>/matrix/workbench", methods=["GET", "POST"])
+    def owned_matrix_workbench(token: str):
+        """Read-only working preview through the existing signed source boundary."""
+        # The path comes exclusively from the verified owner token, never JSON.
+        path = verify_path(token)
+        if path.resolve() != path:
+            abort(404)  # A previously signed canonical path has been redirected.
+        payload = None
+        if request.method == "POST":
+            payload = request.get_json(silent=True)
+            if not isinstance(payload, dict):
+                return jsonify({"error": "Expected JSON object"}), 400
+        try:
+            result = data.preview_owned_matrix(path, payload)
+        except data.MatrixSourceChanged as exc:
+            return jsonify({"error": str(exc)}), 409
+        except (OSError, ValueError, TypeError, KeyError) as exc:
+            return jsonify({"error": str(exc)}), 400
+        response = jsonify(result)
+        response.headers["Cache-Control"] = "no-store"
+        return response
+
     @blueprint.post("/data/source/<token>/matrix/save")
     def save_matrix_draft(token: str):
         path = verify_path(token)
