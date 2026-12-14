@@ -10,6 +10,13 @@ from typing import Any
 from .store import ExperimentStore, _utcnow
 from .workbench import WorkbenchConflict, WorkbenchInstanceError, get_workbench_instance
 
+def _role_revision(dataset):
+    import hashlib
+    companion = dataset.get('matrix_manifest')
+    return (hashlib.sha256((dataset['sha256'] + ':' + companion['sha256']).encode()).hexdigest()
+            if companion else dataset['sha256'])
+
+
 _ALLOWED = frozenset({'auto', 'continuous', 'discrete', 'identifier', 'exclude'})
 
 
@@ -20,7 +27,7 @@ def feature_roles(store: ExperimentStore, context: dict[str, Any]) -> dict[str, 
         rows = db.execute(
             '''SELECT column_name, role FROM workbench_feature_roles
                WHERE instance_id = ? AND dataset_sha256 = ?''',
-            (context['instance_id'], context['active_dataset']['sha256']),
+            (context['instance_id'], _role_revision(context['active_dataset'])),
         ).fetchall()
     valid = set(context['active_dataset']['column_names'])
     return {row['column_name']: row['role'] for row in rows if row['column_name'] in valid}
@@ -50,7 +57,7 @@ def set_feature_role(
         from .datasets import _project_file
 
         source, _ = _project_file(store, selected['path'])
-        current = profile_file(source, max_rows=5000, max_relationship_pairs=0)
+        current = profile_file(source, max_rows=None, max_relationship_pairs=0)
         inferred = next(c.inferred_type for c in current.columns if c.name == column)
         if current.source_sha256 != selected['sha256']:
             raise WorkbenchConflict('Dataset content changed; reload the feature profile')
@@ -71,7 +78,7 @@ def set_feature_role(
         if role == 'auto':
             db.execute(
                 'DELETE FROM workbench_feature_roles WHERE instance_id = ? AND dataset_sha256 = ? AND column_name = ?',
-                (instance_id, source_sha256, column),
+                (instance_id, _role_revision(selected), column),
             )
         else:
             db.execute(
@@ -79,7 +86,7 @@ def set_feature_role(
                    VALUES (?,?,?,?,?)
                    ON CONFLICT(instance_id,dataset_sha256,column_name) DO UPDATE
                    SET role=excluded.role, updated_at=excluded.updated_at''',
-                (instance_id, source_sha256, column, role, _utcnow()),
+                (instance_id, _role_revision(selected), column, role, _utcnow()),
             )
         db.execute('DELETE FROM workbench_feature_profile_cache WHERE instance_id = ?', (instance_id,))
     return feature_roles(store, get_workbench_instance(store, instance_id))

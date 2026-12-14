@@ -96,7 +96,10 @@ def _read_frame(path: Path) -> tuple[pd.DataFrame, Any]:
         raise ValueError(f"dataset could not be parsed: {record.error or path}")
     from .matrix_registration import has_matrix_manifest, registered_matrix_frame
     if has_matrix_manifest(path):
-        return registered_matrix_frame(path), record
+        frame = registered_matrix_frame(path)
+        if frame.attrs['matrix_file_sha256'] != record.sha256:
+            raise ValueError('Matrix changed during dataset read')
+        return frame, record
     from .xml_null_export import is_null_aware_collection_main, read_null_aware_collection_frame
     if is_null_aware_collection_main(path):
         return read_null_aware_collection_frame(path), record

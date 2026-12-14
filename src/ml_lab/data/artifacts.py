@@ -39,6 +39,7 @@ def persist_profile_run(
                 "relative_path": profile.relative_path,
                 "source_path": profile.path,
                 "source_sha256": profile.source_sha256,
+                **({"matrix_manifest_sha256": profile.matrix_manifest_sha256} if profile.matrix_manifest_sha256 else {}),
                 "profile_path": str(destination),
                 "profile_sha256": hashlib.sha256(destination.read_bytes()).hexdigest(),
             }

@@ -658,6 +658,7 @@ class DataProfile:
     relationships: tuple[RelationshipProfile, ...] = field(default_factory=tuple)
     warnings: tuple[str, ...] = field(default_factory=tuple)
     schema: str = "ml-lab.data-profile@1"
+    matrix_manifest_sha256: str | None = None
 
     def to_record(self) -> dict[str, Any]:
         severity_counts: dict[str, int] = {}
@@ -668,6 +669,7 @@ class DataProfile:
             "path": self.path,
             "relative_path": self.relative_path,
             "source_sha256": self.source_sha256,
+            **({"matrix_manifest_sha256": self.matrix_manifest_sha256} if self.matrix_manifest_sha256 else {}),
             "summary": {
                 "source_row_count": self.source_row_count,
                 "profiled_row_count": self.profiled_row_count,

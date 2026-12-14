@@ -23,6 +23,15 @@ def _read_frame(path: str | Path) -> tuple[pd.DataFrame, Any]:
         raise ValueError(f"unsupported comparison source: {source}")
     if record.parse_status == "failed" or record.encoding is None or record.delimiter is None:
         raise ValueError(f"source could not be parsed: {record.error or source}")
+    from .matrix_registration import has_matrix_manifest, read_registered_matrix, registered_matrix_frame
+    if has_matrix_manifest(source):
+        frame = registered_matrix_frame(source)
+        decoded, manifest, digest = read_registered_matrix(source)
+        if digest != frame.attrs['matrix_manifest_sha256'] or manifest['sha256'] != record.sha256:
+            raise ValueError('Matrix changed during comparison')
+        # Keep canonical row states for equality (a dataframe merges absent/null).
+        frame.attrs['matrix_comparison_rows'] = decoded['rows']
+        return frame, record
     from .xml_null_export import is_null_aware_collection_main, read_null_aware_collection_frame
     if is_null_aware_collection_main(source):
         return read_null_aware_collection_frame(source), record
@@ -40,17 +49,28 @@ def _read_frame(path: str | Path) -> tuple[pd.DataFrame, Any]:
     return frame, record
 
 
-def _cell(value: Any) -> str:
+def _cell(value: Any) -> tuple:
     if pd.isna(value):
-        return "<NA>"
+        return ('null',)
     if isinstance(value, float):
-        return format(value, ".17g")
-    return str(value)
+        return ('value', format(value, '.17g'))
+    return ('value', str(value))
 
 
-def _row_counter(frame: pd.DataFrame, columns: list[str]) -> Counter[tuple[str, ...]]:
+def _row_counter(frame: pd.DataFrame, columns: list[str], *, typed: bool = False) -> Counter:
     if not columns:
         return Counter()
+    if 'matrix_comparison_rows' in frame.attrs:
+        ids = [frame.attrs['matrix_columns'][name]['id'] for name in columns]
+        def cell(values, cid):
+            if cid not in values:
+                return ('absent',)
+            value = values[cid]
+            if typed and value is not None:
+                return ('typed', type(value).__name__, value)
+            return _cell(value)
+        return Counter(tuple(cell(row['values'], cid) for cid in ids)
+                       for row in frame.attrs['matrix_comparison_rows'])
     return Counter(tuple(_cell(value) for value in row) for row in frame.loc[:, columns].itertuples(index=False, name=None))
 
 
@@ -106,8 +126,11 @@ def compare_files(left_path: str | Path, right_path: str | Path) -> dict[str, An
     same_column_order = left_columns == right_columns
     same_schema = set(left_columns) == set(right_columns)
 
-    left_rows = _row_counter(left, shared_columns)
-    right_rows = _row_counter(right, shared_columns)
+    left_manifest = left.attrs.get('matrix_manifest_sha256')
+    right_manifest = right.attrs.get('matrix_manifest_sha256')
+    typed = bool(left_manifest and right_manifest)
+    left_rows = _row_counter(left, shared_columns, typed=typed)
+    right_rows = _row_counter(right, shared_columns, typed=typed)
     shared_row_instances = _counter_intersection_size(left_rows, right_rows)
     left_row_count = len(left)
     right_row_count = len(right)
@@ -130,7 +153,8 @@ def compare_files(left_path: str | Path, right_path: str | Path) -> dict[str, An
         id_left_overlap = id_shared / len(left_values) if left_values else 0.0
         id_right_overlap = id_shared / len(right_values) if right_values else 0.0
 
-    exact_duplicate = bool(left_record.sha256 and left_record.sha256 == right_record.sha256)
+    exact_duplicate = bool(left_record.sha256 and left_record.sha256 == right_record.sha256
+                           and left_manifest == right_manifest)
     content_equivalent = bool(same_column_order and left_row_count == right_row_count and left_rows == right_rows)
     left_subset = bool(same_schema and left_row_count <= right_row_count and left_overlap == 1.0)
     right_subset = bool(same_schema and right_row_count <= left_row_count and right_overlap == 1.0)
@@ -183,10 +207,12 @@ def compare_files(left_path: str | Path, right_path: str | Path) -> dict[str, An
         "left": {
             "path": str(left_path), "name": left_path.name, "sha256": left_record.sha256,
             "rows": left_row_count, "columns": left_columns, "schema_sha256": _schema_signature(left),
+            **({"matrix_manifest_sha256": left_manifest} if left_manifest else {}),
         },
         "right": {
             "path": str(right_path), "name": right_path.name, "sha256": right_record.sha256,
             "rows": right_row_count, "columns": right_columns, "schema_sha256": _schema_signature(right),
+            **({"matrix_manifest_sha256": right_manifest} if right_manifest else {}),
         },
         "schema_comparison": {
             "same_schema": same_schema,

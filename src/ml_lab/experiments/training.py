@@ -16,6 +16,7 @@ from typing import Any, Callable
 from uuid import uuid4
 
 from .models import MODEL_SCHEMA, prepare_configured_model_handoff
+from .datasets import register_matrix_input
 from .store import ExperimentStore, ExperimentStoreError
 from .run_control import (RunCancelled, check_cancelled, cancellation_requested, write_owner)
 
@@ -191,6 +192,9 @@ def execute_configured_run(
             if provenance["sha256"] != selected["provenance"]["sha256"]:
                 raise ExperimentStoreError("Data Lab provenance changed during input registration")
             artifacts.append(provenance)
+        companion = register_matrix_input(store, run_id, selected, source)
+        if companion is not None:
+            artifacts.append(companion)
         manifest_artifact = store.artifacts.register(
             run_id, manifest_path, role="input", kind="manifest", media_type="application/json",
             source_artifact_ids=[item["artifact_id"] for item in artifacts],

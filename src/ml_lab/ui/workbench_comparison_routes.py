@@ -51,9 +51,10 @@ def install_comparison_routes(blueprint: Blueprint, *, project_root: Path, workb
                 source, _ = _project_file(store, selection['path'])
                 import numpy as np
                 import pandas as pd
+                from ml_lab.data.scientific_inputs import numeric_model_columns
                 frame = read_dataset_frame(source)
                 try:
-                    selected = frame.loc[:, selection['feature_columns']].apply(pd.to_numeric, errors='raise')
+                    selected = numeric_model_columns(frame, selection['feature_columns'])
                     values = selected.to_numpy(dtype=float)
                 except (ValueError, TypeError, KeyError) as exc:
                     raise ValueError('Selected feature columns must be numeric') from exc

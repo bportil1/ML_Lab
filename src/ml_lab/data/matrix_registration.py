@@ -93,12 +93,23 @@ def read_registered_matrix(path):
 
 def registered_matrix_frame(path):
     import pandas as pd
-    decoded, _, _ = read_registered_matrix(path)
+    decoded, manifest, digest = read_registered_matrix(path)
     # Preserve text including NA, leading zeros and empty strings. Dataframes
     # collapse absent and explicit null to missing; the matrix manifest does not.
-    return pd.DataFrame({c['title']: pd.Series(
+    frame = pd.DataFrame({c['title']: pd.Series(
         [r['values'].get(c['id']) for r in decoded['rows']], dtype=object)
         for c in decoded['columns']})
+    frame.attrs['matrix_columns'] = {c['title']: {**c, 'predictor_metadata':
+        c['id'] in manifest.get('predictor_metadata_ids', [])} for c in decoded['columns']}
+    frame.attrs['matrix_missingness'] = {
+        c['title']: {
+            'absent': sum(c['id'] not in r['values'] for r in decoded['rows']),
+            'explicit_null': sum(c['id'] in r['values'] and r['values'][c['id']] is None for r in decoded['rows']),
+            'empty': sum(r['values'].get(c['id']) == '' for r in decoded['rows']),
+        } for c in decoded['columns']}
+    frame.attrs['matrix_manifest_sha256'] = digest
+    frame.attrs['matrix_file_sha256'] = manifest['sha256']
+    return frame
 
 
 def _output_directory(project_root, output_root):

@@ -268,3 +268,64 @@ def xml_collection_manifest_to_structured(root, manifest_path: Path, relative_pa
             'Lower the minimum explicitly only for exploratory analysis; four XML files do not imply four independent samples.'
         )
     return obj, warnings, []
+
+
+def registered_matrix_to_structured(path: Path, *, relative_path: str, sha256: str,
+                                    header_policy: str = 'auto', max_source_bytes=None):
+    """Use verified typed observations, not the encoded CSV token spellings.
+
+    Retain source row identities and exact matrix column bindings. Header
+    topology is optional and describes only selected column names, not recovered
+    original XML occurrence/population relationships.
+    """
+    from ml_lab.data.matrix_registration import matrix_manifest_path, read_registered_matrix
+    from .header_hierarchy import header_topology
+    try:
+        sidecar = matrix_manifest_path(path)
+        if max_source_bytes is not None and sidecar.stat().st_size > max_source_bytes:
+            raise ValueError('Matrix manifest exceeds configured source byte limit')
+        decoded, manifest, digest = read_registered_matrix(path)
+        if manifest['sha256'] != sha256:
+            raise ValueError('Matrix table changed during intake')
+    except (OSError, ValueError, TypeError, KeyError) as exc:
+        raise StructuredContractError(f'Cannot open verified matrix publication: {exc}') from exc
+    metadata = set(manifest.get('predictor_metadata_ids', []))
+    measured = [c for c in decoded['columns'] if c['id'] not in metadata]
+    if not measured:
+        raise StructuredContractError('Matrix contains no measured observation columns')
+    by_title = {c['title']: c for c in measured}
+    nodes, edges, bindings, policy, warnings = header_topology(
+        list(by_title), table_name=path.name, policy=header_policy)
+    for node in nodes:
+        col = by_title.get(node.get('attributes', {}).get('column'))
+        if col is not None:
+            node['attributes'].update(matrix_column_id=col['id'], storage_kind=col['kind'],
+                                      statistical_type=col.get('statistical_type', 'unspecified'))
+            if 'unit' in col:
+                node['attributes']['unit'] = col['unit']
+    def cell(values, cid):
+        if cid not in values:
+            return {'status': 'missing', 'value': None, 'source_reason': 'absent_matrix_cell'}
+        value = values[cid]
+        return {'status': 'explicit_null' if value is None else 'empty' if value == '' else 'present',
+                'value': value}
+    observations = [{'observation_id': row['id'],
+                     'values': {c['title']: cell(row['values'], c['id']) for c in measured},
+                     'source_ref': {'table': relative_path, 'matrix_row_id': row['id'],
+                                    'matrix_metadata': {c['id']: cell(row['values'], c['id'])
+                                                        for c in decoded['columns'] if c['id'] in metadata}}}
+                    for row in decoded['rows']]
+    obj = StructuredObject.from_dict({
+        'schema': CONTRACT_SCHEMA, 'topology': {'kind': 'tree'}, 'nodes': nodes, 'edges': edges,
+        'observation_unit': 'record', 'observations': observations,
+        'provenance': {'adapter': 'verified-universal-matrix@1', 'source_path': relative_path,
+                       'source_sha256': sha256, 'matrix_manifest_sha256': digest,
+                       'matrix_columns': decoded['columns'], 'predictor_metadata_ids': sorted(metadata),
+                       'header_policy': policy, 'column_bindings': bindings,
+                       'topology_policy': 'header_encoded_hierarchy' if policy != 'flat' else 'flat_table',
+                       'sampling_independence': 'unasserted',
+                       'cell_policy': 'verified typed cells; absent, explicit null and empty remain distinct'},
+    })
+    return obj, ['Verified matrix manifest and exact observation identities; source metadata is not a measured variable.',
+                 'No original XML ancestry or independent sampling is inferred from a finalized table.',
+                 'Text storage remains text; numeric binning requires explicit numeric observations.', *warnings], []

@@ -14,7 +14,7 @@ from typing import Any, Mapping
 from .store import ExperimentStore, _utcnow
 from .workbench import WorkbenchConflict
 
-_CACHE_VERSION = 'wcs06-v3-complete-feature-views'
+_CACHE_VERSION = 'data-matrix-05g-feature-views'
 _MAX_PER_INSTANCE = 24
 
 
@@ -31,6 +31,7 @@ def feature_report_key(context: Mapping[str, Any], *, selected: str | None,
         'path': dataset['path'],
         'dataset_id': dataset['dataset_id'],
         'source_sha256': dataset['sha256'],
+        'matrix_manifest': dataset.get('matrix_manifest'),
         'selected': selected, 'left': left, 'right': right,
         'overrides': dict(overrides),
         'max_rows': None,

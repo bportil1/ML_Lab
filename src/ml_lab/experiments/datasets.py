@@ -287,6 +287,22 @@ def preview_experiment_dataset(
     }
 
 
+def register_matrix_input(store: ExperimentStore, run_id: str, selected: Mapping[str, Any],
+                          source: Mapping[str, Any]) -> dict[str, Any] | None:
+    """Register a matrix's independently pinned companion alongside its table."""
+    binding = selected.get('matrix_manifest')
+    if binding is None:
+        return None
+    companion = store.artifacts.register(
+        run_id, store.project_root / binding['path'], role='input', kind='manifest',
+        media_type='application/json', source_artifact_ids=[source['artifact_id']],
+        metadata={'expected_sha256': binding['sha256'], 'contract': 'universal_matrix'},
+    )
+    if companion['sha256'] != binding['sha256']:
+        raise DatasetSelectionError('Matrix manifest changed during input registration')
+    return companion
+
+
 def _labels(frame: Any, column: str) -> list[Any]:
     import pandas as pd
     values = frame[column].tolist()
@@ -331,15 +347,17 @@ def prepare_model_handoff(
 
     from ml_lab.data import read_dataset_frame
     import numpy as np
-    import pandas as pd
+    from ml_lab.data.scientific_inputs import numeric_model_columns
 
     path = store.project_root / selected["path"]
     try:
         frame = read_dataset_frame(path)
-        numeric = frame.loc[:, selected["feature_columns"]].apply(pd.to_numeric, errors="raise")
+        if frame.attrs.get('matrix_manifest_sha256') != (selected.get('matrix_manifest') or {}).get('sha256'):
+            raise ValueError('Matrix manifest differs from the selected revision')
+        numeric = numeric_model_columns(frame, selected["feature_columns"])
         values = numeric.to_numpy(dtype=float)
     except (ValueError, TypeError, KeyError, OSError) as exc:
-        raise DatasetSelectionError("Selected feature columns must contain numeric values") from exc
+        raise DatasetSelectionError(f"Selected feature columns must contain numeric values: {exc}") from exc
     if values.ndim != 2 or not np.isfinite(values).all():
         raise DatasetSelectionError("Selected features contain missing or nonfinite numeric values")
     payload: dict[str, Any] = {**dict(settings), "X": values.tolist(),
@@ -347,9 +365,9 @@ def prepare_model_handoff(
     if targets:
         if task == "regression":
             try:
-                y = pd.to_numeric(frame[targets[0]], errors="raise").to_numpy(dtype=float)
+                y = numeric_model_columns(frame, targets).iloc[:, 0].to_numpy(dtype=float)
             except (ValueError, TypeError) as exc:
-                raise DatasetSelectionError("Regression target must be numeric") from exc
+                raise DatasetSelectionError(f"Regression target must be numeric: {exc}") from exc
             if not np.isfinite(y).all():
                 raise DatasetSelectionError("Regression target contains missing or nonfinite values")
             payload["y"] = y.tolist()

@@ -90,7 +90,15 @@ def _load_frame(record: Any, *, max_rows: int | None, random_state: int) -> tupl
     from .matrix_registration import has_matrix_manifest, registered_matrix_frame
     if has_matrix_manifest(record.path):
         frame = registered_matrix_frame(record.path)
+        if frame.attrs['matrix_file_sha256'] != record.sha256:
+            raise ValueError('Matrix changed during profiling')
         count = len(frame)
+        # Suggestions use the complete verified source, even for a requested
+        # presentation sample. Declarations always take precedence.
+        from .matrix_profile import _suggest
+        for name, spec in frame.attrs['matrix_columns'].items():
+            if spec['kind'] == 'text' and spec.get('statistical_type', 'unspecified') == 'unspecified':
+                spec['suggested_statistical_type'] = _suggest(name, frame[name].dropna().tolist())['statistical_type']
         if max_rows and max_rows < count:
             frame = frame.sample(n=max_rows, random_state=random_state).reset_index(drop=True)
         return frame, count, 0
@@ -270,8 +278,25 @@ def _column_profiles(
         unique_count = int(non_missing.nunique(dropna=True))
         cardinality_ratio = unique_count / len(non_missing) if len(non_missing) else 0.0
         inferred_type, _ = _infer_type(str(name), values)
+        spec = frame.attrs.get('matrix_columns', {}).get(str(name))
+        semantic = None
+        if spec is not None:
+            declared = spec.get('statistical_type', 'unspecified')
+            semantic = declared if declared != 'unspecified' else spec.get('suggested_statistical_type', 'unspecified')
+            # Don't infer numeric relationships from numeric-looking categories,
+            # identifiers or timestamps. Preserve empty-state counts separately.
+            if not non_missing.empty:
+                inferred_type = {'nominal': 'categorical', 'ordinal': 'categorical', 'binary': 'boolean',
+                                 'identifier': 'text', 'free_text': 'text', 'date': 'datetime',
+                                 'timestamp': 'datetime', 'time_of_day': 'text',
+                                 'discrete': 'integer', 'count': 'integer', 'continuous': 'float',
+                                 'duration': 'float', 'unspecified': 'text' if spec['kind'] == 'text' else inferred_type
+                                 }.get(semantic, inferred_type)
         constant = bool(len(non_missing) > 0 and unique_count <= 1)
         likely_identifier = _likely_identifier(str(name), inferred_type, non_missing, exported_indexes)
+        if spec is not None:
+            likely_identifier = bool(spec['predictor_metadata'] or semantic == 'identifier'
+                                     or (semantic == 'unspecified' and likely_identifier))
         dominant_rate = 0.0
         if len(non_missing):
             dominant_rate = float(non_missing.astype(str).value_counts(normalize=True).iloc[0])
@@ -284,6 +309,14 @@ def _column_profiles(
         else:
             detail_summary = {}
 
+        if spec is not None:
+            detail_summary.update(matrix_column_id=spec['id'],
+                                  declared_statistical_type=spec.get('statistical_type', 'unspecified'),
+                                  effective_statistical_type=semantic,
+                                  predictor_metadata=spec['predictor_metadata'],
+                                  full_source_missingness=frame.attrs['matrix_missingness'][str(name)])
+            if 'unit' in spec:
+                detail_summary['unit'] = spec['unit']
         profile = ColumnProfile(
             name=str(name),
             position=position,
@@ -363,7 +396,8 @@ def _relationships(
         relation_frame = frame.sample(n=relationship_rows, random_state=random_state, replace=False)
         warnings.append(f"relationship metrics use a deterministic {relationship_rows}-row sample")
 
-    type_by_name = {profile.name: profile.inferred_type for profile in candidates}
+    type_by_name = {profile.name: ('categorical' if profile.detail_summary.get('effective_statistical_type')
+                                 in {'discrete', 'count'} else profile.inferred_type) for profile in candidates}
     relationships: list[RelationshipProfile] = []
     for left, right in combinations([profile.name for profile in candidates], 2):
         pair = relation_frame[[left, right]].dropna()
@@ -403,7 +437,8 @@ def _relationships(
                 spearman=spearman,
                 mutual_information=mi,
                 normalized_mutual_information=nmi,
-                mi_method="quantile_discretized" if mi is not None else None,
+                mi_method=("quantile_discretized" if {left_type, right_type} & {"integer", "float"}
+                           else "empirical_discrete") if mi is not None else None,
             )
         )
 
@@ -484,6 +519,7 @@ def profile_file(
         path=record.path,
         relative_path=record.relative_path,
         source_sha256=record.sha256,
+        matrix_manifest_sha256=frame.attrs.get('matrix_manifest_sha256'),
         source_row_count=valid_source_rows,
         profiled_row_count=profiled_rows,
         column_count=len(frame.columns),

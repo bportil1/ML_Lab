@@ -12,7 +12,7 @@ import math
 from pathlib import Path
 from typing import Any, Mapping
 
-from .datasets import verify_selection
+from .datasets import verify_selection, register_matrix_input
 from .models import MODEL_SCHEMA, prepare_configured_model_handoff
 from .run_control import RunCancelled, check_cancelled, write_owner
 from .store import ExperimentStore, ExperimentStoreError
@@ -72,10 +72,16 @@ def queue_synthetic_run(
 def _feature_matrix(store: ExperimentStore, selected: Mapping[str, Any]):
     import numpy as np
     from ml_lab.data import read_dataset_frame
+    from ml_lab.data.scientific_inputs import numeric_model_columns
 
     frame = read_dataset_frame(store.project_root / selected["path"])
     try:
-        values = frame[list(selected["feature_columns"])].to_numpy(dtype=float)
+        if frame.attrs.get('matrix_manifest_sha256') != (selected.get('matrix_manifest') or {}).get('sha256'):
+            raise ValueError('Matrix manifest differs from the selected revision')
+        if selected.get('matrix_manifest'):
+            values = numeric_model_columns(frame, selected['feature_columns']).to_numpy(dtype=float)
+        else:
+            values = frame[list(selected['feature_columns'])].to_numpy(dtype=float)
     except (ValueError, TypeError, KeyError) as exc:
         raise ExperimentStoreError("Selected feature columns must be numeric") from exc
     if values.ndim != 2 or values.shape[0] < 2 or not np.isfinite(values).all():
@@ -175,6 +181,9 @@ def execute_synthetic_run(store: ExperimentStore, run_id: str) -> dict[str, Any]
             if prev["sha256"] != selected["provenance"]["sha256"]:
                 raise ExperimentStoreError("Source lineage changed during input registration")
             input_ids.append(prev["artifact_id"])
+        companion = register_matrix_input(store, run_id, selected, source)
+        if companion is not None:
+            input_ids.append(companion['artifact_id'])
         manifest = {"schema": SYNTHETIC_SCHEMA, "experiment_id": run["experiment_id"],
                     "revision": run["revision"], "run_id": run_id, "source": selected,
                     "model_spec": experiment["model_spec"] if plan["method"] in MODEL_METHODS else None,

@@ -7,7 +7,7 @@ from typing import Sequence
 import pandas as pd
 from sklearn.model_selection import train_test_split
 
-from ml_lab.core.io import local_csv_path
+from ml_lab.data.scientific_inputs import read_model_table
 
 
 Target = pd.Series | pd.DataFrame
@@ -45,9 +45,13 @@ def load_csv_dataset(
 ) -> tuple[pd.DataFrame, Target]:
     if not paths:
         raise ValueError("at least one CSV path is required")
-    frames = [pd.read_csv(local_csv_path(path)) for path in paths]
-    data = pd.concat(frames, ignore_index=True)
     targets = _normalize_target_columns(target_columns)
+    frames = [read_model_table(path, preserve_columns=targets, require_numeric_features=True) for path in paths]
+    from ml_lab.data.scientific_inputs import numeric_model_columns
+    for frame in frames:
+        if frame.attrs.get("matrix_columns") and all(target in frame.columns for target in targets):
+            numeric_model_columns(frame, targets)
+    data = pd.concat(frames, ignore_index=True)
     missing = [column for column in targets if column not in data.columns]
     if missing:
         raise ValueError(f"target column(s) not found: {', '.join(missing)}")

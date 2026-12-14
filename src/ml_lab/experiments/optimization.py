@@ -19,6 +19,7 @@ from .models import (MODEL_SCHEMA, _restore_explicit_settings,
 from .run_control import (RunCancelled, cancellation_requested, check_cancelled,
                           write_owner)
 from .store import ExperimentStore, ExperimentStoreError
+from .datasets import register_matrix_input
 from .training import (_run_folder, _write_new, _stage,
                        ConfiguredRunError)
 
@@ -271,6 +272,9 @@ def execute_optimization_run(store: ExperimentStore, run_id: str) -> dict[str, A
             if provenance["sha256"] != data["provenance"]["sha256"]:
                 raise ExperimentStoreError("Source provenance changed")
             sources.append(provenance)
+        companion = register_matrix_input(store, run_id, data, source)
+        if companion is not None:
+            sources.append(companion)
         manifest_artifact = store.artifacts.register(
             run_id, path, role="input", kind="manifest", media_type="application/json",
             source_artifact_ids=[item["artifact_id"] for item in sources],

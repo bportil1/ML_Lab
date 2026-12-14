@@ -60,10 +60,11 @@ def install_representation_routes(blueprint: Blueprint, *, project_root: Path, w
                 from ml_lab.data import read_dataset_frame
                 import numpy as np
                 import pandas as pd
+                from ml_lab.data.scientific_inputs import numeric_model_columns
                 frame = read_dataset_frame(source)
                 selected = frame.loc[:, selection['feature_columns']]
                 try:
-                    values = selected.apply(pd.to_numeric, errors='raise').to_numpy(dtype=float)
+                    values = numeric_model_columns(frame, selection['feature_columns']).to_numpy(dtype=float)
                 except (ValueError, TypeError) as exc:
                     raise ValueError('Selected feature columns must be numeric; choose numeric columns in Data') from exc
                 if not np.isfinite(values).all():

@@ -12,7 +12,7 @@ import math
 import os
 from pathlib import Path
 
-from .structured_source_intake import project_source, delimited_to_structured, xml_collection_manifest_to_structured
+from .structured_source_intake import project_source, delimited_to_structured, xml_collection_manifest_to_structured, registered_matrix_to_structured
 
 from ml_lab.structured import (
     StructuredObject, StructuredContractError, TransformationPlan, transform,
@@ -86,10 +86,18 @@ def read_source(root, path, kind, sha256=None, *, include_dataset=False):
     if kind == 'structured' and sha256 is not None and sha256 != fingerprint:
         raise StructuredContractError('Source changed: select it again.')
     suffix = selected.suffix.lower()
+    from ml_lab.data.matrix_registration import has_matrix_manifest
+    if relative.endswith(('.csv.matrix.json', '.tsv.matrix.json')) and kind == 'auto':
+        # The companion is metadata, not a population of independent records.
+        return read_source(root, relative.removesuffix('.matrix.json'), 'auto', sha256,
+                           include_dataset=include_dataset)
+    matrix_source = suffix in ('.csv', '.tsv') and has_matrix_manifest(selected)
     # A selected collection table is not an unrelated flat CSV, even if its
     # header names resemble paths. A present but invalid manifest fails closed.
     if suffix in ('.csv', '.tsv') and (kind in ('auto', 'tabular') or kind.startswith('paths:')):
         companion = selected.with_name(selected.name + '.collection.json')
+        if matrix_source and (companion.exists() or companion.is_symlink()):
+            raise StructuredContractError('Conflicting matrix and collection manifests')
         if companion.exists() or companion.is_symlink():
             return read_source(root, relative + '.collection.json', 'auto', sha256, include_dataset=include_dataset)
     if kind == 'auto' or selected_population is not None:
@@ -152,10 +160,15 @@ def read_source(root, path, kind, sha256=None, *, include_dataset=False):
     elif adapter == 'tabular' or adapter.startswith('paths:'):
         if suffix not in ('.csv', '.tsv'):
             raise StructuredContractError('Tabular adapter requires a .csv or .tsv file.')
-        obj, warnings, losses = delimited_to_structured(
-            raw, relative_path=relative, sha256=fingerprint,
-            delimiter='\t' if suffix == '.tsv' else ',',
-            header_policy='auto' if kind == 'auto' else 'flat' if kind == 'tabular' else kind)
+        policy = 'auto' if kind == 'auto' else 'flat' if kind == 'tabular' else kind
+        if matrix_source:
+            obj, warnings, losses = registered_matrix_to_structured(
+                selected, relative_path=relative, sha256=fingerprint, header_policy=policy,
+                max_source_bytes=max_source_bytes)
+        else:
+            obj, warnings, losses = delimited_to_structured(
+                raw, relative_path=relative, sha256=fingerprint,
+                delimiter='\t' if suffix == '.tsv' else ',', header_policy=policy)
     else:
         if suffix != '.json':
             raise StructuredContractError('This source adapter requires .json. Choose Auto for XML/CSV/TSV files.')
@@ -203,6 +216,10 @@ def read_source(root, path, kind, sha256=None, *, include_dataset=False):
         revision = hashlib.sha256(json.dumps(['header-hierarchy@1', relative, fingerprint,
             obj.provenance['header_policy']], ensure_ascii=False).encode()).hexdigest()
         adapter = 'header_hierarchy'
+    if matrix_source:
+        revision = hashlib.sha256(json.dumps(['verified-matrix@1', relative, fingerprint,
+            obj.provenance['matrix_manifest_sha256'], obj.provenance['header_policy']],
+            ensure_ascii=False).encode()).hexdigest()
     if sha256 is not None and revision != sha256:
         raise StructuredContractError('Source or header interpretation changed: select it again.')
     meta = {'path': relative, 'kind': kind, 'detected_adapter': adapter, 'sha256': revision,
@@ -211,6 +228,8 @@ def read_source(root, path, kind, sha256=None, *, include_dataset=False):
             'nodes': len(obj.nodes), 'edges': len(obj.edges), 'rows': len(obj.observations),
             'variables': sorted(obj.observations[0]['values']) if obj.observations else [],
             'capabilities': sorted(obj.capabilities), 'warnings': warnings, 'losses': losses}
+    if matrix_source:
+        meta['matrix_manifest_sha256'] = obj.provenance['matrix_manifest_sha256']
     if is_header:
         meta['header_policy'] = obj.provenance['header_policy']
         meta['verified_mappings'] = [dict(m) for m in obj.provenance['column_bindings']]

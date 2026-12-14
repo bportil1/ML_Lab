@@ -18,6 +18,11 @@ from .profiling import _load_frame, profile_file, relationship_eligible
 def suggested_role(column: Any) -> str:
     if column.likely_identifier:
         return 'identifier'
+    semantic = column.detail_summary.get('effective_statistical_type')
+    if semantic in {'discrete', 'count', 'nominal', 'ordinal', 'binary'}:
+        return 'discrete'
+    if semantic in {'continuous', 'duration'}:
+        return 'continuous'
     if column.inferred_type in {'boolean', 'categorical'}:
         return 'discrete'
     if column.inferred_type == 'integer':
@@ -143,6 +148,8 @@ def explore_features(
     if record.sha256 != source_sha256:
         raise ValueError('Dataset changed during profiling; reload the dataset')
     frame, _, _ = _load_frame(record, max_rows=max_rows, random_state=42)
+    if frame.attrs.get('matrix_manifest_sha256') != profile.matrix_manifest_sha256:
+        raise ValueError('Matrix manifest changed during profiling; reload the dataset')
     overrides = overrides or {}
     columns = []
     role_map = {}
@@ -178,6 +185,7 @@ def explore_features(
     pair = _pair_preview(frame, left, right, role_map) if left and right else None
     return {'schema': 'ml-lab.workbench-feature-explorer@1',
             'summary': profile.to_record()['summary'], 'columns': columns,
+            **({'matrix_manifest_sha256': profile.matrix_manifest_sha256} if profile.matrix_manifest_sha256 else {}),
             'quality_issues': [issue.to_record() for issue in profile.quality_issues],
             'relationships': [rel.to_record() for rel in profile.relationships],
             'warnings': list(profile.warnings), 'selected': selected,
@@ -206,6 +214,8 @@ def explore_cached_views(
     if record.sha256 != source_sha256:
         raise ValueError('Dataset changed during profiling; reload the dataset')
     frame, _, _ = _load_frame(record, max_rows=max_rows, random_state=42)
+    if frame.attrs.get('matrix_manifest_sha256') != baseline.get('matrix_manifest_sha256'):
+        raise ValueError('Cached profile matrix manifest differs from verified source; recompute')
     roles = {column['name']: column['role'] for column in baseline['columns']}
     names = list(roles)
     selected, left, right = _view_choices(roles, selected, left, right)
