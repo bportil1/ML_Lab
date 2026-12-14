@@ -229,8 +229,10 @@ def test_repeated_child_rows_align_equivalent_namespaced_columns(tmp_path: Path,
     )
     assert recipe['status'] == 'ready_for_collection_preview'
     preview = preview_xml_collection_export(recipe)
+    # WCS-10 publishes physical occurrence IDs and immediate-parent links.
+    # Branch-local names are display labels; canonical lineage supplies identity.
     assert preview['child_tables']['tags']['columns'] == [
-        '__source_file', '__parent_record', 'a:tag', 'Comments']
+        '__source_file', '__source_record_id', '__source_parent_id', '__parent_record', 'tag', 'Comments']
     exporter = materialize_xml_collection_scaled if checkpointed else materialize_xml_collection
     target = tmp_path / 'group.csv'
     result = exporter(recipe, target, confirm=True)
@@ -238,7 +240,14 @@ def test_repeated_child_rows_align_equivalent_namespaced_columns(tmp_path: Path,
     child = Path(result['child_datasets'][0]['path'])
     values = read_null_aware_collection_table(
         child, manifest=target.with_suffix('.csv.collection.json'))
-    assert [row['a:tag'] for row in values] == ['x', 'y', 'z', 'w']
+    assert [row['tag'] for row in values] == ['x', 'y', 'z', 'w']
+    main = read_null_aware_collection_table(target)
+    assert len({r['__source_record_id'] for r in values}) == 4
+    parents = {r['__source_file']: r['__source_record_id'] for r in main}
+    assert all(r['__source_parent_id'] == parents[r['__source_file']] for r in values)
+    assert result['relationships']['children'][0]['structural_path'] == branch
+    lineage = next(c for c in result['column_lineage']['children'][0]['columns'] if c['column'] == 'tag')
+    assert lineage['field_ids'] == ['text:' + branch]
     assert [row['__source_file'] for row in values] == ['a.xml', 'a.xml', 'b.xml', 'b.xml']
     assert verify_collection_event(provenance_path(target))['status'] == 'verified'
 

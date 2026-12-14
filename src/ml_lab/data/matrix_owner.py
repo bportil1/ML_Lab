@@ -14,6 +14,8 @@ from pathlib import Path
 
 from .intake import _SAMPLE_BYTES, _detect_encoding, _dialect
 from .xml_null_export import COMMENTS, decode_value, verify_null_aware_collection_table
+from .xml_population_matrix import population_declaration, verify_population_manifest, POPULATION_METADATA, LINK_COLUMNS
+from .xml_relational_export import RECORD_ID, OUTPUT_ID, PARENT_ID
 
 
 class MatrixSourceError(ValueError):
@@ -85,6 +87,7 @@ def resolve_matrix_source(path: str | Path, *, expected_source: dict | None = No
             raise MatrixSourceChanged('Registered matrix revision changed; reopen workbench')
         return validate({'schema_version': '1.0', 'data_scope': 'complete', 'source': identity,
                          'columns': decoded['columns'], 'rows': decoded['rows'],
+                         **({'xml_population_origin': manifest['xml_population_origin']} if 'xml_population_origin' in manifest else {}),
                          'capabilities': {'edit': False, 'select': True, 'export': True, 'transform': True}})
     if expected_source is not None and expected_source.get('matrix_manifest_sha256'):
         raise MatrixSourceChanged('Registered matrix manifest is missing')
@@ -98,6 +101,8 @@ def resolve_matrix_source(path: str | Path, *, expected_source: dict | None = No
     has_manifest = collection_manifest is not None or manifest_path.exists() or manifest_path.is_symlink()
     manifest_sha = None
     declared = None
+    population = None
+    event_binding = None
     if expected_source is not None and bool(expected_source.get('collection_manifest_sha256')) != has_manifest:
         raise MatrixSourceChanged('Collection manifest binding changed; reopen workbench')
     if has_manifest:
@@ -120,6 +125,9 @@ def resolve_matrix_source(path: str | Path, *, expected_source: dict | None = No
             raise MatrixSourceChanged('Collection manifest changed while resolving matrix')
         if declared.get('sha256') != byte_sha:
             raise MatrixSourceChanged('Collection table changed while resolving matrix')
+        population = population_declaration(captured, declared)
+        if population:
+            event_binding = verify_population_manifest(manifest_path, captured)
         encoding = 'utf-8'
         dialect = {'delimiter': '\t' if source.suffix.lower() == '.tsv' else ',', 'quotechar': '"'}
         has_header = True
@@ -137,6 +145,8 @@ def resolve_matrix_source(path: str | Path, *, expected_source: dict | None = No
     identity = {'owner': 'ml_lab', 'artifact_id': artifact_id, 'revision': 'sha256:' + revision,
                 'file_sha256': byte_sha, 'collection_manifest_sha256': manifest_sha,
                 'has_header': has_header}
+    if population:
+        identity['collection_population'] = population['name']
     if expected_source is not None and identity != expected_source:
         raise MatrixSourceChanged('Matrix source identity or revision changed; reopen workbench')
     try:
@@ -152,6 +162,7 @@ def resolve_matrix_source(path: str | Path, *, expected_source: dict | None = No
         columns = [{'id': f'c:{revision}:{i}', 'title': title, 'kind': 'text'}
                    for i, title in enumerate(titles)]
         rows = []
+        links = []
 
         def append(values):
             if len(values) != len(columns) or any('\x00' in value for value in values):
@@ -159,8 +170,17 @@ def resolve_matrix_source(path: str | Path, *, expected_source: dict | None = No
             if declared is not None:
                 values = [value if title == COMMENTS else decode_value(value)
                           for title, value in zip(titles, values)]
-            rows.append({'id': f'r:{revision}:{len(rows) + 1}',
-                         'values': {col['id']: value for col, value in zip(columns, values)}})
+            row_id = f'r:{revision}:{len(rows) + 1}'
+            if population:
+                by_title = dict(zip(titles, values))
+                row_id = by_title.get(OUTPUT_ID if population['name'] == 'main' else RECORD_ID)
+                record = by_title.get(RECORD_ID)
+                parent = by_title.get(PARENT_ID)
+                if not row_id or not record or not by_title.get('__source_file') or (population['name'] != 'main' and not parent):
+                    raise MatrixSourceError('Missing collection occurrence identity')
+                links.append({'row_id': row_id, 'record_id': record, 'parent_record_id': parent,
+                              'source_file': by_title.get('__source_file')})
+            rows.append({'id': row_id, 'values': {col['id']: value for col, value in zip(columns, values)}})
 
         if not has_header:
             append(first)
@@ -179,9 +199,29 @@ def resolve_matrix_source(path: str | Path, *, expected_source: dict | None = No
             raise MatrixSourceChanged('Collection manifest changed during resolution')
     elif manifest_path.exists() or manifest_path.is_symlink():
         raise MatrixSourceChanged('Collection manifest appeared during resolution')
+    origin = None
+    if population:
+        if _regular_bytes(event_binding[0]) != event_binding[1]:
+            raise MatrixSourceChanged('Collection provenance changed during resolution')
+        origin = {'manifest_path': str(manifest_path), 'manifest_sha256': manifest_sha,
+                  'population': population, 'links': links,
+                  'link_column_ids': [c['id'] for c in columns if c['title'] in LINK_COLUMNS]}
     return validate({'schema_version': '1.0', 'data_scope': 'complete', 'source': identity,
                      'columns': columns, 'rows': rows,
+                     **({'xml_population_origin': origin} if origin else {}),
                      'capabilities': {'edit': False, 'select': True, 'export': True, 'transform': True}})
+
+
+def _validate_population_operations(snapshot, operations):
+    origin = snapshot.get('xml_population_origin')
+    if not origin or not isinstance(operations, list):
+        return
+    protected = set(origin['link_column_ids'])
+    for operation in operations:
+        if isinstance(operation, dict) and operation.get('op') == 'set_cells':
+            for edit in operation.get('edits', []):
+                if isinstance(edit, dict) and edit.get('column_id') in protected:
+                    raise MatrixSourceError('Original collection occurrence links are read-only')
 
 
 def preview_owned_matrix(path: str | Path, request: dict | None = None, *,
@@ -205,6 +245,7 @@ def preview_owned_matrix(path: str | Path, request: dict | None = None, *,
     if request is None:
         request = {'source': snapshot['source'], 'operations': [], 'page': 0, 'page_size': 50}
     from .matrix_profile import profile_matrix_snapshot
+    _validate_population_operations(snapshot, request['operations'])
     return preview(snapshot, request, profile_builder=profile_matrix_snapshot)
 
 
@@ -218,14 +259,18 @@ def finalize_owned_matrix(path: str | Path, request: dict, *, collection_manifes
         raise MatrixSourceError('Finalization requires an explicit column layout and all source rows')
     snapshot = resolve_matrix_source(path, expected_source=request['source'],
                                      collection_manifest=collection_manifest, header_mode=header_mode)
+    _validate_population_operations(snapshot, request['operations'])
     result = export_working_matrix(snapshot, request)
     # Both download and project publication must preserve metadata exclusions
     # by stable ID, including after column renames or layout changes.
     from ml_lab.experiments.datasets import automatic_predictor_metadata
-    reserved = automatic_predictor_metadata(path)
+    reserved = (POPULATION_METADATA if snapshot['source'].get('collection_manifest_sha256')
+                else automatic_predictor_metadata(path))
     metadata_ids = {c['id'] for c in snapshot['columns'] if c['title'] in reserved}
     result['manifest']['predictor_metadata_ids'] = [
         c['id'] for c in result['manifest']['columns'] if c['id'] in metadata_ids]
+    if snapshot.get('xml_population_origin'):
+        result['manifest']['xml_population_origin'] = snapshot['xml_population_origin']
     resolve_matrix_source(path, expected_source=request['source'],
                           collection_manifest=collection_manifest, header_mode=header_mode)
     return result

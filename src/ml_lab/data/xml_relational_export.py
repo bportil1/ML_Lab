@@ -283,6 +283,7 @@ def extract_relational_source(path, artifact, entry, recipe, *, preview=False):
                     while pending:
                         parent_path, parent, address = pending.pop()
                         parent_id = _id(entry, address)
+                        next_pending = []
                         for population in by_parent.get(parent_path, ()):
                             branch = population['structural_path']
                             for node, offsets in _matches(parent, _canonical_parts(branch), _canonical_parts(parent_path)):
@@ -300,7 +301,9 @@ def extract_relational_source(path, artifact, entry, recipe, *, preview=False):
                                 row.update(_nested_values(node, branch, g) for g in nested_groups.get(branch, ()))
                                 if not preview or len(rows[branch]) < 100:
                                     rows[branch].append(row)
-                                    pending.append((branch, node, child_address))
+                                    next_pending.append((branch, node, child_address))
+                        # LIFO traversal must visit earlier parent occurrences first.
+                        pending.extend(reversed(next_pending))
                 element.clear()
                 if preview and index >= (limit or index):
                     break

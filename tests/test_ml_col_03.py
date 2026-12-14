@@ -129,7 +129,8 @@ def test_singleton_namespace_alias_and_numeric_aggregate(tmp_path):
     assert lineage['main'][0]['field_ids'] == ['text:' + branch]
 
 
-def test_old_checkpoint_cannot_mix_extraction_semantics(tmp_path, monkeypatch):
+@pytest.mark.parametrize("previous_semantics", [None, "collection-wide-branch-rules@1"])
+def test_old_checkpoint_cannot_mix_extraction_semantics(tmp_path, monkeypatch, previous_semantics):
     from ml_lab.data import xml_collection_scale as scale
     from ml_lab.data.xml_collection_provenance import _hash
     docs = {'a.xml': '<rows><item><tag>a</tag><tag>b</tag></item></rows>',
@@ -148,7 +149,10 @@ def test_old_checkpoint_cannot_mix_extraction_semantics(tmp_path, monkeypatch):
     state_path = Path(str(output) + '.c7.state.json')
     state = json.loads(state_path.read_text())
     old_recipe = dict(recipe)
-    old_recipe.pop('extraction_semantics')
+    if previous_semantics is None:
+        old_recipe.pop('extraction_semantics')
+    else:
+        old_recipe['extraction_semantics'] = previous_semantics
     state['recipe_sha256'] = _hash(old_recipe)
     state_path.write_text(json.dumps(state))
     part = output.parent / ('.' + output.name + '.c7.parts') / '000000.json'

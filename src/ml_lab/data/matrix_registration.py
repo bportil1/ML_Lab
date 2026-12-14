@@ -95,6 +95,9 @@ def read_registered_matrix_binding(path):
     if not isinstance(manifest, dict) or manifest.get('format') != path.suffix.lower()[1:]:
         raise ValueError('Matrix manifest does not match the dataset format')
     decoded = decode_working_matrix_export({'schema': EXPORT_SCHEMA, 'text': raw.decode('utf-8'), 'manifest': manifest})
+    if 'xml_population_origin' in manifest:
+        from .xml_population_matrix import validate_population_origin
+        validate_population_origin(manifest['xml_population_origin'], [r['id'] for r in decoded['rows']])
     metadata_ids = manifest.get('predictor_metadata_ids', [])
     if (not isinstance(metadata_ids, list) or any(not isinstance(v, str) for v in metadata_ids)
             or len(set(metadata_ids)) != len(metadata_ids)
@@ -154,7 +157,7 @@ def _output_directory(project_root, output_root):
     return output
 
 
-def register_owned_matrix(path, request, *, project_root, output_root='analysis/data/derived', header_mode='auto'):
+def register_owned_matrix(path, request, *, project_root, output_root='analysis/data/derived', header_mode='auto', collection_manifest=None):
     """Publish a new table, exchange manifest and ordinary Data Lab provenance.
 
     A unique hidden staging directory prevents discovery of incomplete results.
@@ -165,13 +168,13 @@ def register_owned_matrix(path, request, *, project_root, output_root='analysis/
     from .provenance import persist_transformation_provenance
 
     source = Path(path).expanduser().absolute()
-    result = finalize_owned_matrix(source, request, header_mode=header_mode)
+    result = finalize_owned_matrix(source, request, header_mode=header_mode, collection_manifest=collection_manifest)
     source_frame = None
-    if (header_mode != "auto" and not request["source"].get("matrix_manifest_sha256")
-            and not request["source"].get("collection_manifest_sha256")):
+    if (collection_manifest is not None or (header_mode != "auto" and not request["source"].get("matrix_manifest_sha256")
+            and not request["source"].get("collection_manifest_sha256"))):
         # Record the actual explicitly interpreted source, not a second auto-header guess.
         import pandas as pd
-        snapshot = resolve_matrix_source(source, expected_source=request["source"], header_mode=header_mode)
+        snapshot = resolve_matrix_source(source, expected_source=request["source"], header_mode=header_mode, collection_manifest=collection_manifest)
         columns = snapshot["columns"]
         source_frame = pd.DataFrame(
             [[row["values"].get(c["id"]) for c in columns] for row in snapshot["rows"]],
@@ -201,7 +204,7 @@ def register_owned_matrix(path, request, *, project_root, output_root='analysis/
         if event['derived']['rows'] != len(decoded['rows']) or event['derived']['column_names'] != [c['title'] for c in decoded['columns']]:
             raise MatrixSourceError('Published dataset identity differs from finalized matrix')
         # Recheck source and all companion bindings after lineage preparation.
-        resolve_matrix_source(source, expected_source=request['source'], header_mode=header_mode)
+        resolve_matrix_source(source, expected_source=request['source'], header_mode=header_mode, collection_manifest=collection_manifest)
         read_registered_matrix(temporary)
         if destination.exists() or destination.is_symlink():
             raise FileExistsError('Matrix publication destination already exists')

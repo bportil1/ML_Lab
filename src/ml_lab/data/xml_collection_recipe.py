@@ -295,7 +295,7 @@ def build_xml_collection_recipe(
     ready = not blocks
     return {
         "schema": "ml-lab.xml-collection-recipe@1",
-        "extraction_semantics": "collection-wide-branch-rules@1",
+        "extraction_semantics": "collection-wide-branch-rules@2",
         "catalog_schema": catalog["schema"],
         "root_path": catalog["root_path"],
         "selected_sources": per_source,

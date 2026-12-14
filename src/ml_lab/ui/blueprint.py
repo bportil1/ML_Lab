@@ -960,6 +960,8 @@ def create_ui_blueprint(
                                                output=result["main_dataset"]["path"])
                                        if result else None),
             exported_source_url=(source_url(result["main_dataset"]["path"]) if result else None),
+            populations_url=(url_for(request.blueprint + ".collection_populations",
+                 token=sign_path(result["main_dataset"]["path"] + ".collection.json")) if result else None),
             workbench_select_url=(workbench_dataset_url(result["main_dataset"]["path"])
                                   if result else None),
         ), (400 if error else 200)
@@ -2259,19 +2261,73 @@ def create_ui_blueprint(
                         and not record.malformed_row_count else None),
         )
 
+    def _bound_collection_manifest():
+        token = request.args.get("collection_token")
+        if not token:
+            return None
+        path = verify_path(token)
+        if path.resolve() != path or not path.name.endswith(".collection.json"):
+            abort(404)
+        return path
+
+    @blueprint.get("/workbench/artifacts/collection-populations")
+    def workbench_collection_populations():
+        from ml_lab.artifacts import resolve_internal_artifact
+        try:
+            artifact = resolve_internal_artifact(project_root, primary_path=request.args.get("primary_path"))
+            if (artifact.descriptor.kind != "xml_collection" or artifact.verification.status != "verified"
+                    or artifact.descriptor.artifact_id != request.args.get("artifact_id")):
+                raise ValueError("Select a verified current XML collection")
+            manifest = project_root / artifact.descriptor.primary_path
+        except (OSError, ValueError, TypeError, KeyError):
+            abort(400)
+        return redirect(url_for(request.blueprint + ".collection_populations", token=sign_path(str(manifest))))
+
+    @blueprint.get("/data/collection/<token>/populations")
+    def collection_populations(token: str):
+        from ml_lab.data.xml_population_matrix import collection_population_inventory
+        manifest = verify_path(token)
+        try:
+            report = collection_population_inventory(manifest)
+        except (OSError, ValueError, TypeError, KeyError) as exc:
+            return render_template("ml_lab_ui/collection_populations.html", error=str(exc), report=None), 400
+        for population in report["populations"]:
+            population["matrix_url"] = url_for(request.blueprint + ".matrix_editor",
+                token=sign_path(population["path"]), collection_token=token)
+        return render_template("ml_lab_ui/collection_populations.html", report=report, error=None)
+
     @blueprint.get("/data/source/<token>/matrix")
     def matrix_editor(token: str):
         path = verify_path(token)
         from ml_lab.data.matrix_registration import has_matrix_manifest
         header_mode = request.args.get("header_mode", "auto")
+        bound_manifest = _bound_collection_manifest()
         collection_manifest = path.with_suffix(path.suffix + ".collection.json")
-        pinned_header = has_matrix_manifest(path) or collection_manifest.exists() or collection_manifest.is_symlink()
+        pinned_header = (bound_manifest is not None or has_matrix_manifest(path)
+                         or collection_manifest.exists() or collection_manifest.is_symlink())
+        binding = {"collection_token": request.args["collection_token"]} if bound_manifest else {}
+        if bound_manifest:
+            from ml_lab.data.xml_null_export import verify_null_aware_collection_table
+            try:
+                declared = verify_null_aware_collection_table(path, manifest=bound_manifest)
+            except (OSError, ValueError, TypeError, KeyError):
+                abort(400)
         if header_mode not in {"auto", "present", "absent"} or (pinned_header and header_mode == "absent"):
             abort(400)
-        legacy = request.args.get("legacy") == "1" and not has_matrix_manifest(path)
+        legacy = request.args.get("legacy") == "1" and not has_matrix_manifest(path) and not bound_manifest
         if legacy and header_mode != "auto":
             abort(400)
-        record = data.inspect_file(path, header_mode="present" if pinned_header else header_mode)
+        if bound_manifest:
+            # Do not sniff the dialect of a declared XML population (nested JSON
+            # cells can confuse generic CSV inspection).
+            from ml_lab.data.types import DataFileRecord
+            record = DataFileRecord(path=str(path), relative_path=path.name, size_bytes=path.stat().st_size,
+                sha256=declared["sha256"], suffix=path.suffix.lower(), format="delimited_text",
+                supported=True, parse_status="parsed", encoding="utf-8", has_header=True,
+                delimiter="\t" if path.suffix.lower() == ".tsv" else ",", row_count=declared["row_count"],
+                column_count=len(declared["columns"]), columns=tuple(declared["columns"]))
+        else:
+            record = data.inspect_file(path, header_mode="present" if pinned_header else header_mode)
         if (record.format != "delimited_text" or record.parse_status != "parsed"
                 or record.malformed_row_count or (legacy and not record.has_header)):
             abort(400)
@@ -2280,13 +2336,15 @@ def create_ui_blueprint(
             legacy=legacy, header_mode=header_mode, pinned_header=pinned_header,
             header_url=url_for(request.blueprint + ".matrix_editor", token=token),
             source_dtypes=(data.describe_dataset(path)["dtypes"] if legacy else []),
-            workbench_url=url_for(request.blueprint + ".owned_matrix_workbench", token=token, sha256=record.sha256, header_mode=header_mode),
-            finalize_url=url_for(request.blueprint + ".owned_matrix_finalize", token=token, header_mode=header_mode),
-            register_url=url_for(request.blueprint + ".owned_matrix_register", token=token, header_mode=header_mode),
+            workbench_url=url_for(request.blueprint + ".owned_matrix_workbench", token=token, **binding, sha256=record.sha256, header_mode=header_mode),
+            finalize_url=url_for(request.blueprint + ".owned_matrix_finalize", token=token, **binding, header_mode=header_mode),
+            register_url=url_for(request.blueprint + ".owned_matrix_register", token=token, **binding, header_mode=header_mode),
             rows_url=url_for(request.blueprint + ".source_rows", token=token),
             save_url=url_for(request.blueprint + ".save_matrix_draft", token=token),
-            profile_url=url_for(request.blueprint + ".owned_matrix_profile", token=token, sha256=record.sha256, header_mode=header_mode),
-            source_url=url_for(request.blueprint + ".source_view", token=token),
+            profile_url=url_for(request.blueprint + ".owned_matrix_profile", token=token, **binding, sha256=record.sha256, header_mode=header_mode),
+            source_url=(url_for(request.blueprint + ".collection_populations", token=binding["collection_token"])
+                        if bound_manifest else url_for(request.blueprint + ".source_view", token=token)),
+            collection_bound=bool(bound_manifest),
         )
 
     @blueprint.get("/data/source/<token>/matrix/profile")
@@ -2297,7 +2355,8 @@ def create_ui_blueprint(
             abort(404)
         expected = request.args.get("sha256")
         try:
-            result = data.profile_owned_matrix(path, expected_file_sha256=expected, header_mode=request.args.get("header_mode", "auto"))
+            result = data.profile_owned_matrix(path, expected_file_sha256=expected, header_mode=request.args.get("header_mode", "auto"),
+                                               collection_manifest=_bound_collection_manifest())
         except data.MatrixSourceChanged as exc:
             return jsonify({"error": str(exc)}), 409
         except (OSError, ValueError, TypeError, KeyError, ImportError) as exc:
@@ -2320,7 +2379,8 @@ def create_ui_blueprint(
                 return jsonify({"error": "Expected JSON object"}), 400
         try:
             result = data.preview_owned_matrix(path, payload, expected_file_sha256=request.args.get("sha256"),
-                                               header_mode=request.args.get("header_mode", "auto"))
+                                               header_mode=request.args.get("header_mode", "auto"),
+                                               collection_manifest=_bound_collection_manifest())
         except data.MatrixSourceChanged as exc:
             return jsonify({"error": str(exc)}), 409
         except (OSError, ValueError, TypeError, KeyError, ImportError) as exc:
@@ -2335,7 +2395,8 @@ def create_ui_blueprint(
         if path.resolve() != path:
             abort(404)
         try:
-            result = data.finalize_owned_matrix(path, request.get_json(silent=True), header_mode=request.args.get("header_mode", "auto"))
+            result = data.finalize_owned_matrix(path, request.get_json(silent=True), header_mode=request.args.get("header_mode", "auto"),
+                                               collection_manifest=_bound_collection_manifest())
         except data.MatrixSourceChanged as exc:
             return jsonify({"error": str(exc)}), 409
         except (OSError, ValueError, TypeError, KeyError, ImportError) as exc:
@@ -2353,7 +2414,8 @@ def create_ui_blueprint(
         try:
             result = data.register_owned_matrix(path, request.get_json(silent=True),
                                                 project_root=project_root, output_root=derived_output_root,
-                                                header_mode=request.args.get("header_mode", "auto"))
+                                                header_mode=request.args.get("header_mode", "auto"),
+                                               collection_manifest=_bound_collection_manifest())
         except data.MatrixSourceChanged as exc:
             return jsonify({"error": str(exc)}), 409
         except (OSError, ValueError, TypeError, KeyError, ImportError) as exc:

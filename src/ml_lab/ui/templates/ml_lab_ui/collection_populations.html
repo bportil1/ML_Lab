@@ -1,0 +1,11 @@
+{% extends "ml_lab_ui/base.html" %}
+{% block title %}Related XML populations · ML Lab{% endblock %}
+{% block content %}
+{% if mlwb_navigation is defined %}<a class="back" href="{{ url_for(request.blueprint + '.workbench_artifacts') }}">← Internal artifacts</a>{% else %}<a class="back" href="{{ url_for(request.blueprint + '.data_lab') }}">← Data Lab</a>{% endif %}
+<section class="workspace-head"><div><p class="eyebrow">XML collection</p><h1>Related population matrices</h1><p class="lede">Open each published population independently in the shared matrix. The original immediate-parent relationships are retained; tables are not joined and row independence is not assumed.</p></div></section>
+{% if error %}<div role="alert" class="alert">{{ error }}</div>{% endif %}
+{% if report %}<section class="panel"><p>Manifest: <code>{{ report.manifest_path }}</code></p>
+<div class="table-wrap"><table class="interactive-table"><thead><tr><th>Population</th><th>Structural path</th><th>Immediate parent</th><th>Rows</th><th>Relationship evidence</th><th>Action</th></tr></thead><tbody>
+{% for population in report.populations %}<tr><td>{{ population.name }}</td><td>{{ population.structural_path or 'Not recorded' }}</td><td>{{ population.parent_table or '—' }}</td><td>{{ population.row_count }}</td><td>{{ population.relationship_status }}</td><td><a class="button secondary" href="{{ population.matrix_url }}">Open matrix</a></td></tr>{% endfor %}
+</tbody></table></div><p class="muted">Verified links refer to published occurrence keys, not independent statistical observations. Legacy collections without relationship declarations are not assigned inferred parents.</p></section>{% endif %}
+{% endblock %}

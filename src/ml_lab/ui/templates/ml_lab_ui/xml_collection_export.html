@@ -57,6 +57,7 @@
   {% endif %}
   <div class="button-row">
     {% if exported_source_url %}<a class="button secondary" href="{{ exported_source_url }}">Open exported table</a>{% endif %}
+    {% if populations_url %}<a class="button" href="{{ populations_url }}">Open related population matrices</a>{% endif %}
     <a class="button secondary" href="{{ collection_provenance_url }}">Verify provenance / inspect recovery / regenerate</a>
     {% if mlwb_navigation is defined and result.artifact_publication and result.artifact_publication.artifact_id and result.artifact_publication.primary_path %}
     <a class="button secondary" href="{{ url_for(request.blueprint + '.workbench_artifacts', primary_path=result.artifact_publication.primary_path, artifact_id=result.artifact_publication.artifact_id) }}">Inspect publication</a>
