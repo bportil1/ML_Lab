@@ -39,7 +39,9 @@ def resolve_xml_relational_dataset(root, *, primary_path=None, artifact_id=None)
     if bundle.structure['status'] != 'verified_complete':
         _fail('Complete verified original XML hierarchy required for relational intake.')
     aid = bundle.artifact['artifact_id']
-    mapping = resolve_xml_collection_column_mappings(project, artifact_id=aid, inspect_sources=True)
+    mapping = resolve_xml_collection_column_mappings(project, primary_path=bundle.artifact['primary_path'], inspect_sources=True)
+    if mapping.artifact_id != aid:
+        _fail('Collection identity changed during population binding.')
     union = bundle.structure['topology']
     topology = _original_union_source(union, aid, obs['main']['path'], [])
     nodes = {n['id']: n for n in union['nodes']}

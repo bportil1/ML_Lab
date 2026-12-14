@@ -278,13 +278,13 @@ def registered_matrix_to_structured(path: Path, *, relative_path: str, sha256: s
     topology is optional and describes only selected column names, not recovered
     original XML occurrence/population relationships.
     """
-    from ml_lab.data.matrix_registration import matrix_manifest_path, read_registered_matrix
+    from ml_lab.data.matrix_registration import matrix_manifest_path, read_registered_matrix_binding
     from .header_hierarchy import header_topology
     try:
         sidecar = matrix_manifest_path(path)
         if max_source_bytes is not None and sidecar.stat().st_size > max_source_bytes:
             raise ValueError('Matrix manifest exceeds configured source byte limit')
-        decoded, manifest, digest = read_registered_matrix(path)
+        decoded, manifest, digest, lineage_digest = read_registered_matrix_binding(path)
         if manifest['sha256'] != sha256:
             raise ValueError('Matrix table changed during intake')
     except (OSError, ValueError, TypeError, KeyError) as exc:
@@ -320,6 +320,7 @@ def registered_matrix_to_structured(path: Path, *, relative_path: str, sha256: s
         'observation_unit': 'record', 'observations': observations,
         'provenance': {'adapter': 'verified-universal-matrix@1', 'source_path': relative_path,
                        'source_sha256': sha256, 'matrix_manifest_sha256': digest,
+                       'matrix_provenance_sha256': lineage_digest,
                        'matrix_columns': decoded['columns'], 'predictor_metadata_ids': sorted(metadata),
                        'header_policy': policy, 'column_bindings': bindings,
                        'topology_policy': 'header_encoded_hierarchy' if policy != 'flat' else 'flat_table',

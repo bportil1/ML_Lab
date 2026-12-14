@@ -23,7 +23,9 @@ def read_internal_xml(root, path, revision=None, *, artifact_id=None, population
         raise StructuredContractError('Publication changed during verification.')
     if manifest.get('relationships') is not None:
         from ml_lab.artifacts.xml_relational_intake import resolve_xml_relational_dataset
-        dataset = resolve_xml_relational_dataset(root, artifact_id=descriptor.artifact_id)
+        dataset = resolve_xml_relational_dataset(root, primary_path=descriptor.primary_path)
+        if dataset.to_dict()['provenance'].get('artifact_id') != descriptor.artifact_id:
+            raise StructuredContractError('Publication identity changed during population resolution.')
         return population_view(dataset, descriptor.primary_path,
             INTERNAL_KIND + population if population is not None else INTERNAL_XML_KIND,
             population=population, revision=revision,
@@ -48,7 +50,7 @@ def read_internal_xml(root, path, revision=None, *, artifact_id=None, population
     if revision is not None and revision != pin:
         raise StructuredContractError('Internal publication changed; reopen it from the artifact browser.')
     return source, {'path': descriptor.primary_path, 'kind': INTERNAL_XML_KIND,
-        'detected_adapter': INTERNAL_XML_KIND, 'sha256': pin, 'object_id': source.object_id,
+        'detected_adapter': INTERNAL_XML_KIND, 'sha256': pin, 'source_file_sha256': digest, 'object_id': source.object_id,
         'topology': source.topology['kind'], 'nodes': len(source.nodes), 'edges': len(source.edges),
         'rows': len(source.observations), 'variables': sorted(source.observations[0]['values']) if source.observations else [],
         'capabilities': sorted(source.capabilities), 'warnings': list(bridge.warnings), 'losses': [],

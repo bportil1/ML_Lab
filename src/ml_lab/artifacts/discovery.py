@@ -571,6 +571,15 @@ def resolve_internal_artifact(project_root: str | Path, *, artifact_id: str | No
             _relative_path(primary_path)
         except ArtifactContractError as exc:
             raise ArtifactDiscoveryError(str(exc)) from exc
+    # An explicit collection path is not an inventory query. Publications may
+    # be written to any user-selected project directory. Verify that exact
+    # native companion without scanning unrelated artifacts or resolving by ID.
+    # The inventory and ID-only lookup retain their established scan roots.
+    if primary_path is not None and primary_path.endswith(('.csv.collection.json', '.tsv.collection.json')):
+        try:
+            return _collection(_root(project_root), primary_path)
+        except (OSError, TypeError) as exc:
+            raise ArtifactDiscoveryError(f'Cannot inspect collection publication: {exc}') from exc
     report = discover_internal_artifacts(project_root)
     matches = ([item for item in report.artifacts if item.descriptor.artifact_id == artifact_id]
                if artifact_id is not None else

@@ -66,9 +66,16 @@ def resolve_active_source(root, context):
         # Never use the generic CSV adapter for a known XML publication.
         source, metadata = read_internal_xml(root, summary['manifest_path'],
                                              artifact_id=summary['artifact_id'])
+        pinned = context['active_dataset'].get('collection_manifest')
+        if pinned and metadata.get('source_file_sha256') != pinned['sha256']:
+            raise StructuredContractError('Active collection manifest changed; reselect in Data.')
     elif summary['structural_status'] in ('flat_table', 'header_encoded_hierarchy', 'ambiguous_headers'):
         source, metadata = read_source(root, summary['path'], 'auto')
-        if metadata.get('source_file_sha256') != summary['sha256']:
+        pinned = context['active_dataset'].get('matrix_manifest')
+        lineage = context['active_dataset'].get('provenance')
+        if (metadata.get('source_file_sha256') != summary['sha256'] or
+                (pinned and (metadata.get('matrix_manifest_sha256') != pinned['sha256'] or
+                             metadata.get('matrix_provenance_sha256') != (lineage or {}).get('sha256')))):
             raise StructuredContractError('Active table or collection changed; reselect in Data.')
     else:
         raise StructuredContractError('Active collection hierarchy unavailable: ' +

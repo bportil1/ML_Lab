@@ -228,8 +228,9 @@ def read_source(root, path, kind, sha256=None, *, include_dataset=False):
             obj.provenance['header_policy']], ensure_ascii=False).encode()).hexdigest()
         adapter = 'header_hierarchy'
     if matrix_source:
-        revision = hashlib.sha256(json.dumps(['verified-matrix@1', relative, fingerprint,
-            obj.provenance['matrix_manifest_sha256'], obj.provenance['header_policy']],
+        revision = hashlib.sha256(json.dumps(['verified-matrix@2', relative, fingerprint,
+            obj.provenance['matrix_manifest_sha256'], obj.provenance['matrix_provenance_sha256'],
+            obj.provenance['header_policy']],
             ensure_ascii=False).encode()).hexdigest()
     if sha256 is not None and revision != sha256:
         raise StructuredContractError('Source or header interpretation changed: select it again.')
@@ -241,6 +242,7 @@ def read_source(root, path, kind, sha256=None, *, include_dataset=False):
             'capabilities': sorted(obj.capabilities), 'warnings': warnings, 'losses': losses}
     if matrix_source:
         meta['matrix_manifest_sha256'] = obj.provenance['matrix_manifest_sha256']
+        meta['matrix_provenance_sha256'] = obj.provenance['matrix_provenance_sha256']
     if is_header:
         meta['header_policy'] = obj.provenance['header_policy']
         meta['verified_mappings'] = [dict(m) for m in obj.provenance['column_bindings']]

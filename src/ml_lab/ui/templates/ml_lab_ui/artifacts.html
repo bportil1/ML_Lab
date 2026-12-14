@@ -3,6 +3,7 @@
 {% block content %}
 <section class="workspace-head"><div><p class="eyebrow">Data · Internal Artifacts</p><h1>Internal Artifact Browser</h1><p class="lede">Discover and verify existing ML Lab publications in this project. No imports, writes, or analysis runs.</p></div><a class="button secondary" href="{{ url_for(request.blueprint + '.workbench_artifacts') }}">Refresh inventory</a></section>
 {% if error %}<div class="alert" role="alert">{{ error }}</div>{% endif %}
+<section class="panel"><h2>Inspect a collection by path</h2><p class="tiny muted">For a collection saved outside the standard inventory directories, enter its exact project-relative CSV/TSV collection manifest. The publication is verified before any analysis action is offered.</p><form method="get" action="{{ url_for(request.blueprint + '.workbench_artifacts') }}"><input type="hidden" name="lookup" value="collection"><label>Collection manifest <input name="primary_path" required placeholder="custom/collection.csv.collection.json"></label><button class="button secondary" type="submit">Verify publication</button></form></section>
 {% if report is not none %}
 <section class="summary-grid"><div class="metric"><strong>{{ report.artifacts|length }}</strong><span>Publications</span></div><div class="metric"><strong>{{ report.issues|length }}</strong><span>Discovery issues</span></div></section>
 <section class="panel" data-mlwb-fold="artifacts.panel.1"><h2>Project publications</h2>

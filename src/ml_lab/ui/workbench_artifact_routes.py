@@ -21,10 +21,12 @@ def install_artifact_routes(blueprint: Blueprint, *, project_root: Path) -> None
                 lifecycle = inspect_artifact_lifecycle(project_root)
                 report = lifecycle["inventory"]
             else:
-                if not path or not identity:
-                    raise ValueError('Select a publication from the artifact inventory.')
+                explicit_collection = (request.args.get('lookup') == 'collection' and not inspect
+                                       and path and path.endswith(('.csv.collection.json', '.tsv.collection.json')))
+                if not path or (not identity and not explicit_collection):
+                    raise ValueError('Select a publication from the artifact inventory or enter an exact collection manifest path.')
                 item = resolve_internal_artifact(project_root, primary_path=path)
-                if item.descriptor.artifact_id != identity:
+                if identity is not None and item.descriptor.artifact_id != identity:
                     raise ValueError('Publication identity changed; refresh the inventory.')
                 selected = item.to_dict()
                 if item.authority == 'hia_analysis_publication' and item.verification.status == 'verified':
