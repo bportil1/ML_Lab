@@ -66,6 +66,7 @@ def test_real_browser_dataset_profile_hierarchy_and_linked_reports(tmp_path,moun
                 assert profile['summary']['profiled_row_count']==4
                 assert profile['matrix']['omitted_count']==0
                 page.goto(base+mount+'/workbench/structured?use_active=1')
+                page.locator('[data-graph-action="open"]').click()
                 page.locator('[data-graph-rows] button').first.wait_for()
                 assert 'Analysis population: main' in page.locator('[data-graph-population-status]').inner_text()
                 page.locator('[data-cross-ancestor]').select_option('main')
@@ -81,6 +82,7 @@ def test_real_browser_dataset_profile_hierarchy_and_linked_reports(tmp_path,moun
                 page.locator('[data-graph-row-search]').fill(EVENT+'/status')
                 page.locator('[data-graph-rows] button').filter(has_text='node ·').first.click()
                 page.locator('[data-graph-population-actions]').get_by_role('button',name='Analyze events',exact=True).click()
+                page.locator('[data-graph-action="open"]').click()
                 page.locator('[data-graph-rows] button').first.wait_for()
                 assert 'Analysis population: events' in page.locator('[data-graph-population-status]').inner_text()
                 page.locator('[data-graph-row-search]').fill(EVENT+'/status')

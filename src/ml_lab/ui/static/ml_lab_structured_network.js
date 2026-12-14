@@ -64,7 +64,7 @@
   function renderGraph() {
     if (!result || (association && !association.open)) return;
     if (!module) {
-      el('surface').textContent = 'PAH_Shared interactive graph viewer unavailable. The complete measured matrix remains available below. Install the shared SU-02 renderer locally for graph visualization.';
+      el('surface').textContent = 'PAH_Shared interactive graph viewer unavailable. The complete measured matrix remains available above. Install the shared SU-02 renderer locally for graph visualization.';
       return;
     }
     const threshold = Number(el('threshold').value);
@@ -208,8 +208,8 @@
     } catch (error) { if (token === epoch) { reset(); status(`Network unavailable: ${error.message}`); } }
     finally { busy = false; action('compute').disabled = false; }
   }
-  // The source hierarchy is the primary graph. Mount the optional association
-  // view only when explicitly opened (or a saved open preference is restored).
+  // The matrix is the default analysis view. Mount the optional association
+  // graph only when its disclosure is opened in the current view.
   async function openAssociation() {
     const token = epoch, current = result;
     if (!current || (association && !association.open)) return;

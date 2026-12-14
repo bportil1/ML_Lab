@@ -51,6 +51,7 @@
     snapshot = null;
     graphModule = null;
     surface.replaceChildren();
+    surface.hidden = true;
     inspector.textContent = 'Select a graph node or edge to inspect its original metadata.';
     rows.replaceChildren();
     controls.hidden = true;
@@ -289,6 +290,7 @@
       }
       snapshot = payload;
       graphModule = module;
+      surface.hidden = false;
       const options = {
         onSelect: inspect,
         onViewportChange: ({coverage}) => {

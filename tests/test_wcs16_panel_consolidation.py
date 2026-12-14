@@ -21,9 +21,10 @@ def test_one_hierarchy_workbench_for_both_legacy_sections(tmp_path):
         html = render(source, meta, section)
         assert 'mlwb-structured-tabs' not in html
         assert 'Option A' not in html and 'Option B' not in html
-        assert html.count('data-mlwb-shared-graph data-graph-auto-open') == 1
+        assert html.count('data-mlwb-shared-graph') == 1
+        assert 'data-graph-auto-open' not in html
         assert html.count('data-mlwb-information-network') == 1
-        assert html.index('data-mlwb-shared-graph') < html.index('data-mlwb-information-network')
+        assert html.index('data-mlwb-information-network') < html.index('data-mlwb-shared-graph')
         assert html.index('data-network-matrix') < html.index('data-network-association-view')
         assert html.count('id="mlwb-advanced-statistics"') == 1
         for action in ('structure', 'observations', 'variance', 'information'):
@@ -31,7 +32,7 @@ def test_one_hierarchy_workbench_for_both_legacy_sections(tmp_path):
         for marker in ('data-hia-context', 'data-hia-factorization-action', 'data-hia-network-action', 'data-su10-action'):
             assert marker in html
         assert 'data-mlwb-fold="workbench_structured.panel.5" data-mlwb-folded' in html
-        assert '<details data-network-association-view data-mlwb-disclosure="wcs16.association-view">' in html
+        assert '<details data-network-association-view>' in html
         assert 'name="view_revision"' in html
     # Source reports and matrix remain usable without the shared renderer.
     fallback = render(source, meta, shared_graph_available=False)
