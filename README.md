@@ -82,6 +82,33 @@ These operations inspect sources; they do not overwrite them. Numeric modeling a
 
 An independent process does not make concurrently writing **the same project files** automatically conflict-free. Use separate output roots or coordinate shared-project writes.
 
+## External communication boundary
+
+ML_Lab's implemented dataset readers, estimators, model training and checkpoint
+loading use local inputs and installed libraries. This release has no managed
+remote dataset/model downloader or external ML service. Direct CSV model loaders
+normalize inputs to absolute filesystem paths before invoking pandas, preventing
+its implicit URL transport selection while retaining local compression inference.
+Installing packages or
+acquiring sources through PAH remains governed by the host's external
+communication policy; standalone package installation is outside ML_Lab's runtime.
+
+The Workbench serves scripts, styles, graph/matrix assets and API requests from
+its own origin. A document-scoped Content Security Policy restricts automatic
+cross-origin resource loading and form submissions, even when PAH permits
+external services. Same-origin API calls, local rendering and blob/data image
+exports remain supported. The policy also covers SVG document responses. It
+preserves any stronger enclosing-host CSP and does not prohibit PAH iframe
+embedding. It does not alter scientific computations or add a second permission
+store. Future managed external executors must check the PAH_Shared runtime policy
+contract before each external operation.
+
+This is application-level protection, not a network sandbox: a remote deployment's
+own origin, OS-mounted network filesystems, untrusted executable model checkpoints,
+third-party library behavior and user-written Python are not isolated by this
+policy. Use trusted checkpoints and authorized local inputs. Existing open
+browser documents must be reloaded to receive the new response headers.
+
 ## Guides
 
 - [USER_MANUAL.md](USER_MANUAL.md) — workflows, scientific interpretation, experiment management, and troubleshooting.

@@ -7,6 +7,8 @@ from typing import Any, Iterator, Sequence
 import numpy as np
 import pandas as pd
 
+from ml_lab.core.io import local_csv_path
+
 
 @dataclass(frozen=True)
 class BatchResolution:
@@ -32,7 +34,7 @@ class BatchResolution:
 def load_csv_features(paths: Sequence[str | Path], *, exclude_columns: Sequence[str] = ()) -> pd.DataFrame:
     if not paths:
         raise ValueError("at least one CSV path is required")
-    frames = [pd.read_csv(Path(path)) for path in paths]
+    frames = [pd.read_csv(local_csv_path(path)) for path in paths]
     frame = pd.concat(frames, ignore_index=True)
     missing = [column for column in exclude_columns if column not in frame.columns]
     if missing:

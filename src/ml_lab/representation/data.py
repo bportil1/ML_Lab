@@ -5,6 +5,8 @@ from typing import Sequence
 
 import pandas as pd
 
+from ml_lab.core.io import local_csv_path
+
 
 def load_csv_features(
     paths: Sequence[str | Path],
@@ -13,7 +15,7 @@ def load_csv_features(
 ) -> pd.DataFrame:
     if not paths:
         raise ValueError("at least one CSV path is required")
-    frames = [pd.read_csv(Path(path)) for path in paths]
+    frames = [pd.read_csv(local_csv_path(path)) for path in paths]
     data = pd.concat(frames, ignore_index=True)
     missing = [column for column in exclude_columns if column not in data.columns]
     if missing:

@@ -18,6 +18,7 @@ from ml_lab import __version__, data
 from ml_lab.application import PayloadError, execute_task
 from ml_lab.core.serialization import to_jsonable
 
+from .browser_policy import restrict_browser_resources
 from .jobs import ProfileJobManager
 from .training_jobs import TrainingJobManager
 from .service import capability_groups, capability_records, get_capability
@@ -268,6 +269,9 @@ def create_ui_blueprint(
         static_folder="static",
         static_url_path="/static",
     )
+    # Applies to both the legacy UI factory and the extended Workbench routes.
+    blueprint.after_request(restrict_browser_resources)
+
     @blueprint.before_request
     def _allow_complete_collection_and_predictor_forms():
         # C4 submits selected sources/fields, C5 the full recipe, and dataset

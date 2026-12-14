@@ -8,6 +8,8 @@ import numpy as np
 import pandas as pd
 from sklearn.model_selection import train_test_split
 
+from ml_lab.core.io import local_csv_path
+
 
 @dataclass(slots=True)
 class ClassificationDataset:
@@ -30,7 +32,7 @@ class ClassificationDataset:
 def load_csv_dataset(paths: Sequence[str | Path], label_column: str = "label") -> tuple[pd.DataFrame, pd.Series]:
     if not paths:
         raise ValueError("at least one CSV path is required")
-    frames = [pd.read_csv(Path(path)) for path in paths]
+    frames = [pd.read_csv(local_csv_path(path)) for path in paths]
     data = pd.concat(frames, ignore_index=True)
     if label_column not in data.columns:
         raise ValueError(f"label column {label_column!r} was not found")
