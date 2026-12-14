@@ -10,7 +10,16 @@
     const generation = context && context.generation;
     const active = context && context.status === 'ready' ? context.active_dataset : null;
     document.querySelectorAll('[data-mlwb-structured-view-generation]').forEach(banner => {
-      banner.hidden = String(generation) === banner.dataset.mlwbStructuredViewGeneration;
+      if (banner.dataset?.mlwbStructuredViewGeneration === undefined) return;
+      const expectedBinding = banner.dataset.mlwbStructuredViewBinding;
+      const stale = String(generation) !== banner.dataset.mlwbStructuredViewGeneration ||
+        (expectedBinding && context.structured_view_binding !== expectedBinding);
+      banner.hidden = !stale;
+      // Pause only source-bound controls, not the file picker or recovery links.
+      // Do not toggle individual disabled flags owned by scientific controllers.
+      if (expectedBinding) document.querySelectorAll('[data-mlwb-structured-controls]').forEach(panel => {
+        panel.inert = !!stale;
+      });
     });
     const forms = document.querySelectorAll('form input[name="expected_generation"]');
     forms.forEach(input => {

@@ -108,9 +108,12 @@ def install_workbench_routes(
     @blueprint.get("/api/workbench/context")
     def workbench_context_api():
         """Get the active pinned dataset, revalidating its source before use."""
-        from .active_logical_dataset import logical_summary
-        context = workbench_context()
-        return jsonify({**context, "logical_dataset": logical_summary(project_root, context)})
+        from ml_lab.experiments import ExperimentStore
+        from .active_logical_dataset import logical_summary, load_view, view_binding
+        store = ExperimentStore(project_root)
+        context = workbench_context(store)
+        return jsonify({**context, "logical_dataset": logical_summary(project_root, context),
+                        "structured_view_binding": view_binding(context, load_view(store, context))})
 
     @blueprint.get("/api/workbench/preflight")
     def workbench_preflight_api():

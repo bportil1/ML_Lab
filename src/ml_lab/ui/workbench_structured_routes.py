@@ -10,7 +10,8 @@ from pathlib import Path
 
 from flask import Blueprint, jsonify, request, render_template, url_for
 from ml_lab.experiments import ExperimentStore
-from .active_logical_dataset import load_view, save_view, verified_view_selection, resolve_active_source
+from .active_logical_dataset import (load_view, save_view, resolve_active_source,
+    view_binding, require_view_binding, StructuredViewConflict)
 from ml_lab import __version__
 from ml_lab.structured import StructuredContractError
 from .structured_workbench import LOCAL_FILE_KINDS, read_source, analyze, _strict_json, selection_fields, model_query_ids
@@ -74,24 +75,29 @@ def install_structured_routes(blueprint: Blueprint, *, name: str, project_root: 
 
     def current_selection():
         store, context = current_context()
-        selection = verified_view_selection(store, context)
+        view = load_view(store, context)
         expected = request.args.get('source_revision')
-        if expected is not None and expected != 'sha256:' + selection['sha256']:
-            raise StructuredContractError('Source revision changed; reopen Structural Uncertainty.')
-        expected_generation = request.args.get('generation')
-        if expected_generation is not None and expected_generation != str(context['generation']):
-            raise StructuredContractError('Active dataset changed; reopen Structural Uncertainty.')
-        return {**selection, 'instance_id': context['instance_id'],
-                'generation': context['generation']}
+        if expected is not None and not expected.startswith('sha256:'):
+            raise StructuredViewConflict('Invalid source revision; reopen Structural Uncertainty.')
+        binding = require_view_binding(context, view, binding=request.args.get('view_binding'),
+            revision=expected[7:] if expected is not None else None,
+            generation=request.args.get('generation'))
+        return {**view['selection'], 'instance_id': context['instance_id'],
+                'generation': context['generation'], 'view_binding': binding}
+
+    def ensure_current_selection(selection):
+        if current_selection() != selection:
+            raise StructuredViewConflict('Selection changed during analysis; reopen the source.')
 
     def revalidate_selection(selection):
         # The browser can switch populations or datasets while an estimator runs.
         # Never publish or return an old report as the new selection's result.
-        if current_selection() != selection:
-            raise StructuredContractError('Selection changed during analysis; reopen the source.')
-        read_source(project_root, selection['path'], selection['kind'], selection['sha256'])
-        if current_selection() != selection:
-            raise StructuredContractError('Selection changed during verification; reopen the source.')
+        ensure_current_selection(selection)
+        try:
+            read_source(project_root, selection['path'], selection['kind'], selection['sha256'])
+        except (ValueError, TypeError, OSError, RecursionError) as exc:
+            raise StructuredViewConflict('Source changed during verification; reopen the source.') from exc
+        ensure_current_selection(selection)
 
     def analysis_response(source, metadata, data, report, revision, *, selection, context=None):
         revalidate_selection(selection)
@@ -125,6 +131,7 @@ def install_structured_routes(blueprint: Blueprint, *, name: str, project_root: 
                 payload['binding_contract']['mapping_origin'] = metadata.get('mapping_origin', 'verified_xml_lineage')
             if 'populations' in metadata:
                 payload['population_context'] = {'selected':metadata['population_id'], 'populations':metadata['populations'], 'dataset_digest':metadata['dataset_digest']}
+            ensure_current_selection(selection)
             return jsonify(payload)
         except (StructuredContractError, ValueError, TypeError, OSError, RecursionError) as exc:
             return jsonify({'error': str(exc)}), 409
@@ -135,7 +142,9 @@ def install_structured_routes(blueprint: Blueprint, *, name: str, project_root: 
         try:
             selection = current_selection()
             source, _ = read_source(project_root, selection['path'], selection['kind'], selection['sha256'])
-            return jsonify(hierarchy_overview(source, source_revision='sha256:' + selection['sha256']))
+            report = hierarchy_overview(source, source_revision='sha256:' + selection['sha256'])
+            ensure_current_selection(selection)
+            return jsonify(report)
         except (StructuredContractError, ValueError, TypeError, OSError, RecursionError) as exc:
             return jsonify({'error': str(exc)}), 409
 
@@ -153,8 +162,10 @@ def install_structured_routes(blueprint: Blueprint, *, name: str, project_root: 
             if data['source_revision'] != revision:
                 raise StructuredContractError('HIA source revision mismatch: reopen the source')
             source, _ = read_source(project_root, selection['path'], selection['kind'], selection['sha256'])
-            return jsonify(inspect_workspace_scope(source, source_revision=revision,
-                                                   scope_input=data['scope'], offset=data['offset']))
+            report = inspect_workspace_scope(source, source_revision=revision,
+                                             scope_input=data['scope'], offset=data['offset'])
+            ensure_current_selection(selection)
+            return jsonify(report)
         except (StructuredContractError, ValueError, TypeError, OSError, RecursionError) as exc:
             return jsonify({'error': str(exc)}), 409
 
@@ -477,13 +488,16 @@ def install_structured_routes(blueprint: Blueprint, *, name: str, project_root: 
         discovered = ()
         mode = None
         context = None
+        binding = None
         try:
             store, context = current_context()
             view = load_view(store, context)
             if action == 'browse' or request.args.get('browse') == '1':
                 discovered = browse_project_files(project_root)
             if action == 'clear':
-                save_view(store, context, 'cleared', None)
+                if request.form.get('view_binding') is not None:
+                    require_view_binding(context, view, binding=request.form['view_binding'])
+                save_view(store, context, 'cleared', None, expected_view=view)
                 mode = 'cleared'
             else:
                 if action == 'select_internal':
@@ -502,10 +516,10 @@ def install_structured_routes(blueprint: Blueprint, *, name: str, project_root: 
                     mode = 'manual'
                 elif action == 'select_population':
                     from .relational_source import INTERNAL_KIND, EXTERNAL_KIND
-                    previous = verified_view_selection(store, context)
-                    if (request.form.get('view_revision') != previous['sha256'] or
-                            request.form.get('view_generation') != str(context['generation'])):
-                        raise StructuredContractError('Source revision changed; reopen Structural Uncertainty.')
+                    require_view_binding(context, view, binding=request.form.get('view_binding'),
+                        revision=request.form.get('view_revision', ''),
+                        generation=request.form.get('view_generation', ''))
+                    previous = view['selection']
                     _, previous_meta = read_source(project_root, previous['path'], previous['kind'], previous['sha256'])
                     pid = request.form.get('population_id')
                     if pid not in {p['id'] for p in previous_meta.get('populations', [])}:
@@ -522,13 +536,15 @@ def install_structured_routes(blueprint: Blueprint, *, name: str, project_root: 
                     mode = view['mode']
                     selection = view['selection']
                     if selection:
-                        selection = verified_view_selection(store, context)
+                        require_view_binding(context, view)
                         source, metadata = read_source(project_root, selection['path'],
                                                        selection['kind'], selection['sha256'])
                 if metadata is not None:
                     selection = {key: metadata[key] for key in ('path', 'kind', 'sha256')}
                 if action in ('select', 'select_internal', 'follow_active', 'select_population') or (view is None and mode == 'active'):
-                    save_view(store, context, mode, selection)
+                    save_view(store, context, mode, selection, expected_view=view)
+                    view = {'mode': mode, 'selection': selection}
+                binding = view_binding(context, view)
                 if action not in ('', 'select', 'select_internal', 'browse', 'clear', 'follow_active', 'select_population'):
                     if source is None:
                         raise StructuredContractError('Dataset selection changed; reopen Structural Uncertainty.')
@@ -536,10 +552,11 @@ def install_structured_routes(blueprint: Blueprint, *, name: str, project_root: 
                     expected_generation = request.form.get('view_generation')
                     if ((mode == 'active' or expected is not None) and expected != selection['sha256']
                             or (mode == 'active' or expected_generation is not None) and expected_generation != str(context['generation'])):
-                        raise StructuredContractError('Source revision changed; reopen Structural Uncertainty.')
+                        raise StructuredViewConflict('Source revision changed; reopen Structural Uncertainty.')
+                    require_view_binding(context, view, binding=request.form.get('view_binding'))
                     report, artifact = analyze(source, section, action, request.form)
                     revalidate_selection({**selection, 'instance_id': context['instance_id'],
-                                          'generation': context['generation']})
+                                          'generation': context['generation'], 'view_binding': binding})
                     if request.form.get('download') in ('report', 'artifact'):
                         output = artifact if request.form['download'] == 'artifact' and artifact is not None else report
                         response = jsonify(output)
@@ -550,8 +567,11 @@ def install_structured_routes(blueprint: Blueprint, *, name: str, project_root: 
         except (StructuredContractError, ValueError, TypeError, OSError, RecursionError) as exc:
             error, status = str(exc), 400
             report = artifact = None
-            if 'changed' in error or 'invalid selection' in error:
-                source, metadata = None, None
+            # Failed selection transitions must never display uncommitted sources.
+            # Ordinary estimator validation errors retain the verified controls.
+            if (binding is None or isinstance(exc, StructuredViewConflict) or
+                    'changed' in error or 'invalid selection' in error):
+                source, metadata, binding = None, None, None
         if not model_text and request.method == 'POST':
             model_text = request.form.get('model_json', '')
         chart = []
@@ -566,7 +586,7 @@ def install_structured_routes(blueprint: Blueprint, *, name: str, project_root: 
                               'status': item['predictive_holdout']['status']})
         return render_template('ml_lab_ui/workbench_structured.html', version=__version__,
                                section=section, sections=SECTIONS, selection=selection,
-                               active_context=context, view_mode=mode,
+                               active_context=context, view_mode=mode, view_binding=binding,
                                source=metadata, kinds=LOCAL_FILE_KINDS, discovered=discovered, report=report, chart=chart,
                                report_json=(json.dumps(report, indent=2, ensure_ascii=False)
                                             if report is not None else ''),

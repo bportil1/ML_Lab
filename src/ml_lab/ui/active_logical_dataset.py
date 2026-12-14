@@ -6,6 +6,7 @@ in the same project store, not a new dataset or a materialized graph.
 from __future__ import annotations
 
 import json
+import hashlib
 from pathlib import Path
 
 from ml_lab.experiments.workbench import WorkbenchConflict
@@ -83,16 +84,52 @@ def resolve_active_source(root, context):
     return source, metadata
 
 
-def load_view(store, context):
-    with store._connection() as db:
-        row = db.execute('SELECT generation, mode, selection_json FROM workbench_structured_view WHERE instance_id = ?',
-                         (context['instance_id'],)).fetchone()
+class StructuredViewConflict(StructuredContractError):
+    """A browser operation no longer belongs to the selected source."""
+
+
+_UNCHECKED = object()
+
+
+def _view_from_row(row, context):
     if row is None or row['generation'] != context['generation']:
         return None
     return {'mode': row['mode'], 'selection': json.loads(row['selection_json'])}
 
 
-def save_view(store, context, mode, selection):
+def load_view(store, context):
+    with store._connection() as db:
+        row = db.execute('SELECT generation, mode, selection_json FROM workbench_structured_view WHERE instance_id = ?',
+                         (context['instance_id'],)).fetchone()
+    return _view_from_row(row, context)
+
+
+def view_binding(context, view):
+    """Bind exact path, interpretation, revision, mode and instance generation.
+
+    Source hashes alone can be identical for distinct project files. This is a
+    stale-view guard, not an authorization token or a replacement for read_source.
+    """
+    if not view or not view['selection'] or (view['mode'] == 'active' and context['status'] != 'ready'):
+        return None
+    payload = ['structured-view@1', context['instance_id'], context['generation'], view]
+    return hashlib.sha256(json.dumps(payload, sort_keys=True, ensure_ascii=False,
+                                     separators=(',', ':')).encode('utf-8')).hexdigest()
+
+
+def require_view_binding(context, view, *, binding=None, revision=None, generation=None):
+    """Validate supplied pins. Older programmatic clients may omit the new pin."""
+    current = view_binding(context, view)
+    if current is None:
+        raise StructuredViewConflict('Dataset selection changed or cleared; reopen Structural Uncertainty.')
+    if ((binding is not None and binding != current) or
+            (revision is not None and revision != view['selection']['sha256']) or
+            (generation is not None and str(generation) != str(context['generation']))):
+        raise StructuredViewConflict('Source selection changed; reopen Structural Uncertainty.')
+    return current
+
+
+def save_view(store, context, mode, selection, *, expected_view=_UNCHECKED):
     if mode not in ('active', 'manual', 'cleared'):
         raise ValueError('Invalid structured view mode')
     with store._connection(write=True) as db:
@@ -100,6 +137,11 @@ def save_view(store, context, mode, selection):
                          (context['instance_id'],)).fetchone()
         if row is None or row['generation'] != context['generation']:
             raise WorkbenchConflict('Active dataset changed; reopen Structural Uncertainty.')
+        if expected_view is not _UNCHECKED:
+            previous = db.execute('SELECT generation, mode, selection_json FROM workbench_structured_view WHERE instance_id = ?',
+                                  (context['instance_id'],)).fetchone()
+            if _view_from_row(previous, context) != expected_view:
+                raise StructuredViewConflict('Source selection changed during opening; reopen Structural Uncertainty.')
         db.execute('''INSERT INTO workbench_structured_view(instance_id, generation, mode, selection_json)
                       VALUES (?, ?, ?, ?) ON CONFLICT(instance_id) DO UPDATE SET
                       generation=excluded.generation, mode=excluded.mode, selection_json=excluded.selection_json''',
@@ -108,8 +150,5 @@ def save_view(store, context, mode, selection):
 
 def verified_view_selection(store, context):
     view = load_view(store, context)
-    if not view or not view['selection']:
-        raise StructuredContractError('Dataset selection changed or cleared; reopen Structural Uncertainty.')
-    if view['mode'] == 'active' and context['status'] != 'ready':
-        raise StructuredContractError('Active dataset changed; reselect in Data.')
+    require_view_binding(context, view)
     return view['selection']
