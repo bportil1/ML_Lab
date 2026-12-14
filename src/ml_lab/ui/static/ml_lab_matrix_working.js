@@ -18,6 +18,6 @@
       source:initial.source, initialPreview:initial,
       preview:request=>fetchJson(root.dataset.workbenchUrl, request),
       finalize:request=>fetchJson(root.dataset.finalizeUrl, request),
-      allowDuration:false,
+      allowDuration:true,
     })).catch(error=>{ root.textContent = `Shared working matrix unavailable: ${error.message}`; });
 })();

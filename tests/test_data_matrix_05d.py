@@ -138,7 +138,7 @@ def test_actual_owner_workbench_bridge_in_chromium(tmp_path):
               window.fetch=async(url,options)=>{const r=await dispatch(url,options.body?JSON.parse(options.body):null);return {ok:r.ok,status:r.status,json:async()=>r.payload}};}''', module_url)
             page.add_script_tag(content=script.read_text())
             page.get_by_role('table',name='Working matrix values').locator('td').first.wait_for()
-            assert page.locator('select[aria-label="Operation"] option[value="derive_duration"]').count() == 0
+            assert page.locator('select[aria-label="Operation"] option[value="derive_duration"]').count() == 1
             assert 'continuous (suggested)' in page.locator('.matrix-column-inspector').inner_text()
             page.get_by_label('Group proposed layout').select_option('statistical_type')
             page.get_by_label(f'Select identifier ({identity})',exact=True).uncheck()

@@ -5,7 +5,7 @@
 <a class="back" href="{{ source_url }}">← Source table</a>
 <section class="workspace-head">
   <div><p class="eyebrow">Data Lab · local derived dataset</p><h1>{{ "Legacy matrix draft" if legacy else "Working matrix" }}</h1>
-    <p class="lede">{{ source.relative_path }} — {{ "Edit a draft, then save to a new dataset." if legacy else "Inspect, select, reorder and edit a working matrix. Download the explicit extraction and its provenance together." }} The source is never overwritten.</p></div>
+    <p class="lede">{{ source.relative_path }} — {{ "Edit a draft, then save to a new dataset." if legacy else "Inspect, select, reorder and edit a working matrix. Derive a duration by explicitly selecting its start and end columns under Working transformations. Download the explicit extraction and its provenance together." }} The source is never overwritten.</p></div>
 </section>
 {% if legacy %}
 <details class="panel" id="matrix-profile-panel" data-profile-url="{{ profile_url }}" data-inspector-url="{{ url_for(request.blueprint + '.pah_shared_asset', asset='matrix_inspector.mjs') }}">
