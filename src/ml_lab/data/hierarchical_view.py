@@ -97,8 +97,11 @@ def browse_owned_structured_cell(
     if not isinstance(payload, dict):
         raise MatrixSourceError('Expected a structured-cell request object')
     mode = payload.get('mode')
-    if mode not in ('open', 'children', 'table', 'raw', 'selection_preview', 'extract', 'detached'):
+    if mode not in ('open', 'children', 'table', 'raw', 'selection_preview', 'extract', 'detached', 'child_preview', 'child_materialize', 'child_browse'):
         raise MatrixSourceError('Unknown hierarchical viewer operation')
+    if mode in ('child_preview', 'child_materialize', 'child_browse'):
+        from .hierarchical_child_matrix import child_matrix_operation
+        return child_matrix_operation(payload.get('artifact'), payload)
     if mode == 'extract':
         from .hierarchical_extraction import extract_owned_structured_selection
         return extract_owned_structured_selection(

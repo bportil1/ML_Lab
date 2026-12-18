@@ -16,13 +16,19 @@
   const browserRoot = document.getElementById('hierarchical-matrix-browser');
   const viewerModule = browserRoot && root.dataset.sharedViewerUrl && root.dataset.hierarchyUrl
     ? import(root.dataset.sharedViewerUrl) : Promise.resolve(null);
-  Promise.all([import(root.dataset.sharedWorkbenchUrl), viewerModule,
+  const childModule = browserRoot && root.dataset.sharedChildViewerUrl && root.dataset.hierarchyUrl
+    ? import(root.dataset.sharedChildViewerUrl) : Promise.resolve(null);
+  Promise.all([import(root.dataset.sharedWorkbenchUrl), viewerModule, childModule,
                fetchJson(root.dataset.workbenchUrl)])
-    .then(([shared, browser, initial]) => {
+    .then(([shared, browser, childBrowser, initial]) => {
       let detachedViewer = null;
       let detachedPanel = null;
+      let childViewer = null;
+      let childCellViewer = null;
       const openDetachedArtifact = async artifact => {
         if(detachedViewer){detachedViewer.destroy();detachedViewer=null;}
+        if(childViewer){childViewer.destroy();childViewer=null;}
+        if(childCellViewer){childCellViewer.destroy();childCellViewer=null;}
         if(detachedPanel)detachedPanel.remove();
         detachedPanel = document.createElement('section');
         detachedPanel.className='panel hdm-detached-artifact';
@@ -32,10 +38,16 @@
         note.textContent='Selected complete subtrees are independent, in-memory JSON artifacts. No source changes or dataset registration. Export/import and durable publication follow in HDM-09.';
         const choices=document.createElement('div');choices.className='hdm-viewer-tabs';
         const detachedRoot=document.createElement('div');
-        detachedPanel.append(title,note,choices,detachedRoot);
+        const childRoot=document.createElement('section');
+        childRoot.setAttribute('aria-label','Child DataMatrix');
+        const childBrowserRoot=document.createElement('section');
+        childBrowserRoot.setAttribute('aria-label','Nested child cell browser');
+        detachedPanel.append(title,note,choices,detachedRoot,childRoot,childBrowserRoot);
         browserRoot.insertAdjacentElement('afterend',detachedPanel);
         const showRoot=async index=>{
           if(detachedViewer)detachedViewer.destroy();
+          if(childViewer){childViewer.destroy();childViewer=null;}
+          if(childCellViewer){childCellViewer.destroy();childCellViewer=null;}
           const browse=request=>fetchJson(root.dataset.hierarchyUrl,{
             mode:'detached',artifact,browse:{...request,root_index:index},
           });
@@ -44,6 +56,27 @@
           });
           await detachedViewer.inspect({source:artifact.derived_source,
             row_id:`extracted-root-${index}`,column_id:'value'});
+          if(childBrowser && ['array','object'].includes(artifact.roots[index].kind)){
+            childViewer=childBrowser.mountHierarchicalChildMatrixViewer(childRoot,{
+              preview:request=>fetchJson(root.dataset.hierarchyUrl,{
+                mode:'child_preview',artifact,root_index:index,offset:request.offset,limit:request.limit}),
+              materialize:()=>fetchJson(root.dataset.hierarchyUrl,{
+                mode:'child_materialize',artifact,root_index:index}),
+              inspectCell:async selection=>{
+                if(childCellViewer)childCellViewer.destroy();
+                const cellBrowse=request=>fetchJson(root.dataset.hierarchyUrl,{
+                  mode:'child_browse',artifact,root_index:index,
+                  row_segment:selection.row_segment,column_key:selection.column_key,browse:request,
+                });
+                childCellViewer=browser.mountHierarchicalMatrixViewer(childBrowserRoot,{
+                  open:cellBrowse,children:cellBrowse,table:cellBrowse,raw:cellBrowse,
+                });
+                await childCellViewer.inspect({source:selection.source,
+                  row_id:selection.row_id,column_id:selection.column_id});
+              },
+            });
+            await childViewer.open({artifact,rootIndex:index});
+          }else{childRoot.replaceChildren();childBrowserRoot.replaceChildren();}
         };
         for(let index=0;index<artifact.roots.length;index++){
           const choice=document.createElement('button');choice.type='button';

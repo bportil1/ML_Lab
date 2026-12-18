@@ -459,7 +459,7 @@ def create_ui_blueprint(
             except (ModuleNotFoundError, FileNotFoundError, OSError):
                 abort(404)
         else:
-            if asset not in {"matrix_editor.mjs", "matrix_inspector.mjs", "matrix_workbench.mjs", "hierarchical_matrix_viewer.mjs", "hierarchical_matrix_viewer.css", "matrix.css", "readonly_matrix.css", "readonly_matrix.mjs"}:
+            if asset not in {"matrix_editor.mjs", "matrix_inspector.mjs", "matrix_workbench.mjs", "hierarchical_matrix_viewer.mjs", "hierarchical_child_matrix_viewer.mjs", "hierarchical_matrix_viewer.css", "matrix.css", "readonly_matrix.css", "readonly_matrix.mjs"}:
                 abort(404)
             try:
                 from pah_shared import static_asset
@@ -471,7 +471,7 @@ def create_ui_blueprint(
         # unchanged URL can preserve an obsolete validator after offline
         # package updates. Never cache the opt-in graph engine; the Structured
         # Uncertainty page also uses its content hash as the import URL version.
-        if asset in {"readonly_matrix.css", "readonly_matrix.mjs", "matrix_editor.mjs", "matrix_inspector.mjs", "matrix_workbench.mjs", "hierarchical_matrix_viewer.mjs", "hierarchical_matrix_viewer.css", "matrix.css"}:
+        if asset in {"readonly_matrix.css", "readonly_matrix.mjs", "matrix_editor.mjs", "matrix_inspector.mjs", "matrix_workbench.mjs", "hierarchical_matrix_viewer.mjs", "hierarchical_child_matrix_viewer.mjs", "hierarchical_matrix_viewer.css", "matrix.css"}:
             headers = {"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"}
         elif asset in interactive:
             revision = hashlib.sha256(contents).hexdigest()[:20]
