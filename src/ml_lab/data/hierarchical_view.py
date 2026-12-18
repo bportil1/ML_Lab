@@ -97,8 +97,13 @@ def browse_owned_structured_cell(
     if not isinstance(payload, dict):
         raise MatrixSourceError('Expected a structured-cell request object')
     mode = payload.get('mode')
-    if mode not in ('open', 'children', 'table', 'raw'):
+    if mode not in ('open', 'children', 'table', 'raw', 'selection_preview'):
         raise MatrixSourceError('Unknown hierarchical viewer operation')
+    if mode == 'selection_preview':
+        from .hierarchical_selection_preview import preview_owned_structured_selection
+        return preview_owned_structured_selection(
+            path, payload, header_mode=header_mode,
+            collection_manifest=collection_manifest)
     expected_source = payload.get('source')
     if not isinstance(expected_source, dict):
         raise MatrixSourceError('An exact source binding is required')

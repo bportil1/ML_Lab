@@ -24,6 +24,7 @@
         children: request => fetchJson(root.dataset.hierarchyUrl, request),
         table: request => fetchJson(root.dataset.hierarchyUrl, request),
         raw: request => fetchJson(root.dataset.hierarchyUrl, request),
+        previewSelection: request => fetchJson(root.dataset.hierarchyUrl, request),
       }) : null;
       return shared.mountMatrixWorkbench(root, {
       source:initial.source, initialPreview:initial,
