@@ -18,17 +18,23 @@
     ? import(root.dataset.sharedViewerUrl) : Promise.resolve(null);
   const childModule = browserRoot && root.dataset.sharedChildViewerUrl && root.dataset.hierarchyUrl
     ? import(root.dataset.sharedChildViewerUrl) : Promise.resolve(null);
-  Promise.all([import(root.dataset.sharedWorkbenchUrl), viewerModule, childModule,
+  const projectionModule = browserRoot && root.dataset.sharedProjectionViewerUrl && root.dataset.hierarchyUrl
+    ? import(root.dataset.sharedProjectionViewerUrl) : Promise.resolve(null);
+  Promise.all([import(root.dataset.sharedWorkbenchUrl), viewerModule, childModule, projectionModule,
                fetchJson(root.dataset.workbenchUrl)])
-    .then(([shared, browser, childBrowser, initial]) => {
+    .then(([shared, browser, childBrowser, projectionBrowser, initial]) => {
       let detachedViewer = null;
       let detachedPanel = null;
       let childViewer = null;
       let childCellViewer = null;
+      let projectionViewer = null;
+      let projectionCellViewer = null;
       const openDetachedArtifact = async artifact => {
         if(detachedViewer){detachedViewer.destroy();detachedViewer=null;}
         if(childViewer){childViewer.destroy();childViewer=null;}
         if(childCellViewer){childCellViewer.destroy();childCellViewer=null;}
+        if(projectionViewer){projectionViewer.destroy();projectionViewer=null;}
+        if(projectionCellViewer){projectionCellViewer.destroy();projectionCellViewer=null;}
         if(detachedPanel)detachedPanel.remove();
         detachedPanel = document.createElement('section');
         detachedPanel.className='panel hdm-detached-artifact';
@@ -42,12 +48,18 @@
         childRoot.setAttribute('aria-label','Child DataMatrix');
         const childBrowserRoot=document.createElement('section');
         childBrowserRoot.setAttribute('aria-label','Nested child cell browser');
-        detachedPanel.append(title,note,choices,detachedRoot,childRoot,childBrowserRoot);
+        const projectionRoot=document.createElement('section');
+        projectionRoot.setAttribute('aria-label','Subtree projection');
+        const projectionBrowserRoot=document.createElement('section');
+        projectionBrowserRoot.setAttribute('aria-label','Projected cell browser');
+        detachedPanel.append(title,note,choices,detachedRoot,childRoot,childBrowserRoot,projectionRoot,projectionBrowserRoot);
         browserRoot.insertAdjacentElement('afterend',detachedPanel);
         const showRoot=async index=>{
           if(detachedViewer)detachedViewer.destroy();
           if(childViewer){childViewer.destroy();childViewer=null;}
           if(childCellViewer){childCellViewer.destroy();childCellViewer=null;}
+          if(projectionViewer){projectionViewer.destroy();projectionViewer=null;}
+          if(projectionCellViewer){projectionCellViewer.destroy();projectionCellViewer=null;}
           const browse=request=>fetchJson(root.dataset.hierarchyUrl,{
             mode:'detached',artifact,browse:{...request,root_index:index},
           });
@@ -77,6 +89,31 @@
             });
             await childViewer.open({artifact,rootIndex:index});
           }else{childRoot.replaceChildren();childBrowserRoot.replaceChildren();}
+          if(projectionBrowser && childBrowser && ['array','object'].includes(artifact.roots[index].kind)){
+            projectionViewer=projectionBrowser.mountHierarchicalProjectionViewer(projectionRoot,{
+              rootPreview:request=>fetchJson(root.dataset.hierarchyUrl,{
+                mode:'child_preview',artifact,root_index:request.rootIndex,
+                offset:request.offset,limit:request.limit}),
+              preview:request=>fetchJson(root.dataset.hierarchyUrl,{
+                mode:'projection_preview',...request}),
+              materialize:request=>fetchJson(root.dataset.hierarchyUrl,{
+                mode:'projection_materialize',...request}),
+              inspectCell:async selection=>{
+                if(projectionCellViewer)projectionCellViewer.destroy();
+                const cellBrowse=request=>fetchJson(root.dataset.hierarchyUrl,{
+                  mode:'projection_browse',artifact,plan:selection.plan,
+                  root_index:selection.root_index,row_segment:selection.row_segment,
+                  column_key:selection.column_key,browse:request,
+                });
+                projectionCellViewer=browser.mountHierarchicalMatrixViewer(projectionBrowserRoot,{
+                  open:cellBrowse,children:cellBrowse,table:cellBrowse,raw:cellBrowse,
+                });
+                await projectionCellViewer.inspect({source:selection.source,
+                  row_id:selection.row_id,column_id:selection.column_id});
+              },
+            });
+            await projectionViewer.open({extraction:artifact,rootIndex:index});
+          }else{projectionRoot.replaceChildren();projectionBrowserRoot.replaceChildren();}
         };
         for(let index=0;index<artifact.roots.length;index++){
           const choice=document.createElement('button');choice.type='button';
