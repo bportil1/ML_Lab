@@ -1,8 +1,9 @@
 {% import 'ml_lab_ui/_workbench_error.html' as mlwb_error %}
 {% import 'ml_lab_ui/_feature_inspection_macros.html' as detail %}
+{% import 'ml_lab_ui/_column_hierarchy.html' as paths with context %}
 {% extends "ml_lab_ui/base.html" %}
 {% block title %}Feature Profiling · ML Lab{% endblock %}
-{% block styles %}<link rel="stylesheet" href="{{ url_for(request.blueprint + '.pah_shared_asset', asset='readonly_matrix.css') }}">{% endblock %}
+{% block styles %}<link rel="stylesheet" href="{{ url_for(request.blueprint + '.static', filename='ml_lab_column_hierarchy.css') }}"><link rel="stylesheet" href="{{ url_for(request.blueprint + '.pah_shared_asset', asset='readonly_matrix.css') }}">{% endblock %}
 {% block content %}
 <section class="workspace-head">
   <div><p class="eyebrow">Unified research workbench</p><h1>Feature Profiling</h1>
@@ -39,6 +40,13 @@
 </section>
 <p class="tiny muted">{{ 'Cached profile: same verified dataset and selection.' if report.cache.status == 'hit' else ('Scientific profile reused; inspection computed from verified source.' if report.cache.status == 'reused' else 'Profile computed from verified source.') }}{% if not report.cache.stored %} The result was not cached.{% endif %} Recompute explicitly to refresh the stored profile.</p>
 {% for message in report.warnings %}<p class="tiny muted">{{ message }}</p>{% endfor %}
+{% if column_tree %}
+<section class="panel">
+  <h2>Column hierarchy</h2>
+  <p class="muted">Expand slash-separated paths such as <code>Repository/Language</code>. Select a column to view its distribution below. Group counts refer to columns, not XML occurrences. The flat column table remains available below.</p>
+  {{ paths.hierarchy(column_tree, report) }}
+</section>
+{% endif %}
 <section class="panel" data-mlwb-fold="workbench_feature_profiling.panel.3"><h2>Per-feature metadata</h2><p class="muted compact">Select a feature name to inspect its distribution and descriptive statistics. The inferred source type is preserved. Override the interpretation used for visualization only. Continuous roles require an inferred numeric column.</p>
   <div class="table-wrap"><table class="interactive-table" data-page-size="50"><thead><tr><th>Column</th><th>Source type</th><th>Display role</th><th>Missing</th><th>Unique</th><th>Variance</th><th>Zero rate</th><th>Quality</th></tr></thead><tbody>
   {% for col in report.columns %}

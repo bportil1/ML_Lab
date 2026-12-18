@@ -2345,8 +2345,10 @@ def create_ui_blueprint(
         if (record.format != "delimited_text" or record.parse_status != "parsed"
                 or record.malformed_row_count or (legacy and not record.has_header)):
             abort(400)
+        from .feature_hierarchy import column_hierarchy
         return render_template(
             "ml_lab_ui/matrix.html", version=__version__, source=record.to_record(),
+            column_tree=column_hierarchy(record.columns),
             legacy=legacy, header_mode=header_mode, pinned_header=pinned_header,
             header_url=url_for(request.blueprint + ".matrix_editor", token=token),
             source_dtypes=(data.describe_dataset(path)["dtypes"] if legacy else []),

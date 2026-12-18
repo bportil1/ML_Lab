@@ -118,9 +118,11 @@ def install_feature_routes(blueprint: Blueprint, *, project_root: Path, workbenc
                 report = build_report(ExperimentStore(project_root), context)
             except (OSError, ValueError) as exc:
                 error = str(exc)
+        from .feature_hierarchy import column_hierarchy
+        hierarchy = column_hierarchy([c['name'] for c in report['columns']]) if report else None
         return render_template(
             'ml_lab_ui/workbench_feature_profiling.html', version=__version__,
-            context=context, report=report, error=error,
+            context=context, report=report, error=error, column_tree=hierarchy,
         ), (409 if error else 200)
 
     def verify_inspection_pin(store, context, payload):

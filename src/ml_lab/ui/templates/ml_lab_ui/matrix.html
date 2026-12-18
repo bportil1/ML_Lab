@@ -1,12 +1,22 @@
 {% extends "ml_lab_ui/base.html" %}
+{% import 'ml_lab_ui/_column_hierarchy.html' as paths with context %}
 {% block title %}Matrix draft · {{ source.relative_path }}{% endblock %}
-{% block styles %}<link rel="stylesheet" href="{{ url_for(request.blueprint + '.pah_shared_asset', asset='matrix.css') }}">{% endblock %}
+{% block styles %}<link rel="stylesheet" href="{{ url_for(request.blueprint + '.static', filename='ml_lab_column_hierarchy.css') }}"><link rel="stylesheet" href="{{ url_for(request.blueprint + '.pah_shared_asset', asset='matrix.css') }}">{% endblock %}
 {% block content %}
 <a class="back" href="{{ source_url }}">← {{ "Related populations" if collection_bound else "Source table" }}</a>
 <section class="workspace-head">
   <div><p class="eyebrow">Data Lab · local derived dataset</p><h1>{{ "Legacy matrix draft" if legacy else "Working matrix" }}</h1>
     <p class="lede">{{ source.relative_path }} — {{ "Edit a draft, then save to a new dataset." if legacy else "Inspect, select, reorder and edit a working matrix. Apply the proposed column layout before extracting or saving. Statistical declarations describe scientific meaning without converting stored values. Derive a duration by explicitly selecting its start and end columns under Working transformations. Download the extraction with its provenance, or save it as a new project dataset." }} The source is never overwritten.</p></div>
 </section>
+{% if column_tree and column_tree.children %}
+<details class="panel">
+  <summary>Inspect column path hierarchy</summary>
+  <p class="muted">Browse slash-separated column names. This view preserves the exact column names and does not change the matrix.</p>
+  {{ paths.hierarchy(column_tree) }}
+  <a class="button secondary" href="{{ url_for(request.blueprint + '.workbench_feature_profiling') }}">Open active dataset feature plots</a>
+  <p class="tiny muted">Feature Profiling uses the active workbench dataset. Select this dataset in the workbench first if needed.</p>
+</details>
+{% endif %}
 {% if collection_bound %}<p class="muted">This matrix is bound to the original collection manifest. Occurrence links are read-only; derived extractions retain original population lineage even when link columns are excluded. No population join or independence assumption is made.</p>{% endif %}
 {% if legacy %}
 <details class="panel" id="matrix-profile-panel" data-profile-url="{{ profile_url }}" data-inspector-url="{{ url_for(request.blueprint + '.pah_shared_asset', asset='matrix_inspector.mjs') }}">
