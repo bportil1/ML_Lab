@@ -5,13 +5,13 @@
     <details {% if depth < 2 %}open{% endif %}>
       <summary><strong>{{ node.label }}</strong> <small>{{ node.column_count }} column{{ 's' if node.column_count != 1 else '' }}</small></summary>
       <ul>
-        {% for name in node.columns %}{{ binding(name, report) }}{% endfor %}
+        {% for name in node.columns %}{{ binding(name, node.label, report) }}{% endfor %}
         {% for child in node.children.values() %}{{ branch(child, depth + 1) }}{% endfor %}
       </ul>
     </details>
   </li>
   {% else %}
-    {% for name in node.columns %}{{ binding(name, report) }}{% endfor %}
+    {% for name in node.columns %}{{ binding(name, node.label, report) }}{% endfor %}
   {% endif %}
 {% endmacro %}
 <ul class="mlwb-column-tree" aria-label="Column path hierarchy">
@@ -19,14 +19,14 @@
 </ul>
 {% endmacro %}
 
-{% macro binding(name, report) %}
+{% macro binding(name, label, report) %}
   <li class="mlwb-column-binding">
     {% if report %}
       <a data-feature-select="{{ name }}" title="{{ name }}"
          href="{{ url_for(request.blueprint + '.workbench_feature_profiling', inspect='1', selected=name, left=report.left, right=report.right, metric=report.matrix.metric) }}#feature-inspection"
-         {% if name == report.selected %}aria-current="true"{% endif %}><code>{{ name }}</code></a>
+         {% if name == report.selected %}aria-current="true"{% endif %}><code>{{ label }}</code></a>
     {% else %}
-      <code>{{ name }}</code>
+      <code title="{{ name }}">{{ label }}</code>
     {% endif %}
     {% if report %}
       {% set matches = report.columns|selectattr('name','equalto',name)|list %}
