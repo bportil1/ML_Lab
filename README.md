@@ -119,3 +119,7 @@ browser documents must be reloaded to receive the new response headers.
 ML_Lab includes established machine-learning methods alongside implementation and integration work documented here. It incorporates or adapts ideas from earlier Classifier Generator, HSQA_DBN, and other research software; these antecedents are not presented as newly invented algorithms. Named third-party libraries and methods retain their own identities.
 
 **ML_Lab development and documentation: Bryan Portillo.** Capability descriptions refer to this repository's implemented interfaces; advanced workflows depend on installed optional components and valid input artifacts.
+
+### Hierarchical DataMatrix intake (HDM-02)
+
+Structured JSON-like values in CSV/TSV cells remain **unchanged scalar source text** until explicitly inspected. The optional read-only owner-bound API `ml_lab.data.inspect_owned_structured_cell` (or `inspect_selected_structured_cell` for a verified project selection) returns strict JSON diagnostics, source revision binding, and a `pah-shared.hierarchical-datamatrix@1` reference. It requires PAH_Shared HDM-01. See [HDM_02_INTAKE.md](HDM_02_INTAKE.md) for usage, policy and limitations; recursive UI navigation and extraction are subsequent sprints.

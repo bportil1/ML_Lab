@@ -53,6 +53,8 @@ from .matrix_exchange import export_working_matrix, decode_working_matrix_export
 from .matrix_registration import register_owned_matrix
 from .matrix_profile import profile_owned_matrix
 from .matrix_owner import MatrixSourceError, MatrixSourceChanged, resolve_matrix_source, preview_owned_matrix, resolve_selected_matrix, finalize_owned_matrix
+from .hierarchical_intake import (CELL_INSPECTION_SCHEMA, StructuredCellSelectionError,
+                                  inspect_owned_structured_cell, inspect_selected_structured_cell)
 from .types import (
     ColumnProfile,
     DataFileRecord,
@@ -81,6 +83,10 @@ from .types import (
 __all__ = [
     "MatrixDraftError",
     "commit_matrix_draft",
+    "CELL_INSPECTION_SCHEMA",
+    "StructuredCellSelectionError",
+    "inspect_owned_structured_cell",
+    "inspect_selected_structured_cell",
     "MatrixSourceError",
     "MatrixSourceChanged",
     "resolve_matrix_source",
