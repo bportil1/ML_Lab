@@ -1,0 +1,142 @@
+{
+  "schema": "hdm00-fixture-expectations@1",
+  "source": {
+    "owner": "ML_Lab",
+    "path": "nested_cells.csv",
+    "sha256": "06ea7c39686c15b3d51c4e6bad96610c0baf991be1a67bb70998689854bdb0af",
+    "column_id": "program_events",
+    "row_key": "record_id"
+  },
+  "cases": {
+    "r-events": {
+      "root_kind": "array",
+      "child_count": 4,
+      "node_checks": {
+        "#": {
+          "kind": "array",
+          "label": "$"
+        },
+        "#/0": {
+          "kind": "object",
+          "label": "0"
+        },
+        "#/0/attribute3": {
+          "kind": "string",
+          "value": "eop0",
+          "label": "attribute3"
+        },
+        "#/2/attribute6": {
+          "kind": "array",
+          "label": "attribute6"
+        },
+        "#/2/attribute6/0": {
+          "kind": "string",
+          "value": "TEST Failed."
+        },
+        "#/3/attribute3": {
+          "kind": "string",
+          "value": "eop3"
+        },
+        "#/3/attribute6/0": {
+          "kind": "string",
+          "value": "TEST passed."
+        }
+      },
+      "future_subtree_examples": {
+        "#": {
+          "kind": "array",
+          "records": 4
+        },
+        "#/2": {
+          "kind": "object",
+          "value": {
+            "attribute1": "",
+            "attribute2": "Unknown",
+            "attribute3": "eop2",
+            "attribute4": "End Of Program",
+            "attribute5": "test station",
+            "attribute6": [
+              "TEST Failed."
+            ]
+          }
+        },
+        "#/2/attribute6": {
+          "kind": "array",
+          "value": [
+            "TEST Failed."
+          ]
+        }
+      }
+    },
+    "r-mixed": {
+      "root_kind": "array",
+      "child_count": 4,
+      "node_checks": {
+        "#/0/explicit_null": {
+          "kind": "null",
+          "value": null
+        },
+        "#/0/empty_text": {
+          "kind": "string",
+          "value": ""
+        },
+        "#/0/nested/children/0": {
+          "kind": "boolean",
+          "value": true
+        },
+        "#/0/nested/children/1": {
+          "kind": "integer",
+          "value": 0
+        },
+        "#/0/a~1b~0c/leaf": {
+          "kind": "string",
+          "value": "a nested key"
+        },
+        "#/1": {
+          "kind": "array"
+        },
+        "#/2": {
+          "kind": "integer",
+          "value": 3
+        },
+        "#/3": {
+          "kind": "string",
+          "value": "text"
+        }
+      }
+    },
+    "r-array-empty": {
+      "root_kind": "array",
+      "child_count": 0,
+      "node_checks": {
+        "#": {
+          "kind": "array"
+        }
+      }
+    },
+    "r-null": {
+      "root_kind": "null",
+      "child_count": 0,
+      "node_checks": {
+        "#": {
+          "kind": "null",
+          "value": null
+        }
+      }
+    }
+  },
+  "strict_parse_failures": {
+    "r-text": "invalid JSON source",
+    "r-malformed": "invalid JSON source",
+    "r-duplicate": "invalid JSON source",
+    "r-nonfinite": "invalid JSON source",
+    "r-blank": "invalid JSON source"
+  },
+  "missing_vs_null": {
+    "absent_key_example": "not_recorded",
+    "explicit_null_pointer": "#/0/explicit_null",
+    "empty_string_pointer": "#/0/empty_text"
+  },
+  "header_only_path": "project/projects/proj1",
+  "future_scope_note": "future_subtree_examples are expected outputs for HDM-06, not a implemented extraction API"
+}

@@ -1,0 +1,51 @@
+record_id,program_events,project/projects/proj1
+r-events,"[
+  {
+    ""attribute1"": """",
+    ""attribute2"": ""Unknown"",
+    ""attribute3"": ""eop0"",
+    ""attribute4"": ""End Of Program"",
+    ""attribute5"": ""test station"",
+    ""attribute6"": [
+      ""TEST Failed.""
+    ]
+  },
+  {
+    ""attribute1"": """",
+    ""attribute2"": ""Unknown"",
+    ""attribute3"": ""eop1"",
+    ""attribute4"": ""End Of Program"",
+    ""attribute5"": ""test station"",
+    ""attribute6"": [
+      ""TEST Failed.""
+    ]
+  },
+  {
+    ""attribute1"": """",
+    ""attribute2"": ""Unknown"",
+    ""attribute3"": ""eop2"",
+    ""attribute4"": ""End Of Program"",
+    ""attribute5"": ""test station"",
+    ""attribute6"": [
+      ""TEST Failed.""
+    ]
+  },
+  {
+    ""attribute1"": """",
+    ""attribute2"": ""Unknown"",
+    ""attribute3"": ""eop3"",
+    ""attribute4"": ""End Of Program"",
+    ""attribute5"": ""test station"",
+    ""attribute6"": [
+      ""TEST passed.""
+    ]
+  }
+]",value of a path-shaped header
+r-mixed,"[{""explicit_null"": null, ""empty_text"": """", ""nested"": {""children"": [true, 0]}, ""a/b~c"": {""leaf"": ""a nested key""}}, [], 3, ""text""]",value of a path-shaped header
+r-array-empty,[],value of a path-shaped header
+r-null,null,value of a path-shaped header
+r-text,ordinary unstructured text,value of a path-shaped header
+r-malformed,"[{""attribute3"":""eop0""}",value of a path-shaped header
+r-duplicate,"{""key"":1,""key"":2}",value of a path-shaped header
+r-nonfinite,[NaN],value of a path-shaped header
+r-blank,,value of a path-shaped header
