@@ -1,7 +1,7 @@
 {% extends "ml_lab_ui/base.html" %}
 {% import 'ml_lab_ui/_column_hierarchy.html' as paths with context %}
 {% block title %}Matrix draft · {{ source.relative_path }}{% endblock %}
-{% block styles %}<link rel="stylesheet" href="{{ url_for(request.blueprint + '.static', filename='ml_lab_column_hierarchy.css') }}"><link rel="stylesheet" href="{{ url_for(request.blueprint + '.pah_shared_asset', asset='matrix.css') }}">{% endblock %}
+{% block styles %}<link rel="stylesheet" href="{{ url_for(request.blueprint + '.static', filename='ml_lab_column_hierarchy.css') }}"><link rel="stylesheet" href="{{ url_for(request.blueprint + '.pah_shared_asset', asset='matrix.css') }}"><link rel="stylesheet" href="{{ url_for(request.blueprint + '.pah_shared_asset', asset='hierarchical_matrix_viewer.css') }}">{% endblock %}
 {% block content %}
 <a class="back" href="{{ source_url }}">← {{ "Related populations" if collection_bound else "Source table" }}</a>
 <section class="workspace-head">
@@ -43,9 +43,10 @@
 </form>
 {% else %}<p class="muted">Header interpretation is fixed by the dataset manifest.</p>{% endif %}
 <section id="matrix-working" class="matrix-workspace" data-workbench-url="{{ workbench_url }}"
-  data-finalize-url="{{ finalize_url }}" data-register-url="{{ register_url }}" data-shared-workbench-url="{{ url_for(request.blueprint + '.pah_shared_asset', asset='matrix_workbench.mjs') }}">
+  data-finalize-url="{{ finalize_url }}" data-register-url="{{ register_url }}" data-hierarchy-url="{{ hierarchy_url }}" data-shared-viewer-url="{{ url_for(request.blueprint + '.pah_shared_asset', asset='hierarchical_matrix_viewer.mjs') }}" data-shared-workbench-url="{{ url_for(request.blueprint + '.pah_shared_asset', asset='matrix_workbench.mjs') }}">
   <p role="status">Loading shared working matrix…</p>
 </section>
+<section class="panel" id="hierarchical-matrix-browser" aria-label="Hierarchical DataMatrix browser"><p role="status">Select a cell in the matrix, then choose Inspect structured cell.</p></section>
 <p class="muted">Saving publishes a new dataset in the project. Existing source files are not modified. A saved dataset can be selected again if activation is unavailable.</p>
 {% endif %}
 {% endblock %}

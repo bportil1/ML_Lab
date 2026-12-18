@@ -459,7 +459,7 @@ def create_ui_blueprint(
             except (ModuleNotFoundError, FileNotFoundError, OSError):
                 abort(404)
         else:
-            if asset not in {"matrix_editor.mjs", "matrix_inspector.mjs", "matrix_workbench.mjs", "matrix.css", "readonly_matrix.css", "readonly_matrix.mjs"}:
+            if asset not in {"matrix_editor.mjs", "matrix_inspector.mjs", "matrix_workbench.mjs", "hierarchical_matrix_viewer.mjs", "hierarchical_matrix_viewer.css", "matrix.css", "readonly_matrix.css", "readonly_matrix.mjs"}:
                 abort(404)
             try:
                 from pah_shared import static_asset
@@ -471,7 +471,7 @@ def create_ui_blueprint(
         # unchanged URL can preserve an obsolete validator after offline
         # package updates. Never cache the opt-in graph engine; the Structured
         # Uncertainty page also uses its content hash as the import URL version.
-        if asset in {"readonly_matrix.css", "readonly_matrix.mjs", "matrix_editor.mjs", "matrix_inspector.mjs", "matrix_workbench.mjs", "matrix.css"}:
+        if asset in {"readonly_matrix.css", "readonly_matrix.mjs", "matrix_editor.mjs", "matrix_inspector.mjs", "matrix_workbench.mjs", "hierarchical_matrix_viewer.mjs", "hierarchical_matrix_viewer.css", "matrix.css"}:
             headers = {"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"}
         elif asset in interactive:
             revision = hashlib.sha256(contents).hexdigest()[:20]
@@ -2353,6 +2353,7 @@ def create_ui_blueprint(
             header_url=url_for(request.blueprint + ".matrix_editor", token=token),
             source_dtypes=(data.describe_dataset(path)["dtypes"] if legacy else []),
             workbench_url=url_for(request.blueprint + ".owned_matrix_workbench", token=token, **binding, sha256=record.sha256, header_mode=header_mode),
+            hierarchy_url=url_for(request.blueprint + ".owned_matrix_hierarchy", token=token, **binding, header_mode=header_mode),
             finalize_url=url_for(request.blueprint + ".owned_matrix_finalize", token=token, **binding, header_mode=header_mode),
             register_url=url_for(request.blueprint + ".owned_matrix_register", token=token, **binding, header_mode=header_mode),
             rows_url=url_for(request.blueprint + ".source_rows", token=token),
@@ -2379,6 +2380,28 @@ def create_ui_blueprint(
             return jsonify({"error": str(exc)}), 400
         response = jsonify(result)
         response.headers["Cache-Control"] = "no-store"
+        return response
+
+    @blueprint.post("/data/source/<token>/matrix/hierarchy")
+    def owned_matrix_hierarchy(token: str):
+        """HDM-04: owner-authorized read-only cell navigation; no publication."""
+        path = verify_path(token)
+        if path.resolve() != path:
+            abort(404)
+        payload = request.get_json(silent=True)
+        if not isinstance(payload, dict):
+            return jsonify({"error": "Expected JSON object"}), 400
+        try:
+            from ml_lab.data.hierarchical_view import browse_owned_structured_cell
+            result = browse_owned_structured_cell(
+                path, payload, header_mode=request.args.get("header_mode", "auto"),
+                collection_manifest=_bound_collection_manifest())
+        except data.MatrixSourceChanged as exc:
+            return jsonify({"error": str(exc)}), 409
+        except (OSError, ValueError, TypeError, KeyError, ImportError, RecursionError) as exc:
+            return jsonify({"error": str(exc)}), 400
+        response = jsonify(result)
+        response.headers["Cache-Control"] = "private, no-store"
         return response
 
     @blueprint.route("/data/source/<token>/matrix/workbench", methods=["GET", "POST"])

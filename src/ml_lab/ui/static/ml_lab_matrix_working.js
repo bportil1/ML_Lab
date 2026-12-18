@@ -13,8 +13,19 @@
     if (!response.ok) throw Error(payload.error || `Request failed (${response.status})`);
     return payload;
   };
-  Promise.all([import(root.dataset.sharedWorkbenchUrl), fetchJson(root.dataset.workbenchUrl)])
-    .then(([shared, initial]) => shared.mountMatrixWorkbench(root, {
+  const browserRoot = document.getElementById('hierarchical-matrix-browser');
+  const viewerModule = browserRoot && root.dataset.sharedViewerUrl && root.dataset.hierarchyUrl
+    ? import(root.dataset.sharedViewerUrl) : Promise.resolve(null);
+  Promise.all([import(root.dataset.sharedWorkbenchUrl), viewerModule,
+               fetchJson(root.dataset.workbenchUrl)])
+    .then(([shared, browser, initial]) => {
+      const viewer = browser ? browser.mountHierarchicalMatrixViewer(browserRoot, {
+        open: request => fetchJson(root.dataset.hierarchyUrl, request),
+        children: request => fetchJson(root.dataset.hierarchyUrl, request),
+        table: request => fetchJson(root.dataset.hierarchyUrl, request),
+        raw: request => fetchJson(root.dataset.hierarchyUrl, request),
+      }) : null;
+      return shared.mountMatrixWorkbench(root, {
       source:initial.source, initialPreview:initial,
       preview:request=>fetchJson(root.dataset.workbenchUrl, request),
       finalize:request=>fetchJson(root.dataset.finalizeUrl, request),
@@ -28,5 +39,7 @@
           .filter(([,url])=>typeof url==='string'&&url.startsWith('/')&&!url.startsWith('//'))};
       } : undefined,
       allowDuration:true,
-    })).catch(error=>{ root.textContent = `Shared working matrix unavailable: ${error.message}`; });
+      onInspect:viewer ? selection=>viewer.inspect(selection) : undefined,
+    });
+    }).catch(error=>{ root.textContent = `Shared working matrix unavailable: ${error.message}`; });
 })();
