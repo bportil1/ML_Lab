@@ -19,12 +19,48 @@
   Promise.all([import(root.dataset.sharedWorkbenchUrl), viewerModule,
                fetchJson(root.dataset.workbenchUrl)])
     .then(([shared, browser, initial]) => {
+      let detachedViewer = null;
+      let detachedPanel = null;
+      const openDetachedArtifact = async artifact => {
+        if(detachedViewer){detachedViewer.destroy();detachedViewer=null;}
+        if(detachedPanel)detachedPanel.remove();
+        detachedPanel = document.createElement('section');
+        detachedPanel.className='panel hdm-detached-artifact';
+        detachedPanel.setAttribute('aria-label','Detached subtree artifact');
+        const title=document.createElement('h3');title.textContent='Detached subtree artifact (not saved)';
+        const note=document.createElement('p');
+        note.textContent='Selected complete subtrees are independent, in-memory JSON artifacts. No source changes or dataset registration. Export/import and durable publication follow in HDM-09.';
+        const choices=document.createElement('div');choices.className='hdm-viewer-tabs';
+        const detachedRoot=document.createElement('div');
+        detachedPanel.append(title,note,choices,detachedRoot);
+        browserRoot.insertAdjacentElement('afterend',detachedPanel);
+        const showRoot=async index=>{
+          if(detachedViewer)detachedViewer.destroy();
+          const browse=request=>fetchJson(root.dataset.hierarchyUrl,{
+            mode:'detached',artifact,browse:{...request,root_index:index},
+          });
+          detachedViewer=browser.mountHierarchicalMatrixViewer(detachedRoot,{
+            open:browse,children:browse,table:browse,raw:browse,
+          });
+          await detachedViewer.inspect({source:artifact.derived_source,
+            row_id:`extracted-root-${index}`,column_id:'value'});
+        };
+        for(let index=0;index<artifact.roots.length;index++){
+          const choice=document.createElement('button');choice.type='button';
+          choice.textContent=`Open ${artifact.roots[index].label} (${index+1}/${artifact.roots.length})`;
+          choice.addEventListener('click',()=>{showRoot(index).catch(error=>{note.textContent=error.message;});});
+          choices.append(choice);
+        }
+        await showRoot(0);
+      };
       const viewer = browser ? browser.mountHierarchicalMatrixViewer(browserRoot, {
         open: request => fetchJson(root.dataset.hierarchyUrl, request),
         children: request => fetchJson(root.dataset.hierarchyUrl, request),
         table: request => fetchJson(root.dataset.hierarchyUrl, request),
         raw: request => fetchJson(root.dataset.hierarchyUrl, request),
         previewSelection: request => fetchJson(root.dataset.hierarchyUrl, request),
+        extractSelection: request => fetchJson(root.dataset.hierarchyUrl, request),
+        onExtracted: openDetachedArtifact,
       }) : null;
       return shared.mountMatrixWorkbench(root, {
       source:initial.source, initialPreview:initial,

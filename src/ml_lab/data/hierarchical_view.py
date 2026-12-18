@@ -97,8 +97,19 @@ def browse_owned_structured_cell(
     if not isinstance(payload, dict):
         raise MatrixSourceError('Expected a structured-cell request object')
     mode = payload.get('mode')
-    if mode not in ('open', 'children', 'table', 'raw', 'selection_preview'):
+    if mode not in ('open', 'children', 'table', 'raw', 'selection_preview', 'extract', 'detached'):
         raise MatrixSourceError('Unknown hierarchical viewer operation')
+    if mode == 'extract':
+        from .hierarchical_extraction import extract_owned_structured_selection
+        return extract_owned_structured_selection(
+            path, payload, header_mode=header_mode,
+            collection_manifest=collection_manifest)
+    if mode == 'detached':
+        from .hierarchical_extraction import browse_detached_structured_extraction
+        inner = payload.get('browse')
+        if not isinstance(inner, dict):
+            raise MatrixSourceError('Detached browse request must contain browse object')
+        return browse_detached_structured_extraction(payload.get('artifact'), inner)
     if mode == 'selection_preview':
         from .hierarchical_selection_preview import preview_owned_structured_selection
         return preview_owned_structured_selection(
@@ -116,6 +127,14 @@ def browse_owned_structured_cell(
         collection_manifest=collection_manifest, include_children=False)
     if mode == 'open' or result['status'] != 'parsed':
         return result
+    parsed = _strict_json(result['original_text'])
+    return _browse_parsed_structured_node(result, payload, parsed)
+
+
+def _browse_parsed_structured_node(result: dict, payload: dict, parsed: Any) -> dict:
+    """Render a node from a source-checked original or integrity-checked detached root."""
+    mode = payload['mode']
+    row_id, column_id = result['row_id'], result['column_id']
     document = result['hierarchical_matrix']
     if document is None:
         raise MatrixSourceError('Structured cell has no hierarchical binding')
@@ -124,7 +143,6 @@ def browse_owned_structured_cell(
     node_id = _token(source, row_id, column_id, segment=['node-path', segments])
     if payload.get('node_id') != node_id:
         raise MatrixSourceError('Node does not match the selected cell and structural path')
-    parsed = _strict_json(result['original_text'])
     value = _walk(parsed, segments)
     if mode == 'raw':
         return {'schema': RAW_SCHEMA, 'source': result['source'],
