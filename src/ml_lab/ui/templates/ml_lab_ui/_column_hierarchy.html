@@ -21,13 +21,7 @@
 
 {% macro binding(name, label, report) %}
   <li class="mlwb-column-binding">
-    {% if report %}
-      <a data-feature-select="{{ name }}" title="{{ name }}"
-         href="{{ url_for(request.blueprint + '.workbench_feature_profiling', inspect='1', selected=name, left=report.left, right=report.right, metric=report.matrix.metric) }}#feature-inspection"
-         {% if name == report.selected %}aria-current="true"{% endif %}><code>{{ label }}</code></a>
-    {% else %}
-      <code title="{{ name }}">{{ label }}</code>
-    {% endif %}
+    <code title="{{ name }}">{{ label }}</code>
     {% if report %}
       {% set matches = report.columns|selectattr('name','equalto',name)|list %}
       {% if matches %}<small>{{ matches[0].role }} · {{ matches[0].unique_count }} unique · {{ '%.1f'|format(matches[0].missing_rate * 100) }}% missing</small>{% endif %}

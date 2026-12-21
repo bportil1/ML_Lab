@@ -115,11 +115,11 @@ def install_feature_routes(blueprint: Blueprint, *, project_root: Path, workbenc
         error = None
         if context['status'] == 'ready' and request.args.get('inspect') == '1':
             try:
-                report = build_report(ExperimentStore(project_root), context)
+                report = build_report(ExperimentStore(project_root), context, include_matrix=False)
             except (OSError, ValueError) as exc:
                 error = str(exc)
         from .feature_hierarchy import column_hierarchy
-        hierarchy = column_hierarchy([c['name'] for c in report['columns']]) if report else None
+        hierarchy = column_hierarchy([c['name'] for c in report['columns'] if c['role'] != 'exclude']) if report else None
         return render_template(
             'ml_lab_ui/workbench_feature_profiling.html', version=__version__,
             context=context, report=report, error=error, column_tree=hierarchy,
@@ -208,11 +208,11 @@ def install_feature_routes(blueprint: Blueprint, *, project_root: Path, workbenc
             set_feature_role(
                 ExperimentStore(project_root), context['instance_id'],
                 column=request.form.get('column', ''),
-                role=request.form.get('role', ''),
+                role='exclude' if request.form.get('remove') == '1' else request.form.get('role', ''),
                 source_sha256=request.form.get('source_sha256', ''),
                 expected_generation=int(generation),
             )
         except (OSError, ValueError) as exc:
             return jsonify({'error': str(exc)}), 409 if isinstance(exc, WorkbenchConflict) else 400
         return redirect(url_for(request.blueprint + '.workbench_feature_profiling',
-                                inspect='1', selected=request.form.get('column', '')))
+                                inspect='1'))
