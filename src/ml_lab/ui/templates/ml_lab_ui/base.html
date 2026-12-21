@@ -40,6 +40,7 @@
     <a class="button mini secondary" href="{{ url_for(request.blueprint + '.data_lab') }}">Change dataset</a>
     {% else %}<span class="mlwb-dataset-status">Dataset context unavailable in legacy UI</span>{% endif %}
 
+    <a class="button mini secondary" href="{{ url_for(request.blueprint + '.workbench_artifacts') }}">Artifact Workbench</a>
     <span class="mode">local · optional UI</span>
   </header>
   <div class="mlwb-layout">
@@ -134,21 +135,6 @@
            href="{% if tool.url is defined %}{{ tool.url }}{% else %}{{ url_for(request.blueprint + '.' + tool.endpoint, **tool.query) }}{% if tool.anchor %}#{{ tool.anchor }}{% endif %}{% endif %}">{{ tool.title }}</a>
         {% endfor %}
       </nav>
-      {% endif %}
-      {% if mlwb_navigation is defined %}
-      <details class="mlwb-preflight-disclosure"><summary>Existing work</summary>
-      <section class="mlwb-preflight" data-mlwb-fold="sidebar.existing-work" aria-label="Existing data and workflow readiness"
-        data-mlwb-preflight-url="{{ url_for(request.blueprint + '.workbench_preflight_api') }}">
-
-        <p class="mlwb-preflight-state" role="status" aria-live="polite">Checking saved project data…</p>
-        <div class="mlwb-preflight-list" aria-label="Reusable saved datasets"></div>
-        <details class="mlwb-sidebar-details" data-mlwb-disclosure="sidebar.readiness-details">
-          <summary>Workflow status details</summary>
-          <div class="mlwb-preflight-steps" aria-label="Workflow stages"></div>
-          <p class="mlwb-preflight-note">Read-only checks. Opening a dataset verifies its source; nothing is recomputed automatically.</p>
-        </details>
-      </section>
-      </details>
       {% endif %}
     </aside>
     <main class="shell mlwb-main scientific-workspace-main" id="mlwb-main" tabindex="-1">

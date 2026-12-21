@@ -32,10 +32,13 @@ DATA_SUBSECTIONS = (
 # All links point to already-existing, working routes or the new read-only
 # landing pages. A planned capability never receives an executable link.
 SECTION_LINKS = {
-    "data": (("Internal Artifacts", "workbench_artifacts", {}),),
+    "data": (),
     "profiling": (
         ("Feature Profiling", "workbench_feature_profiling", {}),
         ("Structural Uncertainty", "workbench_structured", {"section": "profiling"}),
+        ("Transform and clean", "data_transform", {"family": "profiling"}),
+        ("Trace provenance", "data_provenance", {"family": "profiling"}),
+        ("Compare datasets", "data_compare", {"family": "profiling"}),
     ),
     "representation": (
         ("Representation", "workbench_representation", {}),
@@ -75,6 +78,8 @@ def section_for_request(endpoint: str | None, view_args: dict | None, family: st
     name = (endpoint or "").rsplit(".", 1)[-1]
     if name == "workbench_structured":
         return family if family in {"profiling", "representation", "comparison", "tools"} else "data"
+    if name == "workbench_artifacts":
+        return None
     if name in {"index", "workspace", "workspace_context"}:
         # No workflow selected on the landing page: Data children stay hidden
         # until the user enters Data or one of its existing workflow routes.
@@ -101,6 +106,8 @@ def section_for_request(endpoint: str | None, view_args: dict | None, family: st
         return "tools"
     if name.startswith("xml_"):
         return "data"
+    if name in {"data_transform", "data_provenance", "data_compare"} and family == "profiling":
+        return "profiling"
     if name in {"data_transform", "data_provenance", "data_compare", "workbench_postcollection",
                 "workbench_select_file", "workbench_activate_experiment", "experiment_dataset"}:
         return "data"

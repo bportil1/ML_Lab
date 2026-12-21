@@ -41,14 +41,10 @@
   </form>
 </section>
 
-<section class="panel" id="dataset-actions" data-mlwb-fold="data.panel.2">
-  <h2>Existing datasets</h2>
-  <p class="muted compact">Open a source from the inventory to work with its actual columns, provenance and experiment selection. For a dataset already on disk, choose an action directly.</p>
-  <div class="button-row">
-    <a class="button secondary" href="{{ url_for(request.blueprint + '.data_transform') }}">Transform and clean</a>
-    <a class="button secondary" href="{{ url_for(request.blueprint + '.data_provenance') }}">Trace provenance</a>
-    <a class="button secondary" href="{{ url_for(request.blueprint + '.data_compare') }}">Compare datasets</a>
-  </div>
+<section class="panel" id="dataset-actions">
+  <h2>Continue with the active dataset</h2>
+  <p>Use Feature Profiling for analysis and transformations.</p>
+  <a class="button secondary" href="{{ url_for(request.blueprint + '.workbench_feature_profiling') }}">Feature Profiling</a>
 </section>
 
 {% if error %}<div class="alert data-alert">{{ error }}</div>{% endif %}

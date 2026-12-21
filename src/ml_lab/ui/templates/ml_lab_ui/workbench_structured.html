@@ -29,9 +29,13 @@
 <form method="post">{% if source and active_context %}<input type="hidden" name="view_revision" value="{{ source.sha256 }}"><input type="hidden" name="view_generation" value="{{ active_context.generation }}"><input type="hidden" name="view_binding" value="{{ view_binding }}">{% endif %}<input type="hidden" name="section" value="{{ section }}"><button class="button" name="action" value="follow_active">Use active dataset</button></form>
 {% else %}<p>No verified active dataset. Select or repair a table in Data, or open a separate structured file below.</p>{% endif %}
 <a class="button secondary" href="{{ url_for(request.blueprint + '.data_lab') }}">Change dataset</a></section>
-<section class="panel" data-mlwb-fold="workbench_structured.panel.2" {% if source and hierarchy_workbench %}data-mlwb-folded{% endif %}><h2>Internal publications</h2><a class="button secondary" href="{{ url_for(request.blueprint + '.workbench_artifacts') }}">Browse internal artifacts</a>
-{% if source and source.internal_publication %}{% set publication = source.internal_publication %}<p><strong>Verified internal XML collection</strong> · {{ publication.status }} · {{ publication.artifact_id }}</p><p>Original hierarchy: {{ publication.structural_status }} · Mapping: {{ publication.mapping_status }} · Aligned rows: {{ publication.aligned_rows }}. Row independence is not established. No analysis has run automatically.</p>
-<label><input type="checkbox" id="hia-publish-analysis"> Save supported single-population HIA results as internal publications</label><p class="tiny muted">Off by default. Applies to contextual, atomic, neighbor, branch, level, conditional, factorization and network accounting analyses. Existing JSON downloads remain available. Linked population reports are download-only.</p><p id="hia-publication-status" role="status"></p><h3>Verified eligible node-to-column bindings</h3><div class="table-wrap"><table class="interactive-table" data-page-size="25"><thead><tr><th>Original node</th><th>Observed column</th></tr></thead><tbody>{% for mapping in source.verified_mappings %}<tr><td>{{ mapping.node_id }}</td><td>{{ mapping.variable_id }}</td></tr>{% else %}<tr><td colspan="2">No eligible observation bindings; structure inspection only.</td></tr>{% endfor %}</tbody></table></div><a href="{{ url_for(request.blueprint + '.workbench_artifacts', primary_path=source.path, artifact_id=publication.artifact_id, inspect='structure') }}">Inspect publication lineage and excluded mappings</a>{% endif %}</section>
+{% if source and source.internal_publication %}
+<details class="panel"><summary>Publication options</summary>
+  <label><input type="checkbox" id="hia-publish-analysis"> Save supported analysis results as internal publications</label>
+  <p id="hia-publication-status" role="status"></p>
+  <a href="{{ url_for(request.blueprint + '.workbench_artifacts', primary_path=source.path, artifact_id=source.internal_publication.artifact_id, inspect='structure') }}">Inspect publication lineage and mappings</a>
+</details>
+{% endif %}
 {% if source and source.populations %}
 <section class="panel" data-mlwb-fold="suc04.populations"><h2>Observation populations</h2>
 <p>One logical dataset. Single-population inspectors use only the selected population. Linked analysis uses declared record references; no tables are implicitly joined.</p>
