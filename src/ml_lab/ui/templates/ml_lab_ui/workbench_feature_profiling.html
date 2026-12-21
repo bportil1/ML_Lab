@@ -16,10 +16,16 @@
 </section>
 {% else %}
 <section class="panel" data-mlwb-fold="workbench_feature_profiling.panel.2">
+  {% if not report and not error and request.args.get('inspect') != '1' %}
+  <div data-feature-autoload data-url="{{ url_for(request.blueprint + '.workbench_feature_profiling', inspect='1') }}">
+    <p role="status" aria-live="polite" data-feature-load-status>Loading the active dataset profile…</p>
+    <noscript><a class="button" href="{{ url_for(request.blueprint + '.workbench_feature_profiling', inspect='1') }}">Load profile</a></noscript>
+  </div>
+  {% endif %}
   <h2>Selected dataset</h2><p><code>{{ context.active_dataset.path }}</code></p>
   <p class="muted">{{ context.active_dataset.rows }} rows · {{ context.active_dataset.columns }} columns · workbench generation {{ context.generation }}</p>
   <div class="button-row">
-    <a class="button" href="{{ url_for(request.blueprint + '.workbench_feature_profiling', inspect='1', refresh='1') if report else url_for(request.blueprint + '.workbench_feature_profiling', inspect='1') }}">{{ 'Recompute profile' if report else 'Inspect active dataset' }}</a>
+    <a class="button" href="{{ url_for(request.blueprint + '.workbench_feature_profiling', inspect='1', refresh='1') if report else url_for(request.blueprint + '.workbench_feature_profiling', inspect='1') }}">{{ 'Recompute profile' if report else 'Load profile' }}</a>
     <a class="button secondary" href="{{ url_for(request.blueprint + '.data_lab') }}">Change dataset in Tabular Data</a>
     {% if report %}<a class="button secondary" href="{{ url_for(request.blueprint + '.workbench_feature_profiling_json', selected=report.selected, left=report.left, right=report.right, metric=report.matrix.metric, matrix_limit='all', instance_id=context.instance_id, generation=context.generation, revision=context.experiment_revision, source_sha256=context.active_dataset.sha256, profile_key=report.profile_key) }}" data-feature-export download="ml-lab-feature-profile.json">Download complete profile JSON</a>{% endif %}
   </div>
@@ -117,4 +123,7 @@
 {% endif %}
 {% endif %}
 {% endblock %}
-{% block scripts %}<script defer src="{{ url_for(request.blueprint + '.static', filename='ml_lab_feature_profiling.js', v='wcs07') }}"></script>{% endblock %}
+{% block scripts %}
+{% if report %}<script defer src="{{ url_for(request.blueprint + '.static', filename='ml_lab_feature_profiling.js', v='wcs07') }}"></script>
+{% elif not error and context.status == 'ready' %}<script defer src="{{ url_for(request.blueprint + '.static', filename='ml_lab_feature_autoload.js') }}"></script>{% endif %}
+{% endblock %}

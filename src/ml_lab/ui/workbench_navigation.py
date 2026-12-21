@@ -32,11 +32,10 @@ DATA_SUBSECTIONS = (
 # All links point to already-existing, working routes or the new read-only
 # landing pages. A planned capability never receives an executable link.
 SECTION_LINKS = {
-    "data": (("Internal Artifacts", "workbench_artifacts", {}), ("Structural Uncertainty", "workbench_structured", {"section": "data"}),),
+    "data": (("Internal Artifacts", "workbench_artifacts", {}),),
     "profiling": (
         ("Feature Profiling", "workbench_feature_profiling", {}),
-        ("Structural Uncertainty", "workbench_structured", {"section": "data"}),
-        ("Run tabular profiles", "data_lab", {}),
+        ("Structural Uncertainty", "workbench_structured", {"section": "profiling"}),
     ),
     "representation": (
         ("Representation", "workbench_representation", {}),
@@ -75,7 +74,7 @@ def section_for_request(endpoint: str | None, view_args: dict | None, family: st
     """Identify active section using route identity, not mount-prefix strings."""
     name = (endpoint or "").rsplit(".", 1)[-1]
     if name == "workbench_structured":
-        return family if family in {"representation", "comparison", "tools"} else "data"
+        return family if family in {"profiling", "representation", "comparison", "tools"} else "data"
     if name in {"index", "workspace", "workspace_context"}:
         # No workflow selected on the landing page: Data children stay hidden
         # until the user enters Data or one of its existing workflow routes.
