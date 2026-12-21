@@ -459,7 +459,7 @@ def create_ui_blueprint(
             except (ModuleNotFoundError, FileNotFoundError, OSError):
                 abort(404)
         else:
-            if asset not in {"matrix_editor.mjs", "matrix_inspector.mjs", "matrix_workbench.mjs", "hierarchical_matrix_viewer.mjs", "hierarchical_child_matrix_viewer.mjs", "hierarchical_projection_viewer.mjs", "hierarchical_matrix_viewer.css", "matrix.css", "readonly_matrix.css", "readonly_matrix.mjs"}:
+            if asset not in {"matrix_editor.mjs", "matrix_inspector.mjs", "matrix_workbench.mjs", "hierarchical_matrix_viewer.mjs", "hierarchical_child_matrix_viewer.mjs", "hierarchical_projection_viewer.mjs", "linked_datamatrix_viewer.mjs", "hierarchical_matrix_viewer.css", "matrix.css", "readonly_matrix.css", "readonly_matrix.mjs"}:
                 abort(404)
             try:
                 from pah_shared import static_asset
@@ -471,7 +471,7 @@ def create_ui_blueprint(
         # unchanged URL can preserve an obsolete validator after offline
         # package updates. Never cache the opt-in graph engine; the Structured
         # Uncertainty page also uses its content hash as the import URL version.
-        if asset in {"readonly_matrix.css", "readonly_matrix.mjs", "matrix_editor.mjs", "matrix_inspector.mjs", "matrix_workbench.mjs", "hierarchical_matrix_viewer.mjs", "hierarchical_child_matrix_viewer.mjs", "hierarchical_projection_viewer.mjs", "hierarchical_matrix_viewer.css", "matrix.css"}:
+        if asset in {"readonly_matrix.css", "readonly_matrix.mjs", "matrix_editor.mjs", "matrix_inspector.mjs", "matrix_workbench.mjs", "hierarchical_matrix_viewer.mjs", "hierarchical_child_matrix_viewer.mjs", "hierarchical_projection_viewer.mjs", "linked_datamatrix_viewer.mjs", "hierarchical_matrix_viewer.css", "matrix.css"}:
             headers = {"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"}
         elif asset in interactive:
             revision = hashlib.sha256(contents).hexdigest()[:20]
@@ -2301,7 +2301,53 @@ def create_ui_blueprint(
         for population in report["populations"]:
             population["matrix_url"] = url_for(request.blueprint + ".matrix_editor",
                 token=sign_path(population["path"]), collection_token=token)
-        return render_template("ml_lab_ui/collection_populations.html", report=report, error=None)
+        return render_template("ml_lab_ui/collection_populations.html", report=report, error=None,
+            linked_hierarchy_url=url_for(request.blueprint + ".owned_xml_linked_hierarchy", token=token),
+            linked_hierarchy_publish_url=url_for(request.blueprint + ".owned_xml_linked_hierarchy_publish", token=token),
+            linked_viewer_asset=url_for(request.blueprint + ".pah_shared_asset", asset="linked_datamatrix_viewer.mjs"))
+
+    @blueprint.post("/data/collection/<token>/hierarchy")
+    def owned_xml_linked_hierarchy(token: str):
+        """HDM-10: read-only verified XML occurrence links and subtree extraction."""
+        manifest = verify_path(token)
+        payload = request.get_json(silent=True)
+        if not isinstance(payload, dict):
+            return jsonify({"error": "Expected a JSON object"}), 400
+        try:
+            from ml_lab.data.xml_linked_datamatrix import browse_xml_linked_datamatrix
+            from pah_shared import LinkedDataMatrixError
+            result = browse_xml_linked_datamatrix(manifest, payload)
+        except (OSError, ValueError, TypeError, KeyError, ImportError, RecursionError) as exc:
+            status = 409 if "Stale" in str(exc) or "changed" in str(exc).lower() else 400
+            return jsonify({"error": str(exc)}), status
+        response = jsonify(result)
+        response.headers["Cache-Control"] = "private, no-store"
+        return response
+
+    @blueprint.post("/data/collection/<token>/hierarchy/publish")
+    def owned_xml_linked_hierarchy_publish(token: str):
+        """Explicitly save a verified XML subtree in the standard HDM-09 bundle."""
+        manifest = verify_path(token)
+        payload = request.get_json(silent=True)
+        if not isinstance(payload, dict) or not isinstance(payload.get("node_id"), str):
+            return jsonify({"error": "Choose a linked subtree by exact node ID"}), 400
+        try:
+            from ml_lab.data.xml_linked_datamatrix import (open_verified_xml_linked_datamatrix,
+                                                             make_xml_linked_portable)
+            from ml_lab.data.hierarchical_publication import publish_hierarchical_portable
+            index = open_verified_xml_linked_datamatrix(manifest)
+            if payload.get("source") != index.source:
+                return jsonify({"error": "Stale XML collection hierarchy source"}), 409
+            bundle = make_xml_linked_portable(index, payload["node_id"])
+            receipt = publish_hierarchical_portable(bundle, project_root=project_root,
+                                                     output_root=derived_output_root)
+        except (OSError, ValueError, TypeError, KeyError, ImportError, RecursionError) as exc:
+            return jsonify({"error": str(exc)}), 400
+        receipt["open_url"] = url_for(request.blueprint + ".published_hierarchical_bundle",
+                                      token=sign_path(receipt["path"]))
+        response = jsonify(receipt)
+        response.headers["Cache-Control"] = "private, no-store"
+        return response, 201
 
     @blueprint.get("/data/source/<token>/matrix")
     def matrix_editor(token: str):
