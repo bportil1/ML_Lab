@@ -13,7 +13,7 @@
   <form method="post" data-xml-workflow-draft>
     <label for="xml-collection-directory"><strong>XML directory</strong></label>
     <div class="path-input-shell" data-path-input>
-      <input id="xml-collection-directory" type="text" name="directory" value="{{ directory }}" placeholder="/path/to/xml_collection" data-path-autocomplete data-path-kind="directory" data-path-suggestions-url="{{ url_for(request.blueprint + '.path_suggestions') }}" autocomplete="off">
+      <input id="xml-collection-directory" type="text" name="directory" value="{{ directory }}" placeholder="/path/to/xml_collection" data-project-file-picker data-path-autocomplete data-path-kind="directory" data-path-suggestions-url="{{ url_for(request.blueprint + '.path_suggestions') }}" autocomplete="off">
       <div class="path-suggestion-menu" data-path-suggestion-menu hidden></div>
     </div>
     <div class="form-row">

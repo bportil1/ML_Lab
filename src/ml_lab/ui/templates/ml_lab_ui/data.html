@@ -17,7 +17,7 @@
     <label for="paths"><strong>Files or directories</strong></label>
     <p class="muted compact">Enter CSV/TSV files or directories, one local path per line. Only CSV/TSV files are inspected in this section.</p>
     <div class="path-input-shell" data-path-input>
-      <textarea class="paths-input" id="paths" name="paths" spellcheck="false" autocomplete="off" placeholder="/path/to/datasets&#10;/path/to/file.csv" data-path-autocomplete data-path-multiline="true" data-path-kind="either" data-path-extensions="csv,tsv" data-path-suggestions-url="{{ url_for(request.blueprint + '.path_suggestions') }}">{{ paths_text }}</textarea>
+      <textarea class="paths-input" id="paths" name="paths" spellcheck="false" autocomplete="off" placeholder="/path/to/datasets&#10;/path/to/file.csv" data-project-file-picker data-path-autocomplete data-path-multiline="true" data-path-kind="either" data-path-extensions="csv,tsv" data-path-suggestions-url="{{ url_for(request.blueprint + '.path_suggestions') }}">{{ paths_text }}</textarea>
       <div class="path-suggestion-menu" data-path-suggestion-menu hidden></div>
     </div>
     <div class="form-row">

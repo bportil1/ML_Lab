@@ -314,7 +314,7 @@ def create_ui_blueprint(
             "workspace_active_tool": active_tool(own_endpoint, request.args.get("family")),
         }
 
-    raw_path_roots = list(path_autocomplete_roots) if path_autocomplete_roots is not None else [Path.cwd(), Path.home()]
+    raw_path_roots = list(path_autocomplete_roots) if path_autocomplete_roots is not None else [project_root, Path.cwd(), Path.home()]
     path_roots: list[Path] = []
     for raw_root in raw_path_roots:
         try:
@@ -1473,6 +1473,40 @@ def create_ui_blueprint(
             error=error,
             data_url=url_for(request.blueprint + ".data_lab", _anchor="dataset-actions"),
         )
+
+    @blueprint.get("/api/project-file-browser")
+    def project_file_browser():
+        """List one project-local directory for the file chooser."""
+        raw = request.args.get("directory", "")
+        try:
+            directory = (project_root / Path(raw)).resolve()
+            if not directory.is_relative_to(project_root) or not directory.is_dir():
+                raise ValueError("Choose a directory within the project.")
+            kind = request.args.get("kind", "file")
+            if kind not in {"file", "directory", "either"}:
+                raise ValueError("Invalid selection type.")
+            extensions = {("." + x.lstrip(".")).casefold()
+                          for x in _split_names(request.args.get("extensions", ""))}
+            entries = []
+            for entry in directory.iterdir():
+                try:
+                    resolved = entry.resolve()
+                    if not resolved.is_relative_to(project_root):
+                        continue
+                    is_dir = resolved.is_dir()
+                    if not is_dir and (kind == "directory" or not resolved.is_file()
+                            or (extensions and resolved.suffix.casefold() not in extensions)):
+                        continue
+                    entries.append({"name": entry.name, "path": str(resolved),
+                                    "kind": "directory" if is_dir else "file"})
+                except (OSError, RuntimeError):
+                    continue
+            entries.sort(key=lambda e: (e["kind"] != "directory", e["name"].casefold()))
+            return jsonify({"directory": str(directory), "root": str(project_root),
+                            "parent": str(directory.parent) if directory != project_root else None,
+                            "entries": entries})
+        except (OSError, RuntimeError, ValueError) as exc:
+            return jsonify({"error": str(exc)}), 400
 
     @blueprint.get("/api/path-suggestions")
     def path_suggestions():

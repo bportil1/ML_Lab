@@ -14,6 +14,7 @@
   <script defer src="{{ url_for(request.blueprint + '.static', filename='ml_lab_predictor_selection.js') }}"></script>
   <script defer src="{{ url_for(request.blueprint + '.static', filename='ml_lab_pypique_preflight.js') }}"></script>
   <script defer src="{{ url_for(request.blueprint + '.static', filename='ml_lab_path_input.js') }}"></script>
+  <script defer src="{{ url_for(request.blueprint + '.static', filename='ml_lab_file_browser.js') }}"></script>
   <script defer src="{{ url_for(request.blueprint + '.static', filename='ml_lab_workbench_context.js') }}"></script>
   {% if xml_workflow_instance is defined %}
   <script defer src="{{ url_for(request.blueprint + '.static', filename='ml_lab_xml_workflow.js') }}"></script>
@@ -22,7 +23,7 @@
   <script defer src="{{ url_for(request.blueprint + '.static', filename='ml_lab_collapsible.js') }}"></script>
   {% block styles %}{% endblock %}
 </head>
-<body class="pah-module mlwb-page" data-pah-module-root data-workspace-scope="{{ workspace_scope }}" data-mlwb-fold-instance="{{ xml_workflow_instance|default('') }}" data-mlwb-fold-mount="{{ url_for(request.blueprint + '.index') }}" data-workspace-current="{{ workspace_active_tool }}" data-workspace-context-url="{{ url_for(request.blueprint + '.workspace_context') }}">
+<body data-project-browser-url="{{ url_for(request.blueprint + '.project_file_browser') }}" class="pah-module mlwb-page" data-pah-module-root data-workspace-scope="{{ workspace_scope }}" data-mlwb-fold-instance="{{ xml_workflow_instance|default('') }}" data-mlwb-fold-mount="{{ url_for(request.blueprint + '.index') }}" data-workspace-current="{{ workspace_active_tool }}" data-workspace-context-url="{{ url_for(request.blueprint + '.workspace_context') }}">
   <a class="mlwb-skip-link" href="#mlwb-main">Skip to main content</a>
   <header class="topbar pah-module-header mlwb-header">
     <div class="brand-group">

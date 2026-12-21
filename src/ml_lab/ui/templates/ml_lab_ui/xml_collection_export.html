@@ -21,7 +21,7 @@
   <section class="panel" data-mlwb-fold="xml_collection_export.panel.2">
     <h2>2. Export destination</h2>
     <label for="xml-c5-output">Output CSV or TSV path</label>
-    <input id="xml-c5-output" name="output" value="{{ output }}" required>
+    <input id="xml-c5-output" name="output" data-output-path-preview value="{{ output }}" required>
     <button class="button" type="submit" name="mode" value="export_replace">Generate or replace consolidated dataset</button>
     <p class="muted">This action writes the dataset, manifest and provenance. Existing output and related artifacts at the destination are replaced if present; rollback is attempted on error. Original XML sources remain unchanged.</p>
   </section>

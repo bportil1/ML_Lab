@@ -15,7 +15,7 @@
   <form method="post" action="{{ url_for(request.blueprint + '.xml_open') }}">
     <label for="xml-single-source">Local XML source</label>
     <div class="path-input-shell" data-path-input>
-      <input id="xml-single-source" type="text" name="source" required data-path-autocomplete data-path-kind="file" data-path-extensions="xml" data-path-suggestions-url="{{ url_for(request.blueprint + '.path_suggestions') }}" autocomplete="off" placeholder="/path/to/source.xml">
+      <input id="xml-single-source" type="text" name="source" required data-project-file-picker data-path-autocomplete data-path-kind="file" data-path-extensions="xml" data-path-suggestions-url="{{ url_for(request.blueprint + '.path_suggestions') }}" autocomplete="off" placeholder="/path/to/source.xml">
       <div class="path-suggestion-menu" data-path-suggestion-menu hidden></div>
     </div>
     <button class="button" type="submit">Inspect single XML</button>
@@ -28,7 +28,7 @@
     <input type="hidden" name="mode" value="inspect">
     <label for="xml-collection-root">XML directory</label>
     <div class="path-input-shell" data-path-input>
-      <input id="xml-collection-root" type="text" name="directory" required data-path-autocomplete data-path-kind="directory" data-path-suggestions-url="{{ url_for(request.blueprint + '.path_suggestions') }}" autocomplete="off" placeholder="/path/to/xml_collection">
+      <input id="xml-collection-root" type="text" name="directory" required data-project-file-picker data-path-autocomplete data-path-kind="directory" data-path-suggestions-url="{{ url_for(request.blueprint + '.path_suggestions') }}" autocomplete="off" placeholder="/path/to/xml_collection">
       <div class="path-suggestion-menu" data-path-suggestion-menu hidden></div>
     </div>
     <div class="form-row">

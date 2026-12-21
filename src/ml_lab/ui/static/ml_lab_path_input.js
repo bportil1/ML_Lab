@@ -43,6 +43,7 @@
     let requestSerial = 0;
 
     const close = () => {
+      ++requestSerial;
       menu.hidden = true;
       menu.innerHTML = "";
       activeIndex = -1;
@@ -61,6 +62,16 @@
     };
 
     const choose = (item) => {
+      if (item.kind === "directory") {
+        const path = item.path.replace(/[\\/]+$/, "") + "/";
+        if (multiline) {
+          const segment = currentSegment();
+          input.setRangeText(path, segment.start, segment.end, "end");
+        } else input.value = path;
+        input.focus();
+        refresh();
+        return;
+      }
       if (multiline) {
         const segment = currentSegment();
         input.setRangeText(item.path, segment.start, segment.end, "end");
@@ -123,7 +134,7 @@
     const refresh = async () => {
       const query = currentSegment().query;
       const serial = ++requestSerial;
-      const recent = recentMatches(query);
+      const recent = query.startsWith("/") ? [] : recentMatches(query);
       if (!endpoint) {
         render(recent);
         return;
@@ -160,7 +171,9 @@
       timer = window.setTimeout(refresh, 90);
     });
     input.addEventListener("focus", refresh);
-    input.addEventListener("blur", () => window.setTimeout(close, 120));
+    input.addEventListener("blur", () => window.setTimeout(() => {
+      if (document.activeElement !== input) close();
+    }, 120));
     input.addEventListener("keydown", (event) => {
       if (event.key === "ArrowDown") {
         if (menu.hidden) refresh();

@@ -49,7 +49,7 @@
 <form method="post" class="mlwb-structured-form">{% if source and active_context %}<input type="hidden" name="view_revision" value="{{ source.sha256 }}"><input type="hidden" name="view_generation" value="{{ active_context.generation }}"><input type="hidden" name="view_binding" value="{{ view_binding }}">{% endif %}
   <input type="hidden" name="section" value="{{ section }}">
   <label>Local project file (relative path or absolute path within this project)
-    <input type="text" name="path" required placeholder="analysis/data/sample.xml or analysis/data/sample.csv" value="{{ values.get('path', selection.path if selection else '') }}">
+    <input type="text" name="path" required data-project-file-picker data-picker-kind="file" placeholder="Choose a project file" value="{{ values.get('path', selection.path if selection else '') }}">
   </label>
   {% set chosen_kind = values.get('kind', selection.kind if selection else 'auto') %}
   <details data-mlwb-disclosure="wcs08.source-interpretation" {% if chosen_kind not in ('auto', 'internal_xml_collection') %}open{% endif %}>
@@ -62,7 +62,7 @@
     <label>Custom separator (only for custom paths) <input name="path_separator" value="{{ values.get('path_separator', chosen_kind[6:] if chosen_kind.startswith('paths:') else '') }}"></label>
     <p class="tiny muted">Use a backslash before a literal separator or backslash inside a path. Namespace braces are preserved. Ambiguous or duplicate decoded paths are rejected, not merged. Legacy table-only import deliberately does not recover original XML ancestry.</p>
   </details>
-  <div class="button-row"><button class="button" name="action" value="select">Open and verify file</button><button class="button secondary" name="action" value="clear" formnovalidate>Clear selection</button><button class="button secondary" name="action" value="browse" formnovalidate>Browse project files</button></div>
+  <div class="button-row"><button class="button" name="action" value="select">Open and verify file</button><button class="button secondary" name="action" value="clear" formnovalidate>Clear selection</button></div>
 </form>
 {% if discovered %}
   <div class="mlwb-structured-files" aria-label="Available project-local files">
