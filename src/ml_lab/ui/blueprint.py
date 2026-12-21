@@ -2354,6 +2354,8 @@ def create_ui_blueprint(
             source_dtypes=(data.describe_dataset(path)["dtypes"] if legacy else []),
             workbench_url=url_for(request.blueprint + ".owned_matrix_workbench", token=token, **binding, sha256=record.sha256, header_mode=header_mode),
             hierarchy_url=url_for(request.blueprint + ".owned_matrix_hierarchy", token=token, **binding, header_mode=header_mode),
+            hierarchy_publish_url=url_for(request.blueprint + ".owned_matrix_hierarchy_publish", token=token, **binding, header_mode=header_mode),
+            hierarchy_inventory_url=url_for(request.blueprint + ".workbench_hierarchical_publications"),
             finalize_url=url_for(request.blueprint + ".owned_matrix_finalize", token=token, **binding, header_mode=header_mode),
             register_url=url_for(request.blueprint + ".owned_matrix_register", token=token, **binding, header_mode=header_mode),
             rows_url=url_for(request.blueprint + ".source_rows", token=token),
@@ -2396,6 +2398,89 @@ def create_ui_blueprint(
             result = browse_owned_structured_cell(
                 path, payload, header_mode=request.args.get("header_mode", "auto"),
                 collection_manifest=_bound_collection_manifest())
+        except data.MatrixSourceChanged as exc:
+            return jsonify({"error": str(exc)}), 409
+        except (OSError, ValueError, TypeError, KeyError, ImportError, RecursionError) as exc:
+            return jsonify({"error": str(exc)}), 400
+        response = jsonify(result)
+        response.headers["Cache-Control"] = "private, no-store"
+        return response
+
+    @blueprint.get("/workbench/hierarchical-publications")
+    def workbench_hierarchical_publications():
+        """Explicit inventory of verified project-local HDM publications."""
+        try:
+            from ml_lab.data.hierarchical_publication import list_published_hierarchical_artifacts
+            inventory = list_published_hierarchical_artifacts(
+                project_root=project_root, output_root=derived_output_root)
+            for item in inventory["items"]:
+                if item["status"] == "verified":
+                    item["open_url"] = url_for(request.blueprint + ".published_hierarchical_bundle",
+                                               token=sign_path(item["path"]))
+        except (OSError, ValueError, TypeError, KeyError) as exc:
+            return jsonify({"error": str(exc)}), 400
+        response = jsonify(inventory)
+        response.headers["Cache-Control"] = "private, no-store"
+        return response
+
+    @blueprint.post("/data/hierarchical/import/<token>")
+    def import_hierarchical_bundle(token: str):
+        """Explicit local import through the existing signed-path boundary."""
+        selected_file = verify_path(token)
+        payload = request.get_json(silent=True)
+        if not isinstance(payload, dict):
+            return jsonify({"error": "Expected JSON object"}), 400
+        try:
+            from ml_lab.data.hierarchical_publication import import_local_hierarchical_bundle
+            receipt = import_local_hierarchical_bundle(
+                selected_file, project_root=project_root, output_root=derived_output_root,
+                companion_format=payload.get("companion_format"), nested=payload.get("nested", "reject"))
+        except (OSError, ValueError, TypeError, KeyError, ImportError, RecursionError) as exc:
+            return jsonify({"error": str(exc)}), 400
+        receipt["open_url"] = url_for(request.blueprint + ".published_hierarchical_bundle",
+                                      token=sign_path(receipt["path"]))
+        response = jsonify(receipt)
+        response.headers["Cache-Control"] = "private, no-store"
+        return response, 201
+
+    @blueprint.post("/data/source/<token>/matrix/hierarchy/publish")
+    def owned_matrix_hierarchy_publish(token: str):
+        """HDM-09: reauthorize the source and atomically publish a typed bundle."""
+        path = verify_path(token)
+        if path.resolve() != path:
+            abort(404)
+        payload = request.get_json(silent=True)
+        if not isinstance(payload, dict):
+            return jsonify({"error": "Expected JSON object"}), 400
+        try:
+            from ml_lab.data.hierarchical_publication import publish_owned_hierarchical_selection
+            receipt = publish_owned_hierarchical_selection(
+                path, payload.get("artifact"), project_root=project_root,
+                output_root=derived_output_root, kind=payload.get("kind", "extraction"),
+                root_index=payload.get("root_index"), plan=payload.get("plan"),
+                companion_format=payload.get("companion_format"),
+                nested=payload.get("nested", "reject"),
+                header_mode=request.args.get("header_mode", "auto"),
+                collection_manifest=_bound_collection_manifest())
+        except data.MatrixSourceChanged as exc:
+            return jsonify({"error": str(exc)}), 409
+        except (OSError, ValueError, TypeError, KeyError, ImportError, RecursionError) as exc:
+            return jsonify({"error": str(exc)}), 400
+        receipt["open_url"] = url_for(request.blueprint + ".published_hierarchical_bundle",
+                                      token=sign_path(receipt["path"]))
+        response = jsonify(receipt)
+        response.headers["Cache-Control"] = "private, no-store"
+        return response, 201
+
+    @blueprint.route("/data/hierarchical/<token>/bundle", methods=["GET", "POST"])
+    def published_hierarchical_bundle(token: str):
+        """Only explicitly published project-local bundles can be reopened."""
+        path = verify_path(token)
+        try:
+            from ml_lab.data.hierarchical_publication import browse_published_hierarchical_artifact
+            payload = request.get_json(silent=True) if request.method == "POST" else {"mode": "open_published"}
+            result = browse_published_hierarchical_artifact(
+                path, payload, project_root=project_root, output_root=derived_output_root)
         except data.MatrixSourceChanged as exc:
             return jsonify({"error": str(exc)}), 409
         except (OSError, ValueError, TypeError, KeyError, ImportError, RecursionError) as exc:

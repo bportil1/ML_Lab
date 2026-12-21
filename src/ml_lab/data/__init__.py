@@ -55,6 +55,11 @@ from .matrix_profile import profile_owned_matrix
 from .matrix_owner import MatrixSourceError, MatrixSourceChanged, resolve_matrix_source, preview_owned_matrix, resolve_selected_matrix, finalize_owned_matrix
 from .hierarchical_intake import (CELL_INSPECTION_SCHEMA, StructuredCellSelectionError,
                                   inspect_owned_structured_cell, inspect_selected_structured_cell)
+from .hierarchical_publication import (
+    publish_hierarchical_portable, publish_owned_hierarchical_selection,
+    read_published_hierarchical_artifact, browse_published_hierarchical_artifact,
+    import_local_hierarchical_bundle, list_published_hierarchical_artifacts,
+)
 from .types import (
     ColumnProfile,
     DataFileRecord,
@@ -81,6 +86,9 @@ from .types import (
 )
 
 __all__ = [
+    "publish_hierarchical_portable", "publish_owned_hierarchical_selection",
+    "read_published_hierarchical_artifact", "browse_published_hierarchical_artifact",
+    "import_local_hierarchical_bundle", "list_published_hierarchical_artifacts",
     "MatrixDraftError",
     "commit_matrix_draft",
     "CELL_INSPECTION_SCHEMA",
