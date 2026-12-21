@@ -324,3 +324,10 @@ for relationship in package.records("relationships.jsonl"):
 Candidate or syntactic relationships are not verified semantic, causal,
 probabilistic or runtime execution links. The package and projections are
 loaded in memory, subject to available memory and intrinsic format limits.
+
+
+## Hierarchical DataMatrix: nested JSON and XML relationships (HDM-12)
+
+Use **Inspect structured cell** from the **Working matrix** to open a JSON-valued cell as a read-only hierarchy, select and preview subtrees, extract them, create child DataMatrices, and explicitly project ordered rows and fields. Use **Save selected projection** or the related explicit Save controls to publish a reusable typed bundle; **Load saved hierarchies** reopens it from the current project. For producer-verified XML collections, use **Related XML populations → Hierarchical DataMatrix** to navigate occurrence relationships; **Download complete subtree (streamed)** emits linked JSON, while **Download standard HDM bundle** emits the separate portable format.
+
+Neither extracted records nor saved hierarchical bundles are automatically activated as scalar scientific datasets. For full instructions, precise distinction between source links and header hierarchies, schema/format policy, validation, and open deployment acceptance checks, see [HDM_12_ACCEPTANCE.md](HDM_12_ACCEPTANCE.md).

@@ -69,6 +69,10 @@ These operations inspect sources; they do not overwrite them. Numeric modeling a
 
 **Structural Uncertainty** is available as an additional workflow for structured data and hierarchies. For example, a CSV column named `/level1/level2/quantity` may encode a *header-derived* hierarchy. This does **not** reconstruct original XML occurrences or establish statistical dependencies.
 
+## Hierarchical DataMatrix (HDM-00–12)
+
+In the **Working matrix**, choose **Inspect structured cell** to navigate JSON-valued cells without modifying source text. Select subtrees, extract them, create ordered child/projection DataMatrices, and explicitly **Save** or **Load saved hierarchies** in the active project. Verified XML collections additionally offer producer-linked hierarchy navigation and an opt-in streamed complete linked subtree download. Saved hierarchical matrices are **not automatically registered scientific datasets**. See [HDM_12_ACCEPTANCE.md](HDM_12_ACCEPTANCE.md) for exact user steps, accepted formats, local validation commands, and remaining live-host checks.
+
 ## Standalone versus PAH-integrated
 
 | Capability | Standalone ML_Lab | ML_Lab launched through PAH |
