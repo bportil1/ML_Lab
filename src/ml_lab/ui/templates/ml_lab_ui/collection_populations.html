@@ -1,6 +1,6 @@
 {% extends "ml_lab_ui/base.html" %}
 {% block title %}Related XML populations · ML Lab{% if report and report.populations[0].relationship_status == 'verified_links' %}
-<section class="panel" id="hdm-linked-collection" data-hierarchy-url="{{ linked_hierarchy_url }}" data-publish-url="{{ linked_hierarchy_publish_url }}"
+<section class="panel" id="hdm-linked-collection" data-hierarchy-url="{{ linked_hierarchy_url }}" data-publish-url="{{ linked_hierarchy_publish_url }}" data-stream-url="{{ linked_hierarchy_stream_url }}"
          data-shared-viewer-url="{{ linked_viewer_asset }}" aria-label="Linked XML DataMatrix browser">
   <h3>Hierarchical DataMatrix · verified XML occurrence links</h3>
   <p class="muted">Navigate actual parent/child record occurrences and select a subtree for detached, local JSON extraction. Output rows are preserved separately; no new statistical sample or dataset is registered. Header paths alone are not relationship evidence.</p>
@@ -18,7 +18,7 @@
 {% for population in report.populations %}<tr><td>{{ population.name }}</td><td>{{ population.structural_path or 'Not recorded' }}</td><td>{{ population.parent_table or '—' }}</td><td>{{ population.row_count }}</td><td>{{ population.relationship_status }}</td><td><a class="button secondary" href="{{ population.matrix_url }}">Open matrix</a></td></tr>{% endfor %}
 </tbody></table></div><p class="muted">Verified links refer to published occurrence keys, not independent statistical observations. Legacy collections without relationship declarations are not assigned inferred parents.</p></section>{% endif %}
 {% if report and report.populations[0].relationship_status == 'verified_links' %}
-<section class="panel" id="hdm-linked-collection" data-hierarchy-url="{{ linked_hierarchy_url }}" data-publish-url="{{ linked_hierarchy_publish_url }}"
+<section class="panel" id="hdm-linked-collection" data-hierarchy-url="{{ linked_hierarchy_url }}" data-publish-url="{{ linked_hierarchy_publish_url }}" data-stream-url="{{ linked_hierarchy_stream_url }}"
          data-shared-viewer-url="{{ linked_viewer_asset }}" aria-label="Linked XML DataMatrix browser">
   <h3>Hierarchical DataMatrix · verified XML occurrence links</h3>
   <p class="muted">Navigate actual parent/child record occurrences and select a subtree for detached, local JSON extraction. Output rows are preserved separately; no new statistical sample or dataset is registered. Header paths alone are not relationship evidence.</p>

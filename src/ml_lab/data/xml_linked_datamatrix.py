@@ -149,20 +149,24 @@ def browse_xml_linked_datamatrix(manifest_path: str | Path, payload: dict) -> di
     mode = payload.get('mode')
     if mode not in ('overview', 'children', 'node', 'extract', 'portable_extract'):
         raise ValueError('Unknown linked hierarchy operation')
-    index = open_verified_xml_linked_datamatrix(manifest_path)
-    if mode != 'overview' and payload.get('source') != index.source:
-        raise ValueError('Stale or foreign XML linked hierarchy source revision')
-    offset = payload.get('offset', 0)
-    limit = payload.get('limit', 50)
-    if mode in ('overview', 'children'):
-        response = index.children(None if mode == 'overview' else payload.get('parent_node_id'),
-                                  offset=offset, limit=limit)
-        if mode == 'overview':
-            response['populations'] = [dict(pop) for pop in index.populations.values()]
-        return response
-    node_id = payload.get('node_id')
-    if not isinstance(node_id, str):
-        raise ValueError('An exact occurrence node identity is required')
-    if mode == 'node':
-        return index.node(node_id, row_offset=offset, row_limit=limit)
-    return make_xml_linked_portable(index, node_id) if mode == 'portable_extract' else index.extract(node_id)
+    from .xml_linked_index import indexed_xml_linked_datamatrix
+    # A complete detached JSON result remains available for compatibility;
+    # the separate HDM-11 streaming download avoids a whole-subtree response.
+    strict = mode in ('extract', 'portable_extract')
+    with indexed_xml_linked_datamatrix(manifest_path, strict_hash=strict) as index:
+        if mode != 'overview' and payload.get('source') != index.source:
+            raise ValueError('Stale or foreign XML linked hierarchy source revision')
+        offset = payload.get('offset', 0)
+        limit = payload.get('limit', 50)
+        if mode in ('overview', 'children'):
+            response = index.children(None if mode == 'overview' else payload.get('parent_node_id'),
+                                      offset=offset, limit=limit)
+            if mode == 'overview':
+                response['populations'] = [dict(pop) for pop in index.populations.values()]
+            return response
+        node_id = payload.get('node_id')
+        if not isinstance(node_id, str):
+            raise ValueError('An exact occurrence node identity is required')
+        if mode == 'node':
+            return index.node(node_id, row_offset=offset, row_limit=limit)
+        return make_xml_linked_portable(index, node_id) if mode == 'portable_extract' else index.extract(node_id)

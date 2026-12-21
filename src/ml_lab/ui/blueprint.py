@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any, Iterable
 
 try:
-    from flask import Blueprint, Response, abort, current_app, jsonify, redirect, render_template, request, send_file, url_for
+    from flask import Blueprint, Response, abort, current_app, jsonify, redirect, render_template, request, send_file, stream_with_context, url_for
 except ImportError as exc:  # pragma: no cover
     raise RuntimeError("ML Lab UI requires: pip install 'ml-lab[ui]'") from exc
 
@@ -2292,10 +2292,10 @@ def create_ui_blueprint(
 
     @blueprint.get("/data/collection/<token>/populations")
     def collection_populations(token: str):
-        from ml_lab.data.xml_population_matrix import collection_population_inventory
+        from ml_lab.data.xml_linked_index import indexed_xml_population_inventory
         manifest = verify_path(token)
         try:
-            report = collection_population_inventory(manifest)
+            report = indexed_xml_population_inventory(manifest)
         except (OSError, ValueError, TypeError, KeyError) as exc:
             return render_template("ml_lab_ui/collection_populations.html", error=str(exc), report=None), 400
         for population in report["populations"]:
@@ -2304,6 +2304,7 @@ def create_ui_blueprint(
         return render_template("ml_lab_ui/collection_populations.html", report=report, error=None,
             linked_hierarchy_url=url_for(request.blueprint + ".owned_xml_linked_hierarchy", token=token),
             linked_hierarchy_publish_url=url_for(request.blueprint + ".owned_xml_linked_hierarchy_publish", token=token),
+            linked_hierarchy_stream_url=url_for(request.blueprint + ".owned_xml_linked_hierarchy_stream", token=token),
             linked_viewer_asset=url_for(request.blueprint + ".pah_shared_asset", asset="linked_datamatrix_viewer.mjs"))
 
     @blueprint.post("/data/collection/<token>/hierarchy")
@@ -2324,6 +2325,40 @@ def create_ui_blueprint(
         response.headers["Cache-Control"] = "private, no-store"
         return response
 
+    @blueprint.get("/data/collection/<token>/hierarchy/stream")
+    def owned_xml_linked_hierarchy_stream(token: str):
+        """HDM-11: explicit, complete, constant-memory linked subtree download.
+
+        The URL is scoped by the same signed manifest token as the linked
+        browser. The owner rechecks all published table hashes before sending.
+        The streamed JSON is an HDM-10 linked extraction with SHA-256 integrity.
+        """
+        manifest = verify_path(token)
+        node_id = request.args.get('node_id', '')
+        revision = request.args.get('revision', '')
+        if not node_id or not revision:
+            return jsonify({'error': 'Choose a node and an exact source revision'}), 400
+        from ml_lab.data.xml_linked_index import indexed_xml_linked_datamatrix
+        try:
+            with indexed_xml_linked_datamatrix(manifest, strict_hash=True) as index:
+                if revision != index.source['revision']:
+                    return jsonify({'error': 'Stale XML linked hierarchy source revision'}), 409
+                index._lookup(node_id)  # exact owner-verified occurrence identity
+        except (OSError, ValueError, TypeError, KeyError) as exc:
+            return jsonify({'error': str(exc)}), 400
+
+        @stream_with_context
+        def chunks():
+            with indexed_xml_linked_datamatrix(manifest, strict_hash=True) as index:
+                if revision != index.source['revision']:
+                    raise ValueError('XML hierarchy source changed before streaming')
+                yield from index.iter_extraction_json(node_id)
+        response = Response(chunks(), mimetype='application/json')
+        response.headers['Cache-Control'] = 'private, no-store'
+        response.headers['Content-Disposition'] = 'attachment; filename="xml-linked-subtree.json"'
+        response.headers['X-Content-Type-Options'] = 'nosniff'
+        return response
+
     @blueprint.post("/data/collection/<token>/hierarchy/publish")
     def owned_xml_linked_hierarchy_publish(token: str):
         """Explicitly save a verified XML subtree in the standard HDM-09 bundle."""
@@ -2335,12 +2370,13 @@ def create_ui_blueprint(
             from ml_lab.data.xml_linked_datamatrix import (open_verified_xml_linked_datamatrix,
                                                              make_xml_linked_portable)
             from ml_lab.data.hierarchical_publication import publish_hierarchical_portable
-            index = open_verified_xml_linked_datamatrix(manifest)
-            if payload.get("source") != index.source:
-                return jsonify({"error": "Stale XML collection hierarchy source"}), 409
-            bundle = make_xml_linked_portable(index, payload["node_id"])
-            receipt = publish_hierarchical_portable(bundle, project_root=project_root,
-                                                     output_root=derived_output_root)
+            from ml_lab.data.xml_linked_index import indexed_xml_linked_datamatrix
+            with indexed_xml_linked_datamatrix(manifest, strict_hash=True) as index:
+                if payload.get("source") != index.source:
+                    return jsonify({"error": "Stale XML collection hierarchy source"}), 409
+                bundle = make_xml_linked_portable(index, payload["node_id"])
+                receipt = publish_hierarchical_portable(bundle, project_root=project_root,
+                                                         output_root=derived_output_root)
         except (OSError, ValueError, TypeError, KeyError, ImportError, RecursionError) as exc:
             return jsonify({"error": str(exc)}), 400
         receipt["open_url"] = url_for(request.blueprint + ".published_hierarchical_bundle",

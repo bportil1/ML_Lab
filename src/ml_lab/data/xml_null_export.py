@@ -244,3 +244,29 @@ def read_null_aware_collection_frame(path: str | Path):
                 continue
             frame[column] = converted
     return frame
+
+
+def iter_null_aware_collection_rows(path: str | Path, *, manifest: str | Path | None = None):
+    """HDM-11: incrementally decode a verified XML collection table.
+
+    This iterator does not materialize all rows. As with the list reader, the
+    owner must reverify the table before trusting a complete traversal. A
+    consumer must exhaust the generator (or deliberately discard its work),
+    because the final exported row-count check runs at exhaustion.
+    """
+    target = Path(path).expanduser().absolute()
+    record = verify_null_aware_collection_table(target, manifest=manifest)
+    delimiter = '\t' if target.suffix.lower() == '.tsv' else ','
+    count = 0
+    with target.open('r', encoding='utf-8', newline='') as stream:
+        reader = csv.DictReader(stream, delimiter=delimiter)
+        if reader.fieldnames != record['columns']:
+            raise ValueError('XML collection table header changed before streaming')
+        for row in reader:
+            if None in row or any(value is None for value in row.values()):
+                raise ValueError('Invalid XML collection row width')
+            count += 1
+            yield {key: (value if key == COMMENTS else decode_value(value))
+                   for key, value in row.items()}
+    if count != record['row_count']:
+        raise ValueError('XML collection row count differs from the recorded export')
