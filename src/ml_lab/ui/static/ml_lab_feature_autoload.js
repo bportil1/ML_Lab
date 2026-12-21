@@ -10,6 +10,7 @@
     pending = true;
     status.textContent = 'Loading the active dataset profile…';
     holder.setAttribute('aria-busy', 'true');
+    const finishFeedback = window.MLLabFeedback?.begin(holder, 'Loading active profile…');
     try {
       const response = await fetch(holder.dataset.url, {
         credentials: 'same-origin', cache: 'no-store', headers: {Accept: 'text/html'}
@@ -40,6 +41,7 @@
       holder.appendChild(retry);
     } finally {
       pending = false;
+      finishFeedback?.();
       holder.removeAttribute('aria-busy');
     }
   }

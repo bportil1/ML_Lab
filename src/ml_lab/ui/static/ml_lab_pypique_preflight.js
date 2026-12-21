@@ -161,8 +161,16 @@
       }
     }
   }
-  refresh();
-  document.addEventListener('mlwb:xml-view',refresh);
-  window.addEventListener('pageshow',refresh);
-  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')refresh();});
+  const disclosure = panel.closest('.mlwb-preflight-disclosure');
+  let loaded = false;
+  const refreshIfOpen = () => {
+    if (!disclosure || disclosure.open) { loaded = true; refresh(); }
+  };
+  if (disclosure) disclosure.addEventListener('toggle', () => {
+    if (disclosure.open && !loaded) refreshIfOpen();
+  });
+  else refreshIfOpen();
+  document.addEventListener('mlwb:xml-view', () => { loaded = false; if (disclosure?.open) refreshIfOpen(); });
+  window.addEventListener('pageshow', event => { if (event.persisted) refreshIfOpen(); });
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible' && loaded) refreshIfOpen();});
 })();

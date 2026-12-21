@@ -266,6 +266,8 @@
   async function open() {
     if (busy) return;
     busy = true;
+    const finishFeedback = window.MLLabFeedback?.begin(root, 'Verifying source and loading graph…');
+    let feedbackError;
     button.disabled = true;
     reset();
     say('Verifying selected source and loading shared graph…');
@@ -323,8 +325,10 @@
       initialFocus = null;
     } catch (error) {
       reset();
-      say(`Graph preview unavailable: ${error.message}`);
+      feedbackError = `Graph preview unavailable: ${error.message}`;
+      say(feedbackError);
     } finally {
+      finishFeedback?.(feedbackError);
       busy = false;
       button.disabled = false;
     }

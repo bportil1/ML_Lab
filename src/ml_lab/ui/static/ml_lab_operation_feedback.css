@@ -1,0 +1,14 @@
+.mlwb-operation-status {
+  display: flex; align-items: center; gap: .6rem; padding: .55rem .75rem;
+  margin: .5rem 0; border: 1px solid var(--pah-border, #8a9aaa); border-radius: .4rem;
+}
+.mlwb-operation-status[hidden] { display: none; }
+.mlwb-operation-status[data-state="error"] { border-color: #c65d45; }
+.mlwb-operation-spinner {
+  width: 1rem; height: 1rem; flex: 0 0 1rem; border: 2px solid currentColor;
+  border-right-color: transparent; border-radius: 50%; animation: mlwb-spin .8s linear infinite;
+}
+.mlwb-operation-status[data-state="error"] .mlwb-operation-spinner { display: none; }
+.mlwb-operation-busy { opacity: .6; cursor: progress; }
+@keyframes mlwb-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .mlwb-operation-spinner { animation: none; } }
