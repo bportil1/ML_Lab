@@ -290,6 +290,7 @@
         }
         throw error;
       }
+      button.hidden = true;
       snapshot = payload;
       graphModule = module;
       surface.hidden = false;
@@ -325,6 +326,7 @@
       initialFocus = null;
     } catch (error) {
       reset();
+      button.hidden = false;
       feedbackError = `Graph preview unavailable: ${error.message}`;
       say(feedbackError);
     } finally {

@@ -29,7 +29,7 @@ def logical_summary(root, context):
     if not (manifest.exists() or manifest.is_symlink() or selected.get('collection_manifest')):
         from .header_hierarchy import detect_header_policy
         try:
-            if detect_header_policy(selected.get('column_names', ())) == 'absolute_slash':
+            if detect_header_policy(selected.get('column_names', ())) in ('absolute_slash', 'paths:/'):
                 result['structural_status'] = 'header_encoded_hierarchy'
         except StructuredContractError as exc:
             result.update(structural_status='ambiguous_headers', error=str(exc))

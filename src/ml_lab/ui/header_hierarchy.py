@@ -1,6 +1,6 @@
 """Header-declared topology, not recovered XML occurrence topology.
 
-Absolute slash paths are detected automatically; other separators are opt-in.
+Slash paths are detected automatically; other separators are opt-in.
 Exact source headers are observation identifiers even when labels are shortened.
 """
 from __future__ import annotations
@@ -39,11 +39,17 @@ def split_header(name: str, separator: str) -> tuple[str, ...]:
 
 
 def detect_header_policy(headers):
-    """Only absolute slash paths provide strong automatic evidence."""
+    """Recognize slash-delimited headers, including relative paths."""
+    headers = tuple(headers)
     absolute = [name for name in headers if name.startswith('/')]
     # Parse all absolute headers, not only the first multilevel one.
     parsed = [split_header(name, '/') for name in absolute]
-    return 'absolute_slash' if any(len(parts) > 1 for parts in parsed) else 'flat'
+    if any(len(parts) > 1 for parts in parsed):
+        return 'absolute_slash'
+    if not absolute and any('/' in name for name in headers):
+        if any(len(split_header(name, '/')) > 1 for name in headers):
+            return 'paths:/'
+    return 'flat'
 
 
 def header_topology(headers, *, table_name, policy):

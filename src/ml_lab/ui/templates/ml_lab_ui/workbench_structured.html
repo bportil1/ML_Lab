@@ -48,6 +48,7 @@
 <p class="tiny muted">A complete population can record zero children; unknown coverage does not establish zero. Use Linked population information below the matrix for explicitly linked ancestor/descendant estimates.</p></details>
 </section>
 {% endif %}
+<details {% if not source %}open{% endif %}><summary>Choose another structured source</summary>
 <section class="panel" data-mlwb-fold="workbench_structured.panel.3" {% if source and hierarchy_workbench and not error and not discovered %}data-mlwb-folded{% endif %}><h2>Open a local structured source</h2>
 <p class="tiny muted">Choose a project file. ML_Lab detects its format and prefers a verified XML collection hierarchy over header interpretation. Absolute slash paths in CSV/TSV headers become a hierarchy; ordinary headers remain flat. Open the advanced settings only if the detected interpretation needs correction. Related CSV/TSV tables can be opened through an explicit related-table JSON descriptor (see WCS-11 documentation).</p>
 <form method="post" class="mlwb-structured-form">{% if source and active_context %}<input type="hidden" name="view_revision" value="{{ source.sha256 }}"><input type="hidden" name="view_generation" value="{{ active_context.generation }}"><input type="hidden" name="view_binding" value="{{ view_binding }}">{% endif %}
@@ -78,44 +79,15 @@
 {% elif request.form.get('action') == 'browse' or request.args.get('browse') == '1' %}<p class="tiny muted">No supported project files were found. Enter a project file path above.</p>{% endif %}
 {% if source %}<div class="mlwb-structured-summary"><div><strong>{{ source.nodes }}</strong><small>Nodes</small></div><div><strong>{{ source.edges }}</strong><small>Edges</small></div><div><strong>{{ source.rows }}</strong><small>Aligned observations</small></div><div><strong>{{ source.topology }}</strong><small>Topology</small></div></div><p class="tiny muted">{{ source.path }} · {{ source.detected_adapter }} (requested {{ source.kind }}) · SHA-256 {{ source.sha256[:20] }}… · {{ source.capabilities | join(', ') }}</p><p class="tiny muted">Observation variables: {{ source.variables | join(', ') if source.variables else 'none (graph nodes do not imply statistical samples)' }}</p>{% if source.topology_policy == 'header_encoded_hierarchy' %}<details data-mlwb-disclosure="wcs08.header-preview"><summary>Detected header hierarchy and exact column bindings ({{ source.header_policy }})</summary><p>Grouping prefixes are structural nodes; only the listed original columns carry observations. Reopen with an alternative separator or Flat CSV / TSV to correct interpretation.</p><div class="table-wrap"><table class="interactive-table" data-page-size="25"><thead><tr><th>Structural path (segments)</th><th>Exact observed column</th></tr></thead><tbody>{% for binding in source.header_preview %}<tr><td>{{ binding.path | join(' › ') }}</td><td>{{ binding.column }}</td></tr>{% endfor %}</tbody></table></div></details>{% endif %}{% if source.losses %}<p><strong>Adapter loss:</strong> {{ source.losses | join('; ') }}</p>{% endif %}{% if source.warnings %}<p><strong>Adapter warnings:</strong> {{ source.warnings | join('; ') }}</p>{% endif %}{% endif %}
 </section>
+</details>
 {% if error %}<section class="panel" role="alert"><h2>Action unavailable</h2><p>{{ error }}</p><p class="tiny muted">No silent fallback or automatic dataset modification occurred.</p><div class="button-row"><a class="button secondary" href="{{ url_for(request.blueprint + '.workbench_structured', section=section) }}">Reopen current structured selection</a><a class="button secondary" href="{{ url_for(request.blueprint + '.workbench_structured', section=section, use_active='1') }}">Use active dataset</a></div></section>{% endif %}
 {% if source %}
 <div data-mlwb-structured-controls>
 <script type="application/json" data-wcs15-variables>{{ source.variables | tojson }}</script>
 {% if hierarchy_workbench %}
-<section class="panel mlwb-information-network" id="mlwb-network" data-mlwb-information-network
-         data-network-url="{{ url_for(request.blueprint + '.workbench_structured_network', source_revision='sha256:' + source.sha256, generation=active_context.generation, view_binding=view_binding) }}"
-         data-revision="sha256:{{ selection.sha256 }}"
-         data-shared-matrix-url="{{ url_for(request.blueprint + '.pah_shared_asset', asset='readonly_matrix.mjs', v=shared_matrix_revision|default('')) }}"
-         {% if shared_graph_available %}data-shared-graph-url="{{ url_for(request.blueprint + '.pah_shared_asset', asset='interactive_graph_view.mjs', v=shared_graph_revision) }}"{% endif %} data-mlwb-fold="suc04.information-matrix">
-  <h2>Information matrix</h2>
-  <p><strong>Source:</strong> {{ source.path }} · {{ source.topology }} · {{ source.rows }} aligned observations{% if source.population_id %} · Population: {{ source.population_id }}{% endif %}</p>
-  <div class="button-row"><a class="button secondary" href="#mlwb-source-structure">Source hierarchy and graph</a><a class="button secondary" href="#mlwb-advanced-statistics">Advanced scientific controls</a></div>
-  <p class="tiny muted">Whole-network analysis computes all requested empirical MI or CMI pairs in the selected observation population. Joint information is estimated separately, not reconstructed from pairwise MI. The optional association graph is not source topology, learned probabilities, or causation.</p>
-  <div class="mlwb-network-options">
-    <label>Variables (none selected = all eligible observed columns, excluding conditioning columns)
-      <select data-network-variables data-wcs15-picker multiple size="5">{% for name in source.variables %}<option value="{{ name }}" title="{{ name }}">{{ name }}</option>{% endfor %}</select></label>
-    <label>Conditioning columns Z (optional; excluded from matrix axes)
-      <select data-network-conditioning data-wcs15-picker multiple size="5">{% for name in source.variables %}<option value="{{ name }}" title="{{ name }}">{{ name }}</option>{% endfor %}</select></label>
-    <label>Explicit numeric discretization JSON (typed numeric fields only)
-      <textarea data-network-bins rows="2" spellcheck="false">{}</textarea></label>
-    <div class="mlwb-network-compact">
-      <label>Missingness <select data-network-missing><option value="complete_case">Pairwise complete case</option><option value="as_category">Missing as distinct category</option><option value="error">Reject missing cells</option></select></label>
-      <label>Minimum paired rows <input data-network-min-samples type="number" min="2" value="5"></label>
-      <label>Minimum conditioning-stratum rows <input data-network-min-stratum type="number" min="2" value="2"></label>
-    </div>
-    <label><input type="checkbox" data-network-publish> Save this analysis to Internal Artifacts when computing</label>
-    <div data-network-publication role="status" aria-live="polite"></div>
-    <div class="button-row"><button type="button" class="button" data-network-action="compute"{% if not source.rows or not source.variables %} disabled{% endif %}>Compute information matrix</button>
-      <button type="button" class="button secondary" data-network-action="export" disabled>Export complete report JSON</button></div>
-    <p role="status" aria-live="polite" data-network-status>{% if not source.rows or not source.variables %}Information matrix unavailable for this population: no aligned observed variables. Inspect source topology or select an observed population.{% else %}No information analysis has run. Requires aligned observation rows; source-only topology remains available in the source hierarchy panel.{% endif %}</p>
-  </div>
-  {% include "ml_lab_ui/_information_network_results.html" %}
-</section>
-{% include "ml_lab_ui/_cross_population.html" %}
 <section class="panel" id="mlwb-source-structure" data-mlwb-fold="workbench_structured.panel.4"><h2>{% if source.topology_policy == 'header_encoded_hierarchy' %}Header-encoded hierarchy{% else %}Original structure{% endif %} — hierarchy and graph</h2>
-<p class="tiny muted">Open this alternative source-structure view to navigate the complete hierarchy and inspect structural levels, declared bindings and population context. Edges show source relationships, not MI/CMI or inferred probabilistic dependence. Opening the graph does not compute statistical estimates.</p>
-<div class="button-row"><a class="button secondary" href="#mlwb-network">Information matrix</a><a class="button secondary" href="#mlwb-advanced-statistics">Advanced scientific controls</a></div>
+<p class="tiny muted">Navigate the source hierarchy and select a node to inspect its source context. Edges show source relationships, not MI/CMI or inferred probabilistic dependence. Opening the graph does not compute statistical estimates.</p>
+
 {% if shared_graph_available %}
 <div class="mlwb-shared-graph" data-mlwb-shared-graph id="mlwb-hia-graph" data-graph-focus-node="{{ focus_node or '' }}"
      data-graph-payload-url="{{ url_for(request.blueprint + '.workbench_structured_graph', source_revision='sha256:' + source.sha256, generation=active_context.generation, view_binding=view_binding) }}"
@@ -131,7 +103,7 @@
      data-hia-network-url="{{ url_for(request.blueprint + '.workbench_structured_hierarchy_network_accounting', source_revision='sha256:' + source.sha256, generation=active_context.generation, view_binding=view_binding) }}"
      data-graph-module-url="{{ url_for(request.blueprint + '.pah_shared_asset', asset='interactive_graph_view.mjs', v=shared_graph_revision) }}">
   <p class="tiny muted">{{ source.path }} · {{ source.topology }} · {{ source.nodes }} original nodes · {{ source.edges }} original edges{% if source.population_id %} · population {{ source.population_id }}{% endif %}</p>
-  <div class="button-row"><button type="button" class="button" data-graph-action="open">Open / reload source graph</button>
+  <div class="button-row"><button type="button" class="button secondary" data-graph-action="open" hidden>Retry graph</button>
   <span data-graph-status role="status" aria-live="polite">No graph loaded. Opening does not run statistical analysis.</span></div>
   <div class="button-row" data-graph-controls hidden>
     <button type="button" class="button secondary" data-graph-action="fit">Fit</button>
@@ -172,6 +144,7 @@
       <button type="button" class="button secondary" data-graph-action="next-records">Next records</button></div>
     </section>
   </div>
+  <div hidden data-legacy-scientific-panels>
   <section class="mlwb-hia-atomic mlwb-hia-context" data-hia-context hidden aria-label="Contextual scientific inspector" data-mlwb-fold="workbench_structured.panel.contextual_hia">
     <h3>Contextual scientific inspector</h3>
     <p data-hia-context-selection class="tiny muted">Select an original source node.</p>
@@ -521,11 +494,48 @@
     </div>
     <div class="button-row"><button class="button secondary" type="button" data-su10-action="export" disabled>Export explicit sandbox report (JSON)</button></div>
   </section>
+  </div>
 </div>
 {% else %}<p class="muted">Shared graph preview requires PAH_Shared with SU-02 installed (0.4.x). Existing structure reports and tools remain available.</p>{% endif %}
 </section>
+<section class="panel" aria-label="Network uncertainty results">
+<section class="panel mlwb-information-network" id="mlwb-network" data-mlwb-information-network
+         data-network-url="{{ url_for(request.blueprint + '.workbench_structured_network', source_revision='sha256:' + source.sha256, generation=active_context.generation, view_binding=view_binding) }}"
+         data-revision="sha256:{{ selection.sha256 }}"
+         data-shared-matrix-url="{{ url_for(request.blueprint + '.pah_shared_asset', asset='readonly_matrix.mjs', v=shared_matrix_revision|default('')) }}"
+         {% if shared_graph_available %}data-shared-graph-url="{{ url_for(request.blueprint + '.pah_shared_asset', asset='interactive_graph_view.mjs', v=shared_graph_revision) }}"{% endif %} data-mlwb-fold="suc04.information-matrix">
+  <h2>Network uncertainty</h2>
+  <p><strong>Source:</strong> {{ source.path }} · {{ source.topology }} · {{ source.rows }} aligned observations{% if source.population_id %} · Population: {{ source.population_id }}{% endif %}</p>
+  <div class="button-row"><a class="button secondary" href="#mlwb-source-structure">Source hierarchy and graph</a><a class="button secondary" href="#mlwb-advanced-statistics">Advanced scientific controls</a></div>
+  <p class="tiny muted">Whole-network analysis computes all requested empirical MI or CMI pairs in the selected observation population. Joint information is estimated separately, not reconstructed from pairwise MI. The optional association graph is not source topology, learned probabilities, or causation.</p>
+  <div class="mlwb-network-options">
+    <details><summary>Advanced estimator settings</summary>
+    <label>Variables (none selected = all eligible observed columns, excluding conditioning columns)
+      <select data-network-variables data-wcs15-picker multiple size="5">{% for name in source.variables %}<option value="{{ name }}" title="{{ name }}">{{ name }}</option>{% endfor %}</select></label>
+    <label>Conditioning columns Z (optional; excluded from matrix axes)
+      <select data-network-conditioning data-wcs15-picker multiple size="5">{% for name in source.variables %}<option value="{{ name }}" title="{{ name }}">{{ name }}</option>{% endfor %}</select></label>
+    <label>Explicit numeric discretization JSON (typed numeric fields only)
+      <textarea data-network-bins rows="2" spellcheck="false">{}</textarea></label>
+    <div class="mlwb-network-compact">
+      <label>Missingness <select data-network-missing><option value="complete_case">Pairwise complete case</option><option value="as_category">Missing as distinct category</option><option value="error">Reject missing cells</option></select></label>
+      <label>Minimum paired rows <input data-network-min-samples type="number" min="2" value="5"></label>
+      <label>Minimum conditioning-stratum rows <input data-network-min-stratum type="number" min="2" value="2"></label>
+    </div>
+    </details>
+    <label><input type="checkbox" data-network-publish> Save this analysis to Internal Artifacts when computing</label>
+    <div data-network-publication role="status" aria-live="polite"></div>
+    <div class="button-row"><button type="button" class="button" data-network-action="compute"{% if not source.rows or not source.variables %} disabled{% endif %}>Compute network statistics</button>
+      <button type="button" class="button secondary" data-network-action="export" disabled>Export complete report JSON</button></div>
+    <p role="status" aria-live="polite" data-network-status>{% if not source.rows or not source.variables %}Information matrix unavailable for this population: no aligned observed variables. Inspect source topology or select an observed population.{% else %}No information analysis has run. Requires aligned observation rows; source-only topology remains available in the source hierarchy panel.{% endif %}</p>
+  </div>
+  {% include "ml_lab_ui/_information_network_results.html" %}
+</section>
+{% include "ml_lab_ui/_cross_population.html" %}
+</section>
+<details class="panel"><summary>Advanced scientific controls</summary>
 <section class="panel" id="mlwb-advanced-statistics" data-mlwb-fold="wcs16.advanced-statistics" {% if section == 'data' and not report and not error %}data-mlwb-folded{% endif %}><h2>Advanced scientific controls</h2><p>Use these explicit population-wide estimators for scopes, numeric statistics, nested variance and conditional information not covered by the selected-node shortcuts. These reports are distinct from the information matrix.</p><h3>Descriptive structure and observations</h3><form method="post" class="mlwb-structured-form">{% if source and active_context %}<input type="hidden" name="view_revision" value="{{ source.sha256 }}"><input type="hidden" name="view_generation" value="{{ active_context.generation }}"><input type="hidden" name="view_binding" value="{{ view_binding }}">{% endif %}<input type="hidden" name="section" value="profiling"><label>Aligned variables{{ variable_picker('variables', true, false) }}</label><label>Numeric variables (must be included above){{ variable_picker('numeric', true, false) }}</label><div class="button-row"><button class="button secondary" name="action" value="structure">Topology statistics</button><button class="button" name="action" value="observations">Missingness and numeric statistics</button></div></form><form method="post" class="mlwb-structured-form">{% if source and active_context %}<input type="hidden" name="view_revision" value="{{ source.sha256 }}"><input type="hidden" name="view_generation" value="{{ active_context.generation }}"><input type="hidden" name="view_binding" value="{{ view_binding }}">{% endif %}<input type="hidden" name="section" value="profiling"><h3>Explicit nested-group variance</h3><label>Numeric value variable{{ variable_picker('value', false, true) }}</label><label>Nested grouping levels, outermost first{{ variable_picker('groups', true, true, none, true) }}</label><button class="button secondary" name="action" value="variance">Decompose descriptive variance</button></form>
 <h3>Explicit empirical information estimates</h3><p class="tiny muted">Aligned observation rows, not nodes, are the sample units. Finite-sample plug-in estimates are descriptive; source edges are not dependencies. Floating-point variables require explicit binning.</p><form method="post" class="mlwb-structured-form">{% if source and active_context %}<input type="hidden" name="view_revision" value="{{ source.sha256 }}"><input type="hidden" name="view_generation" value="{{ active_context.generation }}"><input type="hidden" name="view_binding" value="{{ view_binding }}">{% endif %}<input type="hidden" name="section" value="profiling"><input type="hidden" name="action" value="information"><label>Information measure<select name="measure">{% for id, title in [('entropy','H(X)'),('conditional_entropy','H(X | Z)'),('mutual_information','I(X; Y)'),('conditional_mutual_information','I(X; Y | Z)')] %}<option value="{{ id }}" {% if id == values.get('measure','mutual_information') %}selected{% endif %}>{{ title }}</option>{% endfor %}</select></label><div class="mlwb-structured-grid"><label>X{{ variable_picker('x', false, true) }}</label><label>Y, for MI and CMI{{ variable_picker('y', false, false) }}</label><label>Conditioning variables Z{{ variable_picker('given', true, false) }}</label></div><label>Explicit numeric bins (JSON mapping; optional)<textarea rows="2" name="bins" spellcheck="false">{{ values.get('bins','{}') }}</textarea></label><div class="mlwb-structured-grid"><label>Missingness<select name="missing"><option value="complete_case">Complete case</option><option value="as_category">Distinct missing categories</option><option value="error">Error on missing</option></select></label><label>Minimum rows<input type="number" name="min_samples" min="2" value="{{ values.get('min_samples','2') }}"></label><label>Minimum conditioning support<input type="number" name="min_stratum" min="1" value="{{ values.get('min_stratum','2') }}"></label></div><div class="button-row"><button class="button">Compute estimate</button><button class="button secondary" name="download" value="report">Export JSON</button></div></form></section>
+</details>
 {% elif section == 'representation' %}
 <section class="panel" data-mlwb-fold="workbench_structured.panel.19"><h2>Representation transformations</h2><p>Full, partial, and flattened structure; no feature projection occurs unless explicitly requested. Hierarchical reductions reject DAGs and cycles when their topology is incompatible.</p><form method="post" class="mlwb-structured-form">{% if source and active_context %}<input type="hidden" name="view_revision" value="{{ source.sha256 }}"><input type="hidden" name="view_generation" value="{{ active_context.generation }}"><input type="hidden" name="view_binding" value="{{ view_binding }}">{% endif %}<input type="hidden" name="section" value="representation"><input type="hidden" name="action" value="transform"><label>Transformation<select name="mode">{% for id, title in [('full','Full'),('depth','Maximum depth'),('aggregate','Aggregate deeper structure'),('subtree','Selected subtree'),('flat','Flat nodes without edges')] %}<option value="{{ id }}" {% if id == values.get('mode','full') %}selected{% endif %}>{{ title }}</option>{% endfor %}</select></label><div class="mlwb-structured-grid"><label>Maximum depth<input name="depth" type="number" min="0" value="{{ values.get('depth','1') }}"></label><label>Subtree roots{{ variable_picker('roots', true, false, selector_nodes | default([])) }}</label></div><label>Retained observation variables (optional){{ variable_picker('projection', true, false) }}</label><div class="button-row"><button class="button">Preview transformation and loss</button><button class="button secondary" name="download" value="artifact">Export transformed JSON</button></div></form></section>
 {% elif section == 'comparison' %}
