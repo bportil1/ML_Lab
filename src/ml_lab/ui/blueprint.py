@@ -292,12 +292,14 @@ def create_ui_blueprint(
             request.max_form_memory_size = sys.maxsize
             request.max_form_parts = sys.maxsize
 
-    jobs = ProfileJobManager(output_root=profile_output_root)
+    from .job_observation import JobObservations
+    observations = JobObservations()
+    jobs = ProfileJobManager(output_root=profile_output_root, observations=observations)
     token_secret = secrets.token_bytes(32)
     # The selected project is explicit when hosted by PAH. Standalone defaults
     # to the process working directory, matching ExperimentStore's headless API.
     project_root = Path(experiment_project_root if experiment_project_root is not None else Path.cwd()).expanduser().resolve()
-    training_jobs = TrainingJobManager(project_root)
+    training_jobs = TrainingJobManager(project_root, observations=observations)
 
     @blueprint.context_processor
     def _scientific_workspace_context():
@@ -313,6 +315,36 @@ def create_ui_blueprint(
             "xml_workflow_instance": hashlib.sha256(token_secret).hexdigest(),
             "workspace_active_tool": active_tool(own_endpoint, request.args.get("family")),
         }
+
+    @blueprint.get("/workbench/jobs")
+    def workbench_jobs():
+        return render_template("ml_lab_ui/workbench_jobs.html", version=__version__)
+
+    @blueprint.get("/api/workbench/jobs")
+    def workbench_jobs_api():
+        from ml_lab.experiments import ExperimentStore
+        from ml_lab.experiments.training import get_configured_run_status
+        rows = observations.snapshots()
+        for row in rows:
+            identifier = row["job_id"]
+            if row["kind"] == "profile":
+                job = jobs.get(identifier) or {}
+                row.update(status=job.get("status", "unknown"), stage=job.get("stage"),
+                           current=job.get("current"), total=job.get("total"), error=job.get("error"),
+                           url=url_for(request.blueprint + ".profile_job", job_id=identifier))
+            else:
+                try:
+                    progress = get_configured_run_status(ExperimentStore(project_root), identifier)
+                    row.update(status=progress["run"]["status"], stage=progress["stage"],
+                               current=progress["step"], total=progress["steps"],
+                               error=progress["run"].get("error"),
+                               url=url_for(request.blueprint + ".experiment_model_run_view", run_id=identifier))
+                except (ValueError, OSError):
+                    row.update(status="unknown", stage="Run status unavailable")
+        response = jsonify({"jobs": rows, "scope": "This ML_Lab instance",
+                            "gpu": "Not measured", "parallelism": "Native worker pools not measured"})
+        response.headers["Cache-Control"] = "no-store"
+        return response
 
     raw_path_roots = list(path_autocomplete_roots) if path_autocomplete_roots is not None else [project_root, Path.cwd(), Path.home()]
     path_roots: list[Path] = []

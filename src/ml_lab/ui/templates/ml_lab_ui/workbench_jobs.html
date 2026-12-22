@@ -1,0 +1,17 @@
+{% extends "ml_lab_ui/base.html" %}
+{% block title %}ML_Lab jobs{% endblock %}
+{% block content %}
+<section class="workspace-head"><div><h1>ML_Lab jobs</h1>
+<p class="lede">Workers launched by this ML_Lab instance. Open a job for its native results and controls.</p></div></section>
+<section class="panel" data-job-view data-url="{{ url_for(request.blueprint + '.workbench_jobs_api') }}">
+  <div class="button-row"><button type="button" class="button secondary" data-job-refresh>Refresh jobs</button>
+    <label><input type="checkbox" data-job-follow checked> Refresh while jobs are running</label></div>
+  <p role="status" data-job-status aria-live="polite">Loading jobs…</p>
+  <div data-job-list></div>
+</section>
+<section class="panel"><h2>Compute measurements</h2>
+<p>Elapsed time is wall time. Worker CPU time is available after completion and covers the Python worker thread and work executed on that thread. Native parallel workers and GPU activity are unmeasured.</p>
+<p>Model progress is reported at recorded stage boundaries. Jobs are retained in this view for the lifetime of the UI process. Saved model runs remain available in the experiment store.</p>
+</section>
+{% endblock %}
+{% block scripts %}<script defer src="{{ url_for(request.blueprint + '.static', filename='ml_lab_job_view.js') }}"></script>{% endblock %}

@@ -42,6 +42,7 @@
     <a class="button mini secondary" href="{{ url_for(request.blueprint + '.data_lab') }}">Change dataset</a>
     {% else %}<span class="mlwb-dataset-status">Dataset context unavailable in legacy UI</span>{% endif %}
 
+    <a class="button mini secondary" href="{{ url_for(request.blueprint + '.workbench_jobs') }}">Jobs</a>
     <a class="button mini secondary" href="{{ url_for(request.blueprint + '.workbench_artifacts') }}">Artifact Workbench</a>
     <span class="mode">local · optional UI</span>
   </header>

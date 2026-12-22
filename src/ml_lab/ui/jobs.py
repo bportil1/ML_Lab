@@ -47,7 +47,8 @@ class ProfileJobManager:
     show visible starting/running/completed/failed state while work is active.
     """
 
-    def __init__(self, *, output_root: str | Path = "analysis/data/profile_runs") -> None:
+    def __init__(self, *, output_root: str | Path = "analysis/data/profile_runs", observations=None) -> None:
+        self.observations = observations
         self.output_root = Path(output_root).expanduser()
         self._jobs: dict[str, dict[str, Any]] = {}
         self._lock = threading.RLock()
@@ -119,6 +120,12 @@ class ProfileJobManager:
         )
 
     def _run_monitored(self, job_id: str) -> None:
+        if self.observations is not None:
+            with self.observations.worker(job_id, "profile"):
+                return self._run_with_monitor(job_id)
+        return self._run_with_monitor(job_id)
+
+    def _run_with_monitor(self, job_id: str) -> None:
         root = self._monitor_roots.get(job_id)
         if root is None:
             return self._run(job_id)
