@@ -1582,6 +1582,14 @@ def create_ui_blueprint(
     @blueprint.route("/data/transform", methods=["GET", "POST"])
     def data_transform():
         source = request.form.get("source", "").strip()
+        if request.method == "GET" and request.args.get("workbench_input") == "1":
+            from ml_lab.artifacts.workbench import transform_input
+            try:
+                context = blueprint.ml_lab_workbench_reader()
+                source = str(transform_input(project_root, context["instance_id"]))
+            except (OSError, ValueError) as exc:
+                from flask import abort
+                abort(409, description=str(exc))
         source_token = request.args.get("source_token", "")
         if request.method == "GET" and source_token:
             source = str(verify_path(source_token))
@@ -1628,7 +1636,7 @@ def create_ui_blueprint(
             except (PayloadError, OSError, UnicodeError, ValueError, TypeError, KeyError, FileExistsError, json.JSONDecodeError) as exc:
                 error = f"{type(exc).__name__}: {exc}"
 
-        if source and (request.method == "POST" or source_token):
+        if source and (request.method == "POST" or source_token or request.args.get("workbench_input") == "1"):
             try:
                 column_catalog = _transform_column_catalog(source)
             except (OSError, UnicodeError, ValueError, TypeError, KeyError) as exc:

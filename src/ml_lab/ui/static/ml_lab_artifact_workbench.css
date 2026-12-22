@@ -1,0 +1,9 @@
+.mlwb-awb { position: fixed; right: 0; bottom: 0; z-index: 20; max-height: 88vh;
+  background: var(--pah-surface, #f4f7fa); color: var(--pah-text, #202c3a);
+  border: 1px solid #8595a5; border-radius: .5rem 0 0 0; box-shadow: 0 2px 12px #0002; }
+.mlwb-awb summary { padding: .65rem 1rem; cursor: pointer; font-weight: 600; }
+.mlwb-awb-content { width: min(24rem, 90vw); max-height: 78vh; overflow: auto; padding: .75rem; }
+.mlwb-awb-content code, .mlwb-awb-content small { overflow-wrap: anywhere; }
+.mlwb-awb-content h2 { font-size: 1rem; margin-top: 1rem; }
+.mlwb-awb-content button { cursor: pointer; margin: .2rem; }
+.mlwb-awb-checkpoint { padding: .4rem; border-bottom: 1px solid #8595a5; }

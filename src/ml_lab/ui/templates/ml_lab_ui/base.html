@@ -17,6 +17,8 @@
   <script defer src="{{ url_for(request.blueprint + '.static', filename='ml_lab_file_browser.js') }}"></script>
   <link rel="stylesheet" href="{{ url_for(request.blueprint + '.static', filename='ml_lab_operation_feedback.css') }}">
   <script defer src="{{ url_for(request.blueprint + '.static', filename='ml_lab_operation_feedback.js') }}"></script>
+  <link rel="stylesheet" href="{{ url_for(request.blueprint + '.static', filename='ml_lab_artifact_workbench.css') }}">
+  <script defer src="{{ url_for(request.blueprint + '.static', filename='ml_lab_artifact_workbench.js') }}"></script>
   <script defer src="{{ url_for(request.blueprint + '.static', filename='ml_lab_workbench_context.js') }}"></script>
   {% if xml_workflow_instance is defined %}
   <script defer src="{{ url_for(request.blueprint + '.static', filename='ml_lab_xml_workflow.js') }}"></script>
@@ -148,6 +150,7 @@
       {% block content %}{% endblock %}
     </main>
   </div>
+  {% include "ml_lab_ui/_artifact_workbench.html" %}
   {% block scripts %}{% endblock %}
 </body>
 </html>

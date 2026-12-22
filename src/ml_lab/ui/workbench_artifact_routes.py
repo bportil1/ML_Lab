@@ -1,13 +1,36 @@
 """IAW-07: project-bound, read-only internal publication browser."""
 from pathlib import Path
 
-from flask import Blueprint, render_template, request, make_response, jsonify
+from flask import Blueprint, render_template, request, make_response, jsonify, url_for
 
 from ml_lab.artifacts import (inspect_artifact_lifecycle, resolve_internal_artifact,
                               resolve_xml_collection_hia_bridge)
 
 
 def install_artifact_routes(blueprint: Blueprint, *, project_root: Path) -> None:
+    @blueprint.route('/api/workbench/file-context', methods=['GET', 'POST'])
+    def workbench_file_context():
+        from ml_lab.artifacts.workbench import state, update
+        try:
+            context = blueprint.ml_lab_workbench_reader()
+            if request.method == 'POST':
+                payload = request.get_json(silent=True)
+                if not isinstance(payload, dict):
+                    raise ValueError('Expected a JSON action.')
+                result = update(project_root, context['instance_id'], payload.get('action'),
+                                path=payload.get('path'), checkpoint_id=payload.get('checkpoint_id'),
+                                label=payload.get('label'))
+            else:
+                result = state(project_root, context['instance_id'])
+            result['root'] = str(project_root)
+            result['active_path'] = (context.get('active_dataset') or {}).get('path')
+            result['transform_url'] = url_for(request.blueprint + '.data_transform', workbench_input='1')
+            response = jsonify(result)
+            response.headers['Cache-Control'] = 'no-store'
+            return response
+        except (ValueError, OSError, TypeError) as exc:
+            return jsonify({'error': str(exc)}), 400
+
     @blueprint.get('/workbench/artifacts')
     def workbench_artifacts():
         report = selected = structure = analysis = lifecycle = saved_network = None
