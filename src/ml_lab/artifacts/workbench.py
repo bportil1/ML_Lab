@@ -94,7 +94,9 @@ def update(project_root, instance_id, action, *, path=None, checkpoint_id=None, 
                     WHERE instance_id=?""", (relative, digest, selected.get("selected_checkpoint"), instance_id))
         else:
             # Content-addressed storage. Publish only a fully copied, verified file.
-            directory = _project_file(root, "artifacts/ml_lab_workbench/checkpoints")
+            # Validate the directory components using a file member path.
+            # _project_file requires an existing leaf to be a regular file.
+            directory = _project_file(root, "artifacts/ml_lab_workbench/checkpoints/.directory-check").parent
             directory.mkdir(parents=True, exist_ok=True)
             destination = _project_file(root, "artifacts/ml_lab_workbench/checkpoints/" + digest + source.suffix.lower())
             fd, temp = tempfile.mkstemp(dir=directory)
