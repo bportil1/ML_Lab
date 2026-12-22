@@ -16,6 +16,53 @@
   let workbench = null, displayedView = null, matrix = null, matrixModule = null;
   let selectedEvidence = null;
   const evidenceKey = (kind,id) => JSON.stringify([kind,id]);
+  const sourceGraph = document.querySelector('[data-mlwb-shared-graph]');
+  let sourcePayload = null;
+  let sourceBindings = new Map();
+  function sendSourceOverlay() {
+    if (!sourceGraph || !sourcePayload) return;
+    const nodes = {};
+    if (result && result.source_revision === sourceRevision) {
+      const byVariable = new Map(result.report.nodes.map(node => [node.variable_id, node]));
+      for (const [nodeId, variable] of sourceBindings) {
+        const observed = byVariable.get(variable);
+        const overlay = observed && result.view.overlays.nodes[observed.id];
+        if (overlay) nodes[nodeId] = overlay;
+      }
+    }
+    sourceGraph.dispatchEvent(new CustomEvent('mlwb:network-source-overlay', {
+      detail: {source_revision: sourceRevision, nodes}
+    }));
+    const summary = document.querySelector('[data-source-network-status]');
+    if (summary) summary.textContent = result
+      ? `Network entropy shown on ${Object.keys(nodes).length} explicitly bound source nodes.`
+      : 'Compute network statistics to overlay verified source bindings.';
+  }
+  sourceGraph?.addEventListener('mlwb:source-open', event => {
+    sourcePayload = event.detail?.payload;
+    sourceBindings = new Map();
+    const grouped = new Map();
+    for (const binding of sourcePayload?.binding_contract?.verified_mappings || []) {
+      if (!grouped.has(binding.node_id)) grouped.set(binding.node_id, new Set());
+      grouped.get(binding.node_id).add(binding.variable_id);
+    }
+    for (const [id, variables] of grouped) {
+      if (variables.size === 1) sourceBindings.set(id, [...variables][0]);
+    }
+    sendSourceOverlay();
+  });
+  sourceGraph?.addEventListener('mlwb:source-reset', () => {
+    sourcePayload = null; sourceBindings.clear();
+  });
+  sourceGraph?.addEventListener('mlwb:graph-select', event => {
+    if (!result || event.detail?.kind !== 'node' || event.detail.source_revision !== sourceRevision) return;
+    const variable = sourceBindings.get(event.detail.id);
+    const node = result.report.nodes.find(item => item.variable_id === variable);
+    const detail = document.querySelector('[data-source-network-status]');
+    if (detail) detail.textContent = node
+      ? `${variable} · H(X) = ${node.entropy_bits ?? 'unavailable'} bits · support ${node.support}`
+      : 'No verified observed-variable measurement for this source node.';
+  });
   function selectionStatus(text) { if (el('selection-status')) el('selection-status').textContent = text; }
   function clearSelection() {
     selectedEvidence = null; matrix?.clear(); selectionStatus('');
@@ -59,7 +106,7 @@
     selectedEvidence = null; selectionStatus('');
     el('inspector').textContent = 'Select a graph node, link or matrix cell.';
     pairLookup.clear(); nodeLookup.clear();
-    result = null; action('export').disabled = true;
+    result = null; sendSourceOverlay(); action('export').disabled = true;
     el('publication')?.replaceChildren();
   }
   function pretty(value) { return JSON.stringify(value, null, 2); }
@@ -211,16 +258,9 @@
       support:data.report.support,
       limitations:data.report.limitations, source_digest:data.report.source_digest});
     action('export').disabled = false;
-    try {
-      if (!matrixModule) matrixModule = await import(panel.dataset.sharedMatrixUrl);
-      if (token !== epoch) return;
-      renderMatrix();
-      status('Information matrix ready. Every attempted pair is preserved.');
-    } catch (error) {
-      if (token !== epoch) return;
-      status(`Shared read-only matrix unavailable: ${error.message}. The complete report is available for export; update PAH_Shared locally.`);
-    }
-    if (!association || association.open) await openAssociation();
+    sendSourceOverlay();
+    status('Network statistics ready. Verified source nodes show entropy on the source graph. Complete pairwise evidence is available in the report export.');
+
   }
   // The matrix is the default analysis view. Mount the optional association
   // graph only when its disclosure is opened in the current view.

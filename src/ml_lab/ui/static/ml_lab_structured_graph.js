@@ -335,6 +335,20 @@
       button.disabled = false;
     }
   }
+  // Only owner-verified column bindings may attach empirical measurements
+  // to source nodes. Preserve the source topology and original identities.
+  root.addEventListener('mlwb:network-source-overlay', event => {
+    const data = event.detail;
+    if (!viewer || !snapshot || !graphModule || data?.source_revision !== snapshot.view.source_revision) return;
+    const overlays = {...snapshot.view.overlays, nodes: data.nodes || {}};
+    const view = {...snapshot.view, overlays};
+    try {
+      graphModule.validateInteractiveGraphView(view);
+      viewer.update(view, {preserveSelection:true});
+    } catch (error) {
+      say(`Network overlay unavailable: ${error.message}`);
+    }
+  });
   root.addEventListener('mlwb:sandbox-overlay', event => {
     const data = event.detail;
     if (!viewer || !snapshot || !graphModule ||
