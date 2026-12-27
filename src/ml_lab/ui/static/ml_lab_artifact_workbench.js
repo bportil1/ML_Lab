@@ -54,7 +54,23 @@
       const heading = document.createElement('strong');
       heading.textContent = checkpoint.label;
       const detail = document.createElement('small');
-      detail.textContent = 'Saved file checkpoint · ' + checkpoint.path +
+      let description = 'Saved file checkpoint';
+      if (checkpoint.operation_kind === 'tabular_transform') {
+        try {
+          const record = JSON.parse(checkpoint.operation_json || '{}');
+          const names = (record.operations || []).map(operation => operation.type).filter(Boolean);
+          description = 'Applied ' + (names.length ? names.join(' → ') : 'tabular transformation');
+          if (record.summary && Number.isFinite(record.summary.rows_before) &&
+              Number.isFinite(record.summary.rows_after)) {
+            description += ' · ' + record.summary.rows_before + ' → ' +
+              record.summary.rows_after + ' rows';
+          }
+          if (record.manifest_path) description += ' · Manifest: ' + record.manifest_path;
+        } catch (_) {
+          description = 'Tabular transformation recorded';
+        }
+      }
+      detail.textContent = description + ' · Output: ' + checkpoint.path +
         (checkpoint.created_at ? ' · ' + checkpoint.created_at : '');
       item.append(heading, detail);
       history.append(item);

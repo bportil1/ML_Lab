@@ -1,11 +1,14 @@
 """Project-local file checkpoints and explicit operation bindings for ML_Lab.
 
-Selection is a reference. Checkpoints are immutable copies with digest checks.
-Neither selection nor checkpoint creation changes the active dataset.
+Selection is a reference. User-created checkpoints are immutable copies with
+digest checks. Transform outputs are digest-bound operation references, so
+their content is revalidated whenever a checkpoint is selected. Neither
+selection nor history recording changes the active dataset or operation input.
 """
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 from pathlib import Path
 import shutil
@@ -20,10 +23,22 @@ def _initialize(store):
     with store._connection(write=True) as db:
         db.execute("""CREATE TABLE IF NOT EXISTS mlwb_checkpoints (
             id TEXT PRIMARY KEY, parent_id TEXT, path TEXT NOT NULL,
-            sha256 TEXT NOT NULL, label TEXT NOT NULL, created_at TEXT NOT NULL)""")
+            sha256 TEXT NOT NULL, label TEXT NOT NULL, created_at TEXT NOT NULL,
+            operation_kind TEXT NOT NULL DEFAULT 'checkpoint', operation_json TEXT,
+            input_path TEXT, input_sha TEXT)""")
         db.execute("""CREATE TABLE IF NOT EXISTS mlwb_file_context (
             instance_id TEXT PRIMARY KEY, selected_path TEXT, selected_sha TEXT,
             selected_checkpoint TEXT, input_path TEXT, input_sha TEXT, input_checkpoint TEXT)""")
+        columns = {row["name"] for row in db.execute("PRAGMA table_info(mlwb_checkpoints)")}
+        additions = {
+            "operation_kind": "TEXT NOT NULL DEFAULT 'checkpoint'",
+            "operation_json": "TEXT",
+            "input_path": "TEXT",
+            "input_sha": "TEXT",
+        }
+        for name, declaration in additions.items():
+            if name not in columns:
+                db.execute(f"ALTER TABLE mlwb_checkpoints ADD COLUMN {name} {declaration}")
 
 
 def _relative(root, value):
@@ -153,7 +168,9 @@ def update(project_root, instance_id, action, *, path=None, checkpoint_id=None, 
                 os.unlink(temp)
             from ml_lab.experiments.store import _utcnow
             with store._connection(write=True) as db:
-                db.execute("INSERT INTO mlwb_checkpoints VALUES (?,?,?,?,?,?)",
+                db.execute("""INSERT INTO mlwb_checkpoints
+                    (id,parent_id,path,sha256,label,created_at,operation_kind,operation_json,input_path,input_sha)
+                    VALUES (?,?,?,?,?,?,'checkpoint',NULL,NULL,NULL)""",
                     (uuid4().hex, selected.get("selected_checkpoint"), destination.relative_to(root).as_posix(),
                      digest, str(label or source.name)[:200], _utcnow()))
     elif action == "unbind":
@@ -162,6 +179,65 @@ def update(project_root, instance_id, action, *, path=None, checkpoint_id=None, 
                 WHERE instance_id=?""", (instance_id,))
     else:
         raise ValueError("Unknown workbench action.")
+    return state(root, instance_id)
+
+
+def record_transform_result(project_root, instance_id, *, input_path, output_path,
+                            recipe, operations, summary, manifest_path=None):
+    """Record a successful tabular transformation as a branchable output reference.
+
+    The output is bound to its digest and remains at its materialized path. No
+    extra matrix copy is made. If the output changes later, checkpoint
+    selection detects the changed digest instead of silently accepting it.
+    """
+    root = _root(project_root)
+    store = ExperimentStore(root)
+    _initialize(store)
+    output_relative, _, output_sha = _verified(root, str(output_path))
+    source_file = Path(input_path).expanduser().resolve()
+    if not source_file.is_file():
+        raise ValueError("Transformation input is unavailable for workbench history.")
+    input_sha = _file_digest(source_file)[1]
+    try:
+        input_relative, _, _ = _verified(root, str(source_file))
+    except ValueError:
+        input_relative = source_file.as_posix()
+
+    current = state(root, instance_id)["selection"]
+    parent_id = None
+    if (current.get("selected_path") == input_relative and current.get("selected_sha") == input_sha):
+        parent_id = current.get("selected_checkpoint")
+    if (parent_id is None and current.get("input_path") == input_relative
+            and current.get("input_sha") == input_sha):
+        parent_id = current.get("input_checkpoint")
+
+    name = recipe.get("name") if isinstance(recipe, dict) else None
+    visible_operations = []
+    for item in operations if isinstance(operations, list) else []:
+        if not isinstance(item, dict):
+            continue
+        visible_operations.append({
+            "type": str(item.get("type") or "Transformation"),
+            "affected_rows": item.get("affected_rows"),
+            "coercion_failures": item.get("coercion_failures"),
+        })
+    details = {
+        "recipe_name": str(name or "Tabular transformation")[:200],
+        "operations": visible_operations,
+        "summary": summary if isinstance(summary, dict) else {},
+        "manifest_path": str(manifest_path) if manifest_path else None,
+    }
+    output_label = Path(output_relative).name
+    label = f"{details['recipe_name']} · {output_label}"[:200]
+    from ml_lab.experiments.store import _utcnow
+    with store._connection(write=True) as db:
+        db.execute("""INSERT INTO mlwb_checkpoints
+            (id,parent_id,path,sha256,label,created_at,operation_kind,operation_json,input_path,input_sha)
+            VALUES (?,?,?,?,?,?,'tabular_transform',?,?,?)""",
+            (uuid4().hex, parent_id, output_relative, output_sha, label,
+             _utcnow(),
+             json.dumps(details, ensure_ascii=False, separators=(",", ":")),
+             input_relative, input_sha))
     return state(root, instance_id)
 
 

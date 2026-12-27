@@ -5,6 +5,7 @@ import hashlib
 import hmac
 import json
 import secrets
+import sqlite3
 import sys
 from pathlib import Path
 from typing import Any, Iterable
@@ -1641,6 +1642,7 @@ def create_ui_blueprint(
         applied = False
         activated = False
         activation_error = None
+        workbench_record_error = None
         mode = request.form.get("mode", "preview")
         starting_generation = (_generation_before_materialization()
                                if request.method == "POST" and mode in {"apply", "apply_replace"} else None)
@@ -1666,6 +1668,20 @@ def create_ui_blueprint(
                         payload["overwrite"] = mode == "apply_replace" or request.form.get("overwrite", "") == "1"
                         result = execute_task("data.transform.apply", payload)["result"]
                         applied = True
+                        workbench_reader = getattr(blueprint, "ml_lab_workbench_reader", None)
+                        if callable(workbench_reader):
+                            try:
+                                from ml_lab.artifacts.workbench import record_transform_result
+                                context = workbench_reader()
+                                record_transform_result(
+                                    project_root, context["instance_id"],
+                                    input_path=source, output_path=result["derived"]["path"],
+                                    recipe=recipe, operations=result.get("operations", []),
+                                    summary=result.get("summary", {}),
+                                    manifest_path=result.get("manifest_path"),
+                                )
+                            except (OSError, TypeError, ValueError, KeyError, sqlite3.Error) as exc:
+                                workbench_record_error = str(exc)
                         activated, activation_error = _activate_materialized_dataset(
                             result["derived"]["path"], starting_generation,
                         )
@@ -1701,6 +1717,7 @@ def create_ui_blueprint(
             error=error,
             applied=applied,
             workbench_activated=activated, workbench_activation_error=activation_error,
+            workbench_record_error=workbench_record_error,
             column_catalog=column_catalog,
             column_catalog_error=column_catalog_error,
             source_table=source_table,
