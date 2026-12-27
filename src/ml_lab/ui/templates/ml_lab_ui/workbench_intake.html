@@ -17,8 +17,8 @@
 <nav class="mlwb-intake-progress" aria-label="Guided intake progress">
   <span class="complete">1 · Data path</span>
   <span class="{% if step == 'source' %}current{% elif draft %}complete{% endif %}">2 · Source</span>
-  <span class="{% if step == 'review' %}current{% endif %}">3 · Source review</span>
-  <span>4 · Structure and records</span>
+  <span class="{% if step == 'review' %}current{% elif step == 'structure' %}complete{% endif %}">3 · Source review</span>
+  <span class="{% if step == 'structure' %}current{% endif %}">4 · Structure and records</span>
   <span>5 · Field profile</span>
   <span>6 · Open matrix</span>
 </nav>
@@ -118,6 +118,7 @@
   <p class="mlwb-intake-scope-note"><strong>Embedded record handling remains unchanged.</strong> The source is still represented as its CSV/TSV columns at this point. Test-instance selection and row semantics are reserved for the dedicated later pass.</p>
   {% endif %}
   <div class="button-row">
+    <a class="button" href="{{ url_for(request.blueprint + '.workbench_intake', step='structure') }}">Continue to structure choices</a>
     <a class="button secondary" href="{{ url_for(request.blueprint + '.workbench_intake', step='source') }}">Change source selection</a>
     <a class="button secondary" href="{{ url_for(request.blueprint + '.workbench_data_path') }}">Change data path</a>
   </div>

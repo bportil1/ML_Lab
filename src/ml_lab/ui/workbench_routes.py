@@ -159,9 +159,48 @@ def install_workbench_routes(
         if mode_record is None:
             return redirect(url_for(request.blueprint + ".workbench_data_path"))
         step = request.args.get("step", "source")
-        if step not in {"source", "review"}:
+        if step not in {"source", "review", "structure"}:
             return redirect(url_for(request.blueprint + ".workbench_intake"))
         draft = get_intake_draft(project_root, context["instance_id"])
+
+        if step == "structure":
+            from .data_intake_structure import (
+                get_intake_structure, inspect_structure_options,
+                save_intake_structure, select_intake_structure,
+                verify_intake_structure,
+            )
+            if draft is None or draft.get("mode") != mode:
+                return redirect(url_for(request.blueprint + ".workbench_intake"))
+            error = None
+            status = 200
+            options = []
+            structure = None
+            saved = get_intake_structure(project_root, context["instance_id"])
+            try:
+                verify_intake_draft(project_root, draft)
+                options = inspect_structure_options(project_root, draft)
+                if request.method == "POST":
+                    structure = select_intake_structure(
+                        project_root, mode, draft, request.form.to_dict(),
+                    )
+                    save_intake_structure(project_root, context["instance_id"], structure)
+                    return redirect(url_for(request.blueprint + ".workbench_intake",
+                                            step="structure", saved="1"))
+                structure = verify_intake_structure(draft, saved, mode)
+            except (OSError, TypeError, ValueError) as exc:
+                error = str(exc)
+                status = 409 if request.method == "GET" else 400
+                if "changed" in error.casefold():
+                    structure = None
+            return render_template(
+                "ml_lab_ui/workbench_intake_structure.html", version=__version__,
+                mode=mode, mode_record=mode_record, draft=draft,
+                options=options, structure=structure, error=error,
+                submitted=request.form.to_dict() if request.method == "POST" else {},
+                saved_notice=request.args.get("saved") == "1" and structure is not None,
+                project_root=str(project_root),
+            ), status
+
         error = None
         status = 200
         submitted_paths = ""

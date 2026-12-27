@@ -1,0 +1,99 @@
+{% extends "ml_lab_ui/base.html" %}
+{% block title %}Choose source structure · ML_Lab{% endblock %}
+{% block content %}
+<section class="workspace-head">
+  <div>
+    <p class="eyebrow">Guided data intake · {{ mode_record.label }}</p>
+    <h1>Establish structure and records</h1>
+    <p class="lede">Confirm the structural interpretation for the source you selected. The saved choices remain tied to its current fingerprint.</p>
+  </div>
+</section>
+<nav class="mlwb-intake-progress" aria-label="Guided intake progress">
+  <span class="complete">1 · Data path</span>
+  <span class="complete">2 · Source</span>
+  <span class="complete">3 · Source review</span>
+  <span class="current">4 · Structure and records</span>
+  <span>5 · Field profile</span>
+  <span>6 · Open matrix</span>
+</nav>
+
+{% if error %}<section class="alert data-alert" role="alert">{{ error }}</section>{% endif %}
+{% if saved_notice %}<section class="alert mlwb-intake-saved" role="status">Structure choices saved for this workbench and source revision.</section>{% endif %}
+
+{% set saved_sources = structure.sources if structure else [] %}
+<form method="post" class="mlwb-intake-structure-form">
+  {% for option in options %}
+  {% set saved = saved_sources | selectattr('relative_path', 'equalto', option.relative_path) | first %}
+  <section class="panel mlwb-intake-structure-card">
+    <p class="eyebrow">Source {{ loop.index }} · {{ option.kind|capitalize }}</p>
+    <h2>{{ option.relative_path }}</h2>
+    <p class="mlwb-intake-physical-path"><strong>Physical path</strong><code>{{ option.path }}</code></p>
+
+    {% if option.kind == 'table' %}
+      {% set header_field = 'header_mode_' ~ option.index %}
+      {% set selected_header = submitted.get(header_field, saved.header_mode if saved else option.header_guess) %}
+      <fieldset>
+        <legend>Does this file have a header row?</legend>
+        <label class="mlwb-intake-radio"><input type="radio" name="{{ header_field }}" value="present" {% if selected_header == 'present' %}checked{% endif %} required> First row contains column names</label>
+        <label class="mlwb-intake-radio"><input type="radio" name="{{ header_field }}" value="absent" {% if selected_header == 'absent' %}checked{% endif %} required> First row contains data</label>
+        <p class="tiny muted">The earlier parser guess was {{ option.header_guess }}. Your choice here controls the column names used in the next step.</p>
+      </fieldset>
+      {% if option.columns %}
+      <details class="mlwb-intake-column-preview">
+        <summary>Preview column names · {{ option.columns|length }}</summary>
+        <ol>{% for column in option.columns %}<li><code>{{ column }}</code></li>{% endfor %}</ol>
+      </details>
+      {% endif %}
+      {% if mode == 'header_hierarchy' %}
+        {% set layout_field = 'header_layout' %}
+        {% set selected_layout = submitted.get(layout_field, saved.layout if saved else '') %}
+        <fieldset>
+          <legend>How should these column names be interpreted?</legend>
+          <label class="mlwb-intake-radio"><input type="radio" name="header_layout" value="flat" {% if selected_layout == 'flat' %}checked{% endif %} required> Keep each header as one flat column name</label>
+          <label class="mlwb-intake-radio"><input type="radio" name="header_layout" value="slash_paths" {% if selected_layout == 'slash_paths' %}checked{% endif %} required> Treat slash-separated header segments as a hierarchy</label>
+          <p class="tiny muted">For example, tests/prr becomes the parent path tests and child column prr. This describes the header path only.</p>
+        </fieldset>
+      {% endif %}
+      {% if mode == 'embedded_test_records' %}
+      <p class="mlwb-intake-scope-note"><strong>Embedded test records stay intact.</strong> This choice sets only the outer table header. It does not parse cells, select test instances, or choose how parent fields carry through.</p>
+      {% endif %}
+    {% elif option.kind == 'xml' %}
+      {% set root_field = 'record_root_' ~ option.index %}
+      {% set selected_root = submitted.get(root_field, saved.record_root if saved and saved.record_root else '') %}
+      <p>XML root element <code>{{ option.xml_root or 'unavailable' }}</code>. Choose a repeated element to establish a record candidate. Extraction and output columns remain a later step.</p>
+      <label for="{{ root_field }}">Repeated record element</label>
+      <select id="{{ root_field }}" name="{{ root_field }}">
+        <option value="">Leave record root unselected</option>
+        {% for candidate in option.record_candidates %}
+        <option value="{{ candidate.canonical_path }}" {% if selected_root == candidate.canonical_path %}selected{% endif %}>
+          {{ candidate.path }} · {{ candidate.occurrence_count }} occurrences · score {{ '%.2f'|format(candidate.score) }}
+        </option>
+        {% endfor %}
+      </select>
+      {% if option.record_candidates %}
+      <details class="mlwb-intake-column-preview"><summary>Why these candidates were listed</summary>
+        <ul>{% for candidate in option.record_candidates %}<li><code>{{ candidate.path }}</code>{% if candidate.reasons %} · {{ candidate.reasons|join(', ') }}{% endif %}</li>{% endfor %}</ul>
+      </details>
+      {% else %}<p class="tiny muted">No repeated record candidates were found. You can leave the record root unselected.</p>{% endif %}
+    {% elif option.kind == 'json' %}
+      {% set json_field = 'json_scope_' ~ option.index %}
+      <p>JSON top level is {{ option.top_level_kind or 'unavailable' }}{% if option.top_level_item_count is not none %} with {{ option.top_level_item_count }} top-level items{% endif %}.</p>
+      <label class="mlwb-intake-radio"><input type="radio" name="{{ json_field }}" value="whole_document" checked required> Keep the complete JSON document as the native source</label>
+      <p class="tiny muted">No JSON records are expanded or converted to table rows in this step.</p>
+    {% endif %}
+  </section>
+  {% endfor %}
+
+  {% if mode == 'related_files' %}
+  <p class="mlwb-intake-scope-note"><strong>Related files remain separate sources at this step.</strong> No join key or relationship is inferred from matching column names.</p>
+  {% endif %}
+  {% if mode == 'native_hierarchical' %}
+  <p class="mlwb-intake-scope-note">Selecting a record candidate records a structural choice only. It does not extract rows or choose which parent values carry through.</p>
+  {% endif %}
+  <div class="button-row">
+    <button class="button" type="submit">Save structure choices</button>
+    <a class="button secondary" href="{{ url_for(request.blueprint + '.workbench_intake', step='review') }}">Back to source review</a>
+    <a class="button secondary" href="{{ url_for(request.blueprint + '.workbench_intake', step='source') }}">Change source selection</a>
+  </div>
+</form>
+{% endblock %}
