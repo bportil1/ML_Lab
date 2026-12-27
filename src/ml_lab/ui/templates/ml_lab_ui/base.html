@@ -37,7 +37,7 @@
     {% if mlwb_navigation is defined %}
     <span class="mlwb-dataset-status" role="status" aria-live="polite"
           data-mlwb-context-url="{{ url_for(request.blueprint + '.workbench_context_api') }}">
-      Active dataset: checking…
+      Active dataset: loading…
     </span>
     <a class="button mini secondary" href="{{ url_for(request.blueprint + '.data_lab') }}">Change dataset</a>
     {% else %}<span class="mlwb-dataset-status">Dataset context unavailable in legacy UI</span>{% endif %}
@@ -54,17 +54,24 @@
       </div>
       {% if mlwb_navigation is defined %}
       <section class="mlwb-sidebar-dataset" aria-label="Selected workbench dataset"
-               data-mlwb-dataset-summary data-state="unknown">
+               data-mlwb-dataset-summary data-state="unknown" aria-busy="true">
         <span class="mlwb-sidebar-dataset-label">Active dataset</span>
-        <strong class="mlwb-sidebar-dataset-name" data-mlwb-dataset-name>Checking selection…</strong>
+        <strong class="mlwb-sidebar-dataset-name" data-mlwb-dataset-name>Loading dataset context…</strong>
         <span class="mlwb-sidebar-dataset-detail" data-mlwb-dataset-detail>
-          Workflow readiness follows your selected dataset.
+          Dataset status will appear here.
         </span>
       </section>
       {% endif %}
       <div class="mlwb-sidebar-title">Tools</div>
       <nav class="mlwb-primary-nav pah-tool-nav" data-pah-tool-nav data-mlwb-fold-nav="tools" aria-label="Research workflow">
         {% if mlwb_navigation is defined %}
+          {% set initial_stage_summaries = {
+            'data': 'Choose or inspect a dataset',
+            'profiling': 'Uses the selected dataset',
+            'representation': 'Choose a representation method',
+            'comparison': 'Choose a comparison',
+            'tools': 'Dataset-linked and independent tools'
+          } %}
           {% for item in mlwb_navigation.sections %}
           <div class="mlwb-nav-stage{% if item.active %} active{% endif %}"
                data-mlwb-stage="{{ item.id }}" data-state="unknown">
@@ -73,7 +80,7 @@
                aria-describedby="mlwb-stage-summary-{{ item.id }}"
                {% if item.active %}aria-current="page"{% endif %}>{{ item.label }}</a>
             <small class="mlwb-stage-summary" id="mlwb-stage-summary-{{ item.id }}"
-                   data-mlwb-step-summary>Checking dataset readiness…</small>
+                   data-mlwb-step-summary>{{ initial_stage_summaries.get(item.id, 'Workflow status unavailable') }}</small>
           </div>
           {% endfor %}
         {% else %}
