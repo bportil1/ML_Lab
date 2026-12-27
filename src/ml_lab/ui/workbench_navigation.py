@@ -80,7 +80,7 @@ def section_for_request(endpoint: str | None, view_args: dict | None, family: st
         return family if family in {"profiling", "representation", "comparison", "tools"} else "data"
     if name == "workbench_artifacts":
         return None
-    if name in {"index", "workspace", "workspace_context", "workbench_data_path"}:
+    if name in {"index", "workspace", "workspace_context", "workbench_data_path", "workbench_intake"}:
         # No workflow selected on the landing page: Data children stay hidden
         # until the user enters Data or one of its existing workflow routes.
         return None
@@ -119,7 +119,7 @@ def section_for_request(endpoint: str | None, view_args: dict | None, family: st
 def data_subsection_for_request(endpoint: str | None) -> str | None:
     """Choose the Data child link for legacy and new routes without URL guessing."""
     name = (endpoint or "").rsplit(".", 1)[-1]
-    if name in {"workbench_artifacts", "workbench_data_path"}:
+    if name in {"workbench_artifacts", "workbench_data_path", "workbench_intake"}:
         return None  # contextual entry pages do not belong to an intake subsection
     if name.startswith("xml_"):
         return "xml"

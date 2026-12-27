@@ -27,7 +27,10 @@ class DataPathRouteAcceptance(unittest.TestCase):
             self.assertIn(b"embedded_test_records", chooser.data)
 
             selected = client.post("/ml/workbench/data-path", data={"mode": "tabular"})
-            self.assertTrue(selected.headers["Location"].endswith("/ml/data"))
+            self.assertTrue(selected.headers["Location"].endswith("/ml/workbench/intake"))
+            intake = client.get(selected.headers["Location"])
+            self.assertEqual(intake.status_code, 200)
+            self.assertIn(b"Choose a source", intake.data)
             profiling = client.get("/ml/workbench/feature-profiling")
             self.assertEqual(profiling.status_code, 200)
             self.assertNotIn(b"Structural Uncertainty", profiling.data)

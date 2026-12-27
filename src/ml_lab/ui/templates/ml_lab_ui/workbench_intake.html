@@ -1,0 +1,126 @@
+{% extends "ml_lab_ui/base.html" %}
+{% block title %}Guided data intake · ML_Lab{% endblock %}
+{% block content %}
+<section class="workspace-head">
+  <div>
+    <p class="eyebrow">Guided data intake · {{ mode_record.label }}</p>
+    {% if step == 'review' %}
+    <h1>Review the selected source</h1>
+    <p class="lede">The source is checked against the data path you chose. Inspection does not change that choice, activate a dataset, or reshape source values. Any detected header is only a parser guess for review and is not committed here.</p>
+    {% else %}
+    <h1>Choose a source</h1>
+    <p class="lede">Select the local project files that belong to this workflow. Their paths and inspection summaries are saved to this workbench instance so you can return to the review.</p>
+    {% endif %}
+  </div>
+</section>
+
+<nav class="mlwb-intake-progress" aria-label="Guided intake progress">
+  <span class="complete">1 · Data path</span>
+  <span class="{% if step == 'source' %}current{% elif draft %}complete{% endif %}">2 · Source</span>
+  <span class="{% if step == 'review' %}current{% endif %}">3 · Source review</span>
+  <span>4 · Structure and records</span>
+  <span>5 · Field profile</span>
+  <span>6 · Open matrix</span>
+</nav>
+
+{% if error %}<section class="alert data-alert" role="alert">{{ error }}</section>{% endif %}
+
+{% if step == 'source' %}
+<section class="panel mlwb-intake-source">
+  <h2>Source files</h2>
+  <p class="muted">{{ mode_record.description }}</p>
+  {% if mode == 'related_files' %}
+  <p>Select at least two CSV/TSV files. Use Browse project to add each file to the list. Related keys and joins are handled in a later step.</p>
+  {% elif mode == 'native_hierarchical' %}
+  <p>Choose one JSON or XML source. This step validates the selected file format and reports its basic structure. It does not choose a record root or flatten records.</p>
+  {% elif mode == 'embedded_test_records' %}
+  <p>Choose the CSV/TSV file that contains the embedded records. This review checks the outer table only. It does not select, expand, or reinterpret test-instance values.</p>
+  {% elif mode == 'header_hierarchy' %}
+  <p>Choose the CSV/TSV source. Column paths are preserved for the later hierarchy step.</p>
+  {% else %}
+  <p>Choose one CSV/TSV file for the working matrix.</p>
+  {% endif %}
+  <div class="mlwb-intake-existing">
+    {% if mode == 'native_hierarchical' %}
+    <p class="tiny muted">To reopen an existing JSON/XML source, use Browse project and select it from the project tree.</p>
+    {% else %}
+    <a class="button secondary mini" href="{{ url_for(request.blueprint + '.workbench_intake', step='source', show_existing='1') }}">Show existing datasets</a>
+    {% if request.args.get('show_existing') == '1' %}
+      {% if existing_sources %}
+      <ul aria-label="Existing datasets available to this data path">
+        {% for item in existing_sources %}
+        <li>
+          <a href="{{ url_for(request.blueprint + '.workbench_intake', step='source', source_path=item.path, show_existing='1') }}">Use {{ item.label }}</a>
+          <code>{{ item.path }}</code>
+          <span class="mlwb-intake-existing-status">{{ item.status }}{% if item.detail %} · {{ item.detail }}{% endif %}</span>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="tiny muted">No saved or derived CSV/TSV datasets are available for this selected data path. Browse project files to choose a source.</p>
+      {% endif %}
+    {% endif %}
+    {% endif %}
+  </div>
+  <form method="post" class="mlwb-intake-form">
+    <label for="mlwb-intake-source-paths">Project file path{% if mode == 'related_files' %}s{% endif %}</label>
+    <textarea id="mlwb-intake-source-paths" name="source_paths" required spellcheck="false"
+      autocomplete="off" data-project-file-picker data-picker-kind="file"
+      data-path-multiline="{{ 'true' if mode == 'related_files' else 'false' }}"
+      data-path-extensions="{{ 'json,xml' if mode == 'native_hierarchical' else 'csv,tsv' }}"
+      placeholder="{{ project_root }}/data/source.csv">{{ submitted_paths }}</textarea>
+    <small class="muted">Browse starts at the project root. Selected paths are absolute. Files outside this project or through symlinks are rejected.</small>
+    <div class="button-row">
+      <button class="button" type="submit">Inspect selected source{% if mode == 'related_files' %}s{% endif %}</button>
+      <a class="button secondary" href="{{ url_for(request.blueprint + '.workbench_data_path') }}">Change data path</a>
+    </div>
+  </form>
+</section>
+{% else %}
+<section class="panel mlwb-intake-review">
+  <h2>Inspection summary</h2>
+  {% if draft and draft.sources %}
+    {% for source in draft.sources %}
+    <article class="mlwb-intake-source-card">
+      <div class="mlwb-intake-source-card-head">
+        <div><p class="eyebrow">Source {{ loop.index }}</p><h3>{{ source.relative_path }}</h3></div>
+        <span class="mlwb-intake-status status-{{ source.parse_status }}">{{ source.parse_status|capitalize }}</span>
+      </div>
+      <p class="mlwb-intake-physical-path"><strong>Physical path</strong><code>{{ source.path }}</code></p>
+      <dl class="mlwb-intake-facts">
+        <div><dt>Format</dt><dd>{{ source.format }}</dd></div>
+        <div><dt>File size</dt><dd>{{ source.size_bytes }} bytes</dd></div>
+        {% if source.row_count is defined and source.row_count is not none %}<div><dt>Table rows</dt><dd>{{ source.row_count }}</dd></div>{% endif %}
+        {% if source.column_count is defined and source.column_count is not none %}<div><dt>Columns</dt><dd>{{ source.column_count }}</dd></div>{% endif %}
+        {% if source.has_header is defined and source.has_header is not none %}<div><dt>Header guess</dt><dd>{{ 'Present' if source.has_header else 'Absent' }}</dd></div>{% endif %}
+        {% if source.delimiter is defined and source.delimiter %}<div><dt>Delimiter</dt><dd>{{ 'Tab' if source.delimiter == '\t' else source.delimiter }}</dd></div>{% endif %}
+        {% if source.top_level_kind is defined %}<div><dt>JSON top level</dt><dd>{{ source.top_level_kind }}</dd></div>{% endif %}
+        {% if source.top_level_item_count is defined and source.top_level_item_count is not none %}<div><dt>Top-level items</dt><dd>{{ source.top_level_item_count }}</dd></div>{% endif %}
+        {% if source.xml %}
+        <div><dt>XML root</dt><dd>{{ source.xml.root_tag }}</dd></div>
+        <div><dt>XML elements</dt><dd>{{ source.xml.element_count }}</dd></div>
+        <div><dt>Maximum observed depth</dt><dd>{{ source.xml.observed_max_depth }}</dd></div>
+        <div><dt>Repeated paths</dt><dd>{{ source.xml.repeated_path_count }}</dd></div>
+        {% endif %}
+        <div><dt>SHA-256</dt><dd><code>{{ source.sha256 }}</code></dd></div>
+      </dl>
+      {% if source.error %}<p class="alert data-alert" role="alert">{{ source.error }}</p>{% endif %}
+      {% if source.warnings %}<ul class="mlwb-intake-warnings">{% for warning in source.warnings %}<li>{{ warning }}</li>{% endfor %}</ul>{% endif %}
+      {% if mode in ['tabular', 'header_hierarchy', 'embedded_test_records', 'related_files'] and source.malformed_row_count %}
+      <p class="alert data-alert">{{ source.malformed_row_count }} row(s) have a different field count from the detected table width. Resolve this before continuing.</p>
+      {% endif %}
+    </article>
+    {% endfor %}
+  {% else %}
+    <p>No saved source review is available yet.</p>
+  {% endif %}
+  {% if mode == 'embedded_test_records' %}
+  <p class="mlwb-intake-scope-note"><strong>Embedded record handling remains unchanged.</strong> The source is still represented as its CSV/TSV columns at this point. Test-instance selection and row semantics are reserved for the dedicated later pass.</p>
+  {% endif %}
+  <div class="button-row">
+    <a class="button secondary" href="{{ url_for(request.blueprint + '.workbench_intake', step='source') }}">Change source selection</a>
+    <a class="button secondary" href="{{ url_for(request.blueprint + '.workbench_data_path') }}">Change data path</a>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

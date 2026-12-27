@@ -131,16 +131,83 @@ def install_workbench_routes(
             except ValueError as exc:
                 error = str(exc)
             else:
-                selected = next(item for item in DATA_PATH_MODES if item["id"] == mode)
-                if selected["entry_endpoint"] == "workbench_structured":
-                    return redirect(url_for(request.blueprint + ".workbench_structured",
-                                            section="data"))
-                return redirect(url_for(request.blueprint + ".data_lab"))
+                return redirect(url_for(request.blueprint + ".workbench_intake"))
         selected_mode = get_data_path_mode(project_root, context["instance_id"])
         return render_template(
             "ml_lab_ui/workbench_data_path.html", version=__version__,
             data_path_modes=DATA_PATH_MODES, selected_mode=selected_mode, error=error,
         ), (400 if error else 200)
+
+    @blueprint.route("/workbench/intake", methods=["GET", "POST"])
+    def workbench_intake():
+        """Select and review sources using only the declared data path.
+
+        This first intake screen stores project-relative paths and compact
+        inspection summaries in the local workbench database. It never
+        activates a dataset or changes the user's selected workflow mode.
+        """
+        from ml_lab import __version__
+        from .data_path_modes import data_path_mode_record, get_data_path_mode
+        from .data_intake_draft import (
+            existing_dataset_sources, get_intake_draft, inspect_declared_sources, verify_intake_draft,
+            save_intake_draft,
+        )
+
+        context = workbench_context()
+        mode = get_data_path_mode(project_root, context["instance_id"])
+        mode_record = data_path_mode_record(mode)
+        if mode_record is None:
+            return redirect(url_for(request.blueprint + ".workbench_data_path"))
+        step = request.args.get("step", "source")
+        if step not in {"source", "review"}:
+            return redirect(url_for(request.blueprint + ".workbench_intake"))
+        draft = get_intake_draft(project_root, context["instance_id"])
+        error = None
+        status = 200
+        submitted_paths = ""
+        existing_sources = []
+
+        if request.method == "POST":
+            submitted_paths = request.form.get("source_paths", "")
+            try:
+                summaries = inspect_declared_sources(
+                    project_root, mode, submitted_paths,
+                )
+                save_intake_draft(
+                    project_root, context["instance_id"], mode, summaries,
+                )
+            except (OSError, TypeError, ValueError) as exc:
+                error = str(exc)
+                status = 400
+            else:
+                return redirect(url_for(request.blueprint + ".workbench_intake",
+                                        step="review"))
+        elif step == "review":
+            if draft is None or draft.get("mode") != mode:
+                return redirect(url_for(request.blueprint + ".workbench_intake"))
+            try:
+                verify_intake_draft(project_root, draft)
+            except (OSError, TypeError, ValueError) as exc:
+                error = str(exc)
+                status = 409
+                draft = None
+        else:
+            submitted_paths = request.args.get("source_path", "").strip()
+            if request.args.get("show_existing") == "1":
+                try:
+                    existing_sources = existing_dataset_sources(project_root, context, mode)
+                except (OSError, TypeError, ValueError) as exc:
+                    error = f"Existing dataset list is unavailable: {exc}"
+
+        if draft and draft.get("mode") == mode and not submitted_paths:
+            submitted_paths = "\n".join(item["path"] for item in draft["sources"])
+        return render_template(
+            "ml_lab_ui/workbench_intake.html", version=__version__,
+            mode=mode, mode_record=mode_record, step=step, draft=draft,
+            submitted_paths=submitted_paths, existing_sources=existing_sources,
+            error=error,
+            project_root=str(project_root),
+        ), status
 
     @blueprint.get("/api/workbench/context")
     def workbench_context_api():
