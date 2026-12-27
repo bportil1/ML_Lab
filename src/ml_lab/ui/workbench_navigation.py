@@ -80,7 +80,7 @@ def section_for_request(endpoint: str | None, view_args: dict | None, family: st
         return family if family in {"profiling", "representation", "comparison", "tools"} else "data"
     if name == "workbench_artifacts":
         return None
-    if name in {"index", "workspace", "workspace_context"}:
+    if name in {"index", "workspace", "workspace_context", "workbench_data_path"}:
         # No workflow selected on the landing page: Data children stay hidden
         # until the user enters Data or one of its existing workflow routes.
         return None
@@ -119,8 +119,8 @@ def section_for_request(endpoint: str | None, view_args: dict | None, family: st
 def data_subsection_for_request(endpoint: str | None) -> str | None:
     """Choose the Data child link for legacy and new routes without URL guessing."""
     name = (endpoint or "").rsplit(".", 1)[-1]
-    if name == "workbench_artifacts":
-        return None  # contextual Data option, not a fourth intake subsection
+    if name in {"workbench_artifacts", "workbench_data_path"}:
+        return None  # contextual entry pages do not belong to an intake subsection
     if name.startswith("xml_"):
         return "xml"
     return "tabular"
@@ -149,12 +149,21 @@ def install_workbench_navigation(blueprint: Blueprint, *, project_root: Path,
              "active": key == selected_data_area}
             for key, label, endpoint in DATA_SUBSECTIONS
         ] if active == "data" else []
+        mode_reader = getattr(blueprint, "ml_lab_data_path_reader", None)
+        selected_mode = mode_reader() if callable(mode_reader) else None
+        from .data_path_modes import supports_structured_tools
+        structured_tools_allowed = supports_structured_tools(selected_mode)
+        structure_links = {
+            "Structural Uncertainty", "Structured transformations",
+            "Structural comparison", "Probabilistic graphs",
+        }
         links = [
             {"label": label, "url": url_for(request.blueprint + "." + endpoint, **kwargs),
              "current": request.endpoint == request.blueprint + "." + endpoint and
                         (not kwargs or all((request.values.get(k) == v or (endpoint == "workbench_structured" and k == "section" and v == "data" and request.values.get(k) in (None, "profiling"))) for k, v in kwargs.items()
                                            if not k.startswith("_")))}
             for label, endpoint, kwargs in SECTION_LINKS.get(active, ())
+            if label not in structure_links or structured_tools_allowed
         ]
         current_tool = active_tool((request.endpoint or "").rsplit(".", 1)[-1], request.args.get("family"))
         tools = []

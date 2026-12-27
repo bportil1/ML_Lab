@@ -8,7 +8,7 @@ from __future__ import annotations
 import hashlib
 from pathlib import Path
 
-from flask import Blueprint, g, jsonify, request, render_template, url_for
+from flask import Blueprint, g, jsonify, request, render_template, redirect, url_for
 
 
 def install_workbench_routes(
@@ -25,6 +25,16 @@ def install_workbench_routes(
     cookie_name = "ml_lab_workbench_" + hashlib.sha256(
         cookie_identity.encode("utf-8")
     ).hexdigest()[:20]
+    blueprint.ml_lab_data_path_entrypoint = True
+
+    def current_data_path_mode():
+        identifier = getattr(g, "ml_lab_workbench_instance_id", None) or request.cookies.get(cookie_name, "")
+        if not identifier:
+            return None
+        from .data_path_modes import get_data_path_mode
+        return get_data_path_mode(project_root, identifier)
+
+    blueprint.ml_lab_data_path_reader = current_data_path_mode
 
     def workbench_context(store=None):
         from ml_lab.experiments import (
@@ -104,6 +114,33 @@ def install_workbench_routes(
                 path=url_for(request.blueprint + ".index"),
             )
         return response
+
+    @blueprint.route("/workbench/data-path", methods=["GET", "POST"])
+    def workbench_data_path():
+        from ml_lab import __version__
+        from ml_lab.experiments import ExperimentStore
+        from .data_path_modes import DATA_PATH_MODES, get_data_path_mode, set_data_path_mode
+
+        store = ExperimentStore(project_root)
+        context = workbench_context(store)
+        error = None
+        if request.method == "POST":
+            try:
+                mode = set_data_path_mode(project_root, context["instance_id"],
+                                          request.form.get("mode", ""))
+            except ValueError as exc:
+                error = str(exc)
+            else:
+                selected = next(item for item in DATA_PATH_MODES if item["id"] == mode)
+                if selected["entry_endpoint"] == "workbench_structured":
+                    return redirect(url_for(request.blueprint + ".workbench_structured",
+                                            section="data"))
+                return redirect(url_for(request.blueprint + ".data_lab"))
+        selected_mode = get_data_path_mode(project_root, context["instance_id"])
+        return render_template(
+            "ml_lab_ui/workbench_data_path.html", version=__version__,
+            data_path_modes=DATA_PATH_MODES, selected_mode=selected_mode, error=error,
+        ), (400 if error else 200)
 
     @blueprint.get("/api/workbench/context")
     def workbench_context_api():

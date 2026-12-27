@@ -587,8 +587,10 @@ def create_ui_blueprint(
 
     @blueprint.get("/")
     def index():
-        # The old capability dashboard is superseded by the five-tab workbench.
-        # Keep the route for host-mounted links, but never render the legacy UI.
+        # The current workbench starts with an explicit user-declared data path.
+        # Direct legacy Blueprint users retain the previous Data entry point.
+        if getattr(blueprint, "ml_lab_data_path_entrypoint", False):
+            return redirect(url_for(request.blueprint + ".workbench_data_path"))
         return redirect(url_for(request.blueprint + ".data_lab"))
 
     @blueprint.route("/data", methods=["GET", "POST"])

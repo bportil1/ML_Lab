@@ -1,0 +1,38 @@
+{% extends "ml_lab_ui/base.html" %}
+{% block title %}Choose data path · ML_Lab{% endblock %}
+{% block content %}
+<section class="workspace-head">
+  <div>
+    <p class="eyebrow">Start a data workflow</p>
+    <h1>Choose the expected data path</h1>
+    <p class="lede">Your selection determines which tools ML_Lab presents. Source inspection can validate this choice, but it will not silently change the workflow type.</p>
+  </div>
+</section>
+{% if error %}<section class="alert data-alert" role="alert">{{ error }}</section>{% endif %}
+<form method="post" class="panel mlwb-data-path-choice">
+  <fieldset>
+    <legend>What kind of data do you expect to work with?</legend>
+    <div class="mlwb-data-path-options">
+      {% for item in data_path_modes %}
+      <label class="mlwb-data-path-option">
+        <input type="radio" name="mode" value="{{ item.id }}" required
+               {% if selected_mode == item.id %}checked{% endif %}>
+        <span>
+          <strong>{{ item.label }}</strong>
+          <small>{{ item.description }}</small>
+          {% if not item.structured_tools %}
+          <small class="muted">Structure-specific tools are not included in this path.</small>
+          {% endif %}
+        </span>
+      </label>
+      {% endfor %}
+    </div>
+  </fieldset>
+  <div class="button-row">
+    <button class="button" type="submit">Use this path and continue</button>
+  </div>
+</form>
+{% if selected_mode %}
+<p class="tiny muted">Current workflow path: {{ data_path_modes | selectattr('id', 'equalto', selected_mode) | map(attribute='label') | first }}.</p>
+{% endif %}
+{% endblock %}
