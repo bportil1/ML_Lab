@@ -528,6 +528,15 @@ body.mlwb-hia-popout .mlwb-shared-graph [data-graph-surface] { min-height: 65vh;
 .mlwb-intake-saved-mappings li { overflow-wrap: anywhere; }
 .mlwb-intake-change-primary { margin-top: .5rem; }
 .mlwb-intake-saved { margin-bottom: 1rem; }
+.mlwb-intake-profile-source { min-width: 0; }
+.mlwb-intake-profile-source h2,
+.mlwb-intake-field-table code { overflow-wrap: anywhere; }
+.mlwb-intake-profile-summary { display: flex; flex-wrap: wrap; gap: .5rem; margin: .75rem 0; }
+.mlwb-intake-profile-summary span { padding: .45rem .65rem; border-radius: .45rem; background: var(--pah-surface-2, #f5f8fc); }
+.mlwb-intake-field-table th { white-space: nowrap; }
+.mlwb-intake-profile-warnings { margin-top: .75rem; }
+.mlwb-intake-profile-start form { margin-top: 1rem; }
+.mlwb-intake-native-profile { min-width: 0; }
 @media (max-width: 40rem) {
   .mlwb-intake-source-card-head { display: block; }
   .mlwb-intake-status { display: inline-block; margin-top: .5rem; }

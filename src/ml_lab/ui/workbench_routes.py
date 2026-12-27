@@ -159,9 +159,54 @@ def install_workbench_routes(
         if mode_record is None:
             return redirect(url_for(request.blueprint + ".workbench_data_path"))
         step = request.args.get("step", "source")
-        if step not in {"source", "review", "structure"}:
+        if step not in {"source", "review", "structure", "profile"}:
             return redirect(url_for(request.blueprint + ".workbench_intake"))
         draft = get_intake_draft(project_root, context["instance_id"])
+
+        if step == "profile":
+            from .data_intake_profile import (
+                build_intake_profile, get_intake_profile,
+                save_intake_profile, verify_intake_profile,
+            )
+            from .data_intake_structure import (
+                get_intake_structure, verify_intake_structure,
+            )
+            if draft is None or draft.get("mode") != mode:
+                return redirect(url_for(request.blueprint + ".workbench_intake"))
+            error = None
+            status = 200
+            profile = None
+            structure = None
+            try:
+                verify_intake_draft(project_root, draft)
+                saved_structure = get_intake_structure(project_root, context["instance_id"])
+                structure = verify_intake_structure(draft, saved_structure, mode)
+                if structure is None:
+                    return redirect(url_for(request.blueprint + ".workbench_intake",
+                                            step="structure"))
+                if mode == "related_files" and (
+                        not structure.get("primary_source") or
+                        len(structure.get("relation_mappings", [])) != len(structure.get("sources", [])) - 1):
+                    return redirect(url_for(request.blueprint + ".workbench_intake",
+                                            step="structure"))
+                if request.method == "POST":
+                    profile = build_intake_profile(project_root, mode, draft, structure)
+                    save_intake_profile(project_root, context["instance_id"],
+                                        profile, structure)
+                    return redirect(url_for(request.blueprint + ".workbench_intake",
+                                            step="profile", saved="1"))
+                stored = get_intake_profile(project_root, context["instance_id"])
+                profile = verify_intake_profile(structure, stored, mode)
+            except (OSError, TypeError, ValueError) as exc:
+                error = str(exc)
+                status = 400 if request.method == "POST" else 409
+                profile = None
+            return render_template(
+                "ml_lab_ui/workbench_intake_profile.html", version=__version__,
+                mode=mode, mode_record=mode_record, draft=draft,
+                structure=structure, profile=profile, error=error,
+                saved_notice=request.args.get("saved") == "1" and profile is not None,
+            ), status
 
         if step == "structure":
             from .data_intake_structure import (

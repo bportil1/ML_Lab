@@ -459,6 +459,7 @@ def profile_file(
     path: str | Path,
     *,
     root: str | Path | None = None,
+    header_mode: str = "auto",
     max_rows: int | None = None,
     relationship_rows: int = 0,
     max_relationship_columns: int | None = None,
@@ -477,7 +478,7 @@ def profile_file(
     if outlier_iqr_multiplier <= 0:
         raise ValueError("outlier_iqr_multiplier must be positive")
 
-    record = inspect_file(path, root=root)
+    record = inspect_file(path, root=root, header_mode=header_mode)
     if not record.supported:
         raise ValueError(f"unsupported file type for profiling: {record.path}")
     if record.parse_status == "failed":

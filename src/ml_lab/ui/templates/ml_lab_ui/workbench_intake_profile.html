@@ -1,0 +1,90 @@
+{% extends "ml_lab_ui/base.html" %}
+{% block title %}Field profile · ML_Lab{% endblock %}
+{% block content %}
+<section class="workspace-head">
+  <div>
+    <p class="eyebrow">Guided data intake · {{ mode_record.label }}</p>
+    <h1>Review the field profile</h1>
+    {% if mode == 'native_hierarchical' %}
+    <p class="lede">The selected source is still a native JSON/XML structure. Tabular field statistics become available after a later explicit extraction or field-binding step.</p>
+    {% else %}
+    <p class="lede">Profile each selected table using its saved header choice. Type labels are suggestions. The report summarizes individual fields and does not calculate pairwise relationships.</p>
+    {% endif %}
+  </div>
+</section>
+<nav class="mlwb-intake-progress" aria-label="Guided intake progress">
+  <span class="complete">1 · Data path</span>
+  <span class="complete">2 · Source</span>
+  <span class="complete">3 · Source review</span>
+  <span class="complete">4 · Structure and records</span>
+  <span class="current">5 · Field profile</span>
+  <span>6 · Open matrix</span>
+</nav>
+
+{% if error %}<section class="alert data-alert" role="alert">{{ error }}</section>{% endif %}
+{% if saved_notice %}<section class="alert mlwb-intake-saved" role="status">Field profile saved for this source and structure revision.</section>{% endif %}
+
+{% if mode == 'native_hierarchical' %}
+<section class="panel mlwb-intake-native-profile">
+  <h2>Native structure preserved</h2>
+  <p>No table rows or feature columns were inferred from this source. Record-root choices remain visible below.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Source</th><th>Format</th><th>Selected record root</th><th>JSON scope</th></tr></thead>
+    <tbody>{% for source in structure.sources %}
+      <tr><td><code>{{ source.relative_path }}</code></td><td>{{ source.kind|capitalize }}</td><td>{{ source.record_root or 'Not selected' }}</td><td>{{ source.json_scope or '—' }}</td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+  <p class="mlwb-intake-scope-note">Native field mapping and any conversion to matrix rows are deferred until the extraction path is explicitly configured.</p>
+</section>
+{% elif profile %}
+  {% if mode == 'embedded_test_records' %}
+  <p class="mlwb-intake-scope-note"><strong>This is an outer-table profile.</strong> Embedded test-instance cells remain ordinary field values. No nested test records are parsed or counted.</p>
+  {% elif mode == 'related_files' %}
+  <p class="mlwb-intake-scope-note">Each table is profiled separately. Saved key mappings are not executed and no combined rows are created here.</p>
+  {% endif %}
+  {% for source in profile.sources %}
+  <section class="panel mlwb-intake-profile-source">
+    <p class="eyebrow">Source {{ loop.index }}</p>
+    <h2>{{ source.relative_path }}</h2>
+    <p class="tiny muted"><strong>Physical path</strong> <code>{{ source.path }}</code></p>
+    <div class="mlwb-intake-profile-summary">
+      <span><strong>{{ source.source_row_count }}</strong> rows</span>
+      <span><strong>{{ source.column_count }}</strong> fields</span>
+      <span><strong>{{ source.duplicate_row_count }}</strong> duplicate rows</span>
+      {% if source.sampled %}<span>Sampled profile</span>{% else %}<span>All valid rows profiled</span>{% endif %}
+    </div>
+    <div class="table-wrap"><table class="mlwb-intake-field-table">
+      <thead><tr><th>Position</th><th>Field</th><th>Type suggestion</th><th>Present</th><th>Missing</th><th>Missing rate</th><th>Unique</th><th>Constant</th></tr></thead>
+      <tbody>{% for field in source.fields %}
+        <tr>
+          <td>{{ field.position + 1 }}</td><td><code>{{ field.name }}</code></td>
+          <td>{{ field.inferred_type }}</td><td>{{ field.non_missing_count }}</td>
+          <td>{{ field.missing_count }}</td><td>{{ '%.1f'|format(field.missing_rate * 100) }}%</td>
+          <td>{{ field.unique_count }}</td><td>{{ 'Yes' if field.constant else 'No' }}</td>
+        </tr>
+      {% else %}<tr><td colspan="8">No fields were found in this source.</td></tr>{% endfor %}</tbody>
+    </table></div>
+    {% if source.warnings %}<details class="mlwb-intake-profile-warnings"><summary>Profile notes</summary><ul>{% for warning in source.warnings %}<li>{{ warning }}</li>{% endfor %}</ul></details>{% endif %}
+  </section>
+  {% endfor %}
+{% else %}
+<section class="panel mlwb-intake-profile-start">
+  <h2>No field profile has been run</h2>
+  <p>Profiling reads the complete valid table rows using the header settings saved in the structure step. This explicit action can take time for large files. No profile runs automatically when you open or resume this screen.</p>
+  <form method="post" data-ml-operation="profile-intake-fields">
+    <input type="hidden" name="action" value="run_profile">
+    <button class="button" type="submit">Run field profile</button>
+  </form>
+</section>
+{% endif %}
+
+<div class="button-row">
+  {% if mode != 'native_hierarchical' and profile %}
+  <form method="post" data-ml-operation="profile-intake-fields">
+    <input type="hidden" name="action" value="run_profile">
+    <button class="button secondary" type="submit">Refresh field profile</button>
+  </form>
+  {% endif %}
+  <a class="button secondary" href="{{ url_for(request.blueprint + '.workbench_intake', step='structure') }}">Back to structure choices</a>
+</div>
+{% endblock %}

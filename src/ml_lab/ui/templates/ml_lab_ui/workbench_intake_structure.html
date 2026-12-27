@@ -160,6 +160,13 @@
   {% endif %}
   <div class="button-row">
     <button class="button" type="submit">Save structure choices</button>
+    {% if structure and mode != 'related_files' %}
+    <a class="button" href="{{ url_for(request.blueprint + '.workbench_intake', step='profile') }}">Continue to field profile</a>
+    {% elif structure and mode == 'related_files' and structure.primary_source and structure.relation_mappings|length == structure.sources|length - 1 %}
+    <a class="button" href="{{ url_for(request.blueprint + '.workbench_intake', step='profile') }}">Continue to field profile</a>
+    {% elif structure and mode == 'related_files' %}
+    <span class="tiny muted">Choose a reference table and map one key for every other file to continue.</span>
+    {% endif %}
     <a class="button secondary" href="{{ url_for(request.blueprint + '.workbench_intake', step='review') }}">Back to source review</a>
     <a class="button secondary" href="{{ url_for(request.blueprint + '.workbench_intake', step='source') }}">Change source selection</a>
   </div>
