@@ -1,0 +1,19 @@
+{% extends "ml_lab_ui/base.html" %}
+{% block title %}Matrix could not open · ML_Lab{% endblock %}
+{% block content %}
+<a class="back" href="{{ back_url }}">← Guided field profile</a>
+<section class="workspace-head">
+  <div>
+    <p class="eyebrow">Guided data intake · {{ mode_record.label }}</p>
+    <h1>Matrix could not open</h1>
+    <p class="lede">The saved source or its parsed rows need review before the working matrix can be displayed.</p>
+  </div>
+</section>
+<section class="alert data-alert" role="alert">{{ error }}</section>
+<section class="panel">
+  <h2>Selected physical source</h2>
+  <p><code>{{ source.path }}</code></p>
+  <p class="tiny muted">The selected file was not changed by this attempt.</p>
+  <a class="button secondary" href="{{ back_url }}">Return to field profile</a>
+</section>
+{% endblock %}

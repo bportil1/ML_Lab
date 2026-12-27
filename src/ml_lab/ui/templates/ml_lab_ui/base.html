@@ -86,8 +86,6 @@
         {% else %}
           {# The older direct blueprint factory lacks the new section routes. #}
           {% for item in [
-            {'label': 'Data', 'url': url_for(request.blueprint + '.data_lab')},
-            {'label': 'Feature Profiling', 'url': url_for(request.blueprint + '.data_lab')},
             {'label': 'Representation', 'url': url_for(request.blueprint + '.task', capability_id='representation')},
             {'label': 'Comparison', 'url': url_for(request.blueprint + '.data_compare')},
             {'label': 'General ML Tools', 'url': url_for(request.blueprint + '.experiment_model')}

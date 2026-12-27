@@ -305,6 +305,77 @@ def install_workbench_routes(
             project_root=str(project_root),
         ), status
 
+    @blueprint.get("/workbench/matrix")
+    def workbench_open_matrix():
+        """Open a signed, read-only source matrix after explicit intake review."""
+        from ml_lab import __version__
+        from ml_lab.data import inspect_file
+        from .data_path_modes import data_path_mode_record, get_data_path_mode
+        from .data_intake_draft import get_intake_draft, verify_intake_draft
+        from .data_intake_profile import get_intake_profile, verify_intake_profile
+        from .data_intake_structure import get_intake_structure, verify_intake_structure
+
+        context = workbench_context()
+        mode = get_data_path_mode(project_root, context["instance_id"])
+        mode_record = data_path_mode_record(mode)
+        draft = get_intake_draft(project_root, context["instance_id"])
+        saved = get_intake_structure(project_root, context["instance_id"])
+        structure = verify_intake_structure(draft, saved, mode) if draft else None
+        if mode_record is None or draft is None or structure is None:
+            return redirect(url_for(request.blueprint + ".workbench_data_path"))
+        try:
+            verify_intake_draft(project_root, draft)
+        except (OSError, TypeError, ValueError):
+            return redirect(url_for(request.blueprint + ".workbench_intake", step="source"))
+
+        if mode == "native_hierarchical":
+            return render_template(
+                "ml_lab_ui/workbench_native_matrix_pending.html", version=__version__,
+                mode=mode, mode_record=mode_record, draft=draft, structure=structure,
+            )
+        if mode == "related_files" and (
+                not structure.get("primary_source") or
+                len(structure.get("relation_mappings", [])) != len(structure.get("sources", [])) - 1):
+            return redirect(url_for(request.blueprint + ".workbench_intake", step="structure"))
+        profile_record = get_intake_profile(project_root, context["instance_id"])
+        profile = verify_intake_profile(structure, profile_record, mode)
+        if profile is None:
+            return redirect(url_for(request.blueprint + ".workbench_intake", step="profile"))
+
+        primary_path = structure.get("primary_source") if mode == "related_files" else None
+        selected = next((item for item in structure["sources"]
+                         if primary_path is None or item["relative_path"] == primary_path), None)
+        if selected is None or selected.get("kind") != "table":
+            return redirect(url_for(request.blueprint + ".workbench_intake", step="structure"))
+        header_mode = selected.get("header_mode")
+        if header_mode not in {"present", "absent"}:
+            return redirect(url_for(request.blueprint + ".workbench_intake", step="structure"))
+        try:
+            record = inspect_file(selected["path"], root=project_root,
+                                  header_mode=header_mode)
+            if record.sha256 != selected["source_sha256"]:
+                raise ValueError("Source changed after intake. Review it again before opening the matrix.")
+            if record.parse_status != "parsed" or record.malformed_row_count:
+                raise ValueError("The selected table has malformed or incomplete rows. Resolve those before opening the working matrix.")
+            signer = getattr(blueprint, "ml_lab_path_signer", None)
+            if not callable(signer):
+                raise ValueError("The signed local source viewer is unavailable in this UI mount.")
+        except (OSError, TypeError, ValueError) as exc:
+            return render_template(
+                "ml_lab_ui/workbench_intake_matrix_error.html", version=__version__,
+                error=str(exc), source=selected, mode_record=mode_record,
+                back_url=url_for(request.blueprint + ".workbench_intake", step="profile"),
+            ), 409
+
+        token = signer(selected["path"])
+        return redirect(url_for(
+            request.blueprint + ".matrix_editor", token=token,
+            header_mode=header_mode, guided="1", intake_mode=mode,
+            intake_layout=selected.get("layout", "flat"),
+            primary_path=selected["relative_path"],
+            related_count=max(0, len(structure.get("sources", [])) - 1),
+        ))
+
     @blueprint.get("/api/workbench/context")
     def workbench_context_api():
         """Get the active pinned dataset, revalidating its source before use."""

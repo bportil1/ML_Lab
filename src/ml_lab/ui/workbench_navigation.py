@@ -16,30 +16,19 @@ from .workspace import active_tool, tool_records
 # Five primary Tools entries. The Data subnavigation appears *beneath* the
 # primary list, only while the active page belongs to the Data family.
 SECTION_SPEC = (
-    ("data", "Data", "data_lab"),
-    ("profiling", "Feature Profiling", "workbench_feature_profiling"),
     ("representation", "Representation", "workbench_representation"),
     ("comparison", "Comparison", "workbench_comparison"),
     ("tools", "General ML Tools", "workbench_general_ml_tools"),
 )
 
-DATA_SUBSECTIONS = (
-    ("tabular", "Tabular Data", "data_lab"),
-    ("xml", "XML Data", "xml_workbench"),
-)
+DATA_SUBSECTIONS = ()
 
 
 # All links point to already-existing, working routes or the new read-only
 # landing pages. A planned capability never receives an executable link.
 SECTION_LINKS = {
     "data": (),
-    "profiling": (
-        ("Feature Profiling", "workbench_feature_profiling", {}),
-        ("Structural Uncertainty", "workbench_structured", {"section": "profiling"}),
-        ("Transform and clean", "data_transform", {"family": "profiling"}),
-        ("Trace provenance", "data_provenance", {"family": "profiling"}),
-        ("Compare datasets", "data_compare", {"family": "profiling"}),
-    ),
+    "profiling": (),
     "representation": (
         ("Representation", "workbench_representation", {}),
         ("Structured transformations", "workbench_structured", {"section": "representation"}),
@@ -66,7 +55,6 @@ SECTION_LINKS = {
 # Preserve the existing P5-13 tool entrypoints and browser navigation context,
 # but show them within their corresponding primary workflow sections.
 SECTION_TOOL_IDS = {
-    "profiling": frozenset(),
     "representation": frozenset({"representation"}),
     "comparison": frozenset({"results"}),
     "tools": frozenset({"models", "ebm", "optimization", "generative"}),

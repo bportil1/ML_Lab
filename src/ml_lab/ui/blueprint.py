@@ -378,6 +378,10 @@ def create_ui_blueprint(
         signature = hmac.new(token_secret, payload.encode("ascii"), hashlib.sha256).hexdigest()
         return f"{payload}.{signature}"
 
+    # Workbench routes may create signed local-file links after independently
+    # validating a saved guided-intake source and its fingerprint.
+    blueprint.ml_lab_path_signer = sign_path
+
     def verify_path(token: str) -> Path:
         try:
             payload, signature = token.rsplit(".", 1)

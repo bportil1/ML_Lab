@@ -3,11 +3,18 @@
 {% block title %}Matrix draft · {{ source.relative_path }}{% endblock %}
 {% block styles %}<link rel="stylesheet" href="{{ url_for(request.blueprint + '.static', filename='ml_lab_column_hierarchy.css') }}"><link rel="stylesheet" href="{{ url_for(request.blueprint + '.pah_shared_asset', asset='matrix.css') }}"><link rel="stylesheet" href="{{ url_for(request.blueprint + '.pah_shared_asset', asset='hierarchical_matrix_viewer.css') }}">{% endblock %}
 {% block content %}
-<a class="back" href="{{ source_url }}">← {{ "Related populations" if collection_bound else "Source table" }}</a>
+{% if request.args.get('guided') == '1' %}<a class="back" href="{{ url_for(request.blueprint + '.workbench_intake', step='profile') }}">← Guided intake</a>{% else %}<a class="back" href="{{ source_url }}">← {{ "Related populations" if collection_bound else "Source table" }}</a>{% endif %}
 <section class="workspace-head">
   <div><p class="eyebrow">Data Lab · local derived dataset</p><h1>{{ "Legacy matrix draft" if legacy else "Working matrix" }}</h1>
     <p class="lede">{{ source.relative_path }} — {{ "Edit a draft, then save to a new dataset." if legacy else "Inspect, select, reorder and edit a working matrix. Apply the proposed column layout before extracting or saving. Statistical declarations describe scientific meaning without converting stored values. Derive a duration by explicitly selecting its start and end columns under Working transformations. Download the extraction with its provenance, or save it as a new project dataset." }} The source is never overwritten.</p></div>
 </section>
+{% if request.args.get('guided') == '1' and request.args.get('intake_mode') == 'embedded_test_records' %}
+<p class="mlwb-intake-scope-note"><strong>Embedded test records remain intact in this matrix.</strong> Each CSV row and cell is shown as stored. The matrix does not expand the embedded test instances or decide how parent fields should map to test rows.</p>
+{% elif request.args.get('guided') == '1' and request.args.get('intake_mode') == 'related_files' %}
+<p class="mlwb-intake-scope-note">This matrix displays the selected reference table <code>{{ request.args.get('primary_path') }}</code>. {{ request.args.get('related_count') }} related files and their explicit key mappings remain separate. No joined rows have been created.</p>
+{% elif request.args.get('guided') == '1' and request.args.get('intake_mode') == 'header_hierarchy' and request.args.get('intake_layout') == 'slash_paths' %}
+<p class="mlwb-intake-scope-note">Slash-separated headers were explicitly selected for hierarchy display. The exact source column names and matrix values remain unchanged.</p>
+{% endif %}
 {% if column_tree and column_tree.children %}
 <details class="panel">
   <summary>Inspect column path hierarchy</summary>

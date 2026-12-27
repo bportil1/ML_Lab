@@ -1,0 +1,25 @@
+{% extends "ml_lab_ui/base.html" %}
+{% block title %}Native source workspace · ML_Lab{% endblock %}
+{% block content %}
+<a class="back" href="{{ url_for(request.blueprint + '.workbench_intake', step='profile') }}">← Guided intake</a>
+<section class="workspace-head">
+  <div>
+    <p class="eyebrow">Guided data intake · {{ mode_record.label }}</p>
+    <h1>Native source is ready for structural work</h1>
+    <p class="lede">A matrix has not been created. This workflow keeps the chosen JSON/XML source in its native structure until a record and field extraction is explicitly configured.</p>
+  </div>
+</section>
+<p class="mlwb-intake-scope-note">No flat rows, parent-field carry-through, or nested-record interpretation has been inferred.</p>
+<section class="panel">
+  <h2>Selected source and structure choices</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Source</th><th>Format</th><th>Record root</th><th>JSON scope</th><th>Fingerprint</th></tr></thead>
+    <tbody>{% for source in structure.sources %}
+      <tr><td><code>{{ source.relative_path }}</code></td><td>{{ source.kind|capitalize }}</td>
+      <td>{{ source.record_root or 'Not selected' }}</td><td>{{ source.json_scope or '—' }}</td>
+      <td><code>{{ source.source_sha256 }}</code></td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+  <div class="button-row"><a class="button secondary" href="{{ url_for(request.blueprint + '.workbench_intake', step='structure') }}">Review structure choices</a></div>
+</section>
+{% endblock %}
