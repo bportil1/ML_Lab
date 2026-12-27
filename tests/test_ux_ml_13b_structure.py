@@ -6,8 +6,9 @@ import unittest
 
 from ml_lab.ui.data_intake_draft import inspect_declared_sources, save_intake_draft
 from ml_lab.ui.data_intake_structure import (
+    choose_relation_primary,
     get_intake_structure, inspect_structure_options, save_intake_structure,
-    select_intake_structure, verify_intake_structure,
+    select_intake_structure, select_relation_keys, verify_intake_structure,
 )
 
 
@@ -90,6 +91,50 @@ class GuidedStructureAcceptance(unittest.TestCase):
             result = select_intake_structure(root, "native_hierarchical", draft,
                                              {"json_scope_0": "whole_document"})
             self.assertEqual(result["sources"][0]["json_scope"], "whole_document")
+
+    def test_related_files_require_explicit_primary_and_key_pairs(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            people = root / "people.csv"
+            tests = root / "tests.csv"
+            results = root / "results.csv"
+            write_csv(people, [["person_id", "name"], ["P1", "A"]])
+            write_csv(tests, [["test_id", "person_ref"], ["T1", "P1"]])
+            write_csv(results, [["case", "test_ref", "score"], ["C1", "T1", "7"]])
+            paths = f"{people}\n{tests}\n{results}"
+            draft = {"mode": "related_files", "sources":
+                     inspect_declared_sources(root, "related_files", paths)}
+            structure = select_intake_structure(root, "related_files", draft, {
+                "header_mode_0": "present", "header_mode_1": "present",
+                "header_mode_2": "present",
+            })
+            with self.assertRaisesRegex(ValueError, "primary table"):
+                select_relation_keys(structure, {})
+            structure = choose_relation_primary(structure, "people.csv")
+            joined = select_relation_keys(structure, {
+                "primary_key_1": "person_id", "source_key_1": "person_ref",
+                "primary_key_2": "person_id", "source_key_2": "test_ref",
+            })
+            self.assertEqual(joined["primary_source"], "people.csv")
+            self.assertEqual(len(joined["relation_mappings"]), 2)
+            self.assertEqual(joined["relation_mappings"][0]["source_path"], "tests.csv")
+            self.assertEqual(choose_relation_primary(joined, "people.csv")["relation_mappings"],
+                             joined["relation_mappings"])
+            self.assertEqual(choose_relation_primary(joined, "tests.csv")["relation_mappings"], [])
+            with self.assertRaisesRegex(ValueError, "Choose a key column"):
+                select_relation_keys(structure, {
+                    "primary_key_1": "missing", "source_key_1": "person_ref",
+                    "primary_key_2": "person_id", "source_key_2": "test_ref",
+                })
+
+    def test_join_mapping_is_not_materialized(self):
+        root = Path(__file__).resolve().parents[1]
+        template = (root / "src/ml_lab/ui/templates/ml_lab_ui/workbench_intake_structure.html").read_text()
+        routes = (root / "src/ml_lab/ui/workbench_routes.py").read_text()
+        self.assertIn("Save join-key mappings", template)
+        self.assertIn("No join, row expansion", template)
+        self.assertIn("choose_relation_primary", routes)
+        self.assertIn("select_relation_keys", routes)
 
     def test_structure_is_persisted_per_instance_and_invalidated_with_new_source(self):
         with tempfile.TemporaryDirectory() as directory:

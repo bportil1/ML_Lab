@@ -134,6 +134,54 @@ def select_intake_structure(project_root: str | Path, mode: str, draft: dict,
     }
 
 
+def choose_relation_primary(structure: dict, primary_source: str) -> dict:
+    """Set the explicit reference table for a related-files workflow."""
+    if structure.get("mode") != "related_files":
+        raise ValueError("Primary-table selection is available only for related files.")
+    paths = {item.get("relative_path") for item in structure.get("sources", [])}
+    if primary_source not in paths:
+        raise ValueError("Choose a primary table from the reviewed source list.")
+    updated = dict(structure)
+    if structure.get("primary_source") == primary_source:
+        return updated
+    updated["primary_source"] = primary_source
+    updated["relation_mappings"] = []
+    return updated
+
+
+def select_relation_keys(structure: dict, submitted: dict) -> dict:
+    """Record one explicitly selected direct key pair per related file."""
+    if structure.get("mode") != "related_files":
+        raise ValueError("Join-key selection is available only for related files.")
+    sources = structure.get("sources", [])
+    primary_path = structure.get("primary_source")
+    primary = next((item for item in sources if item.get("relative_path") == primary_path), None)
+    if primary is None:
+        raise ValueError("Choose a primary table before selecting join keys.")
+    primary_columns = set(primary.get("columns", []))
+    mappings = []
+    for index, source in enumerate(sources):
+        if source.get("relative_path") == primary_path:
+            continue
+        primary_key = str(submitted.get(f"primary_key_{index}", ""))
+        source_key = str(submitted.get(f"source_key_{index}", ""))
+        source_columns = set(source.get("columns", []))
+        if primary_key not in primary_columns:
+            raise ValueError(f"Choose a key column from the primary table for {source['relative_path']}.")
+        if source_key not in source_columns:
+            raise ValueError(f"Choose a key column from {source['relative_path']}.")
+        mappings.append({
+            "source_path": source["relative_path"],
+            "primary_key": primary_key,
+            "source_key": source_key,
+        })
+    if len(mappings) != len(sources) - 1:
+        raise ValueError("Select a key mapping for every non-primary source.")
+    updated = dict(structure)
+    updated["relation_mappings"] = mappings
+    return updated
+
+
 def _ensure_table(db) -> None:
     db.execute("""CREATE TABLE IF NOT EXISTS mlwb_intake_structure (
         instance_id TEXT PRIMARY KEY,

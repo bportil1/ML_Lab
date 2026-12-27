@@ -21,6 +21,9 @@
 {% if saved_notice %}<section class="alert mlwb-intake-saved" role="status">Structure choices saved for this workbench and source revision.</section>{% endif %}
 
 {% set saved_sources = structure.sources if structure else [] %}
+{% if mode == 'related_files' and structure %}
+<p class="mlwb-intake-scope-note">Changing a header choice and saving it again clears the saved key mappings. The mappings will need to be confirmed against the revised columns.</p>
+{% endif %}
 <form method="post" class="mlwb-intake-structure-form">
   {% for option in options %}
   {% set saved = saved_sources | selectattr('relative_path', 'equalto', option.relative_path) | first %}
@@ -38,10 +41,11 @@
         <label class="mlwb-intake-radio"><input type="radio" name="{{ header_field }}" value="absent" {% if selected_header == 'absent' %}checked{% endif %} required> First row contains data</label>
         <p class="tiny muted">The earlier parser guess was {{ option.header_guess }}. Your choice here controls the column names used in the next step.</p>
       </fieldset>
-      {% if option.columns %}
+      {% set shown_columns = saved.columns if saved else option.columns %}
+      {% if shown_columns %}
       <details class="mlwb-intake-column-preview">
-        <summary>Preview column names · {{ option.columns|length }}</summary>
-        <ol>{% for column in option.columns %}<li><code>{{ column }}</code></li>{% endfor %}</ol>
+        <summary>Preview column names · {{ shown_columns|length }}</summary>
+        <ol>{% for column in shown_columns %}<li><code>{{ column }}</code></li>{% endfor %}</ol>
       </details>
       {% endif %}
       {% if mode == 'header_hierarchy' %}
@@ -85,7 +89,71 @@
   {% endfor %}
 
   {% if mode == 'related_files' %}
-  <p class="mlwb-intake-scope-note"><strong>Related files remain separate sources at this step.</strong> No join key or relationship is inferred from matching column names.</p>
+    {% if structure %}
+    <section class="panel mlwb-intake-relation-setup">
+      <p class="eyebrow">Related-file mapping</p>
+      {% if structure.primary_source %}
+        {% set primary = structure.sources | selectattr('relative_path', 'equalto', structure.primary_source) | first %}
+        <h2>Reference table · {{ primary.relative_path }}</h2>
+        <p>Each other file will be mapped directly to this table. Select one key column on each side. Matching names are not preselected.</p>
+        {% if structure.relation_mappings %}
+        <div class="mlwb-intake-saved-mappings"><strong>Saved mappings</strong>
+          <ul>{% for mapping in structure.relation_mappings %}<li><code>{{ primary.relative_path }}.{{ mapping.primary_key }}</code> ↔ <code>{{ mapping.source_path }}.{{ mapping.source_key }}</code></li>{% endfor %}</ul>
+        </div>
+        {% endif %}
+        <form method="post" class="mlwb-intake-join-form">
+          <input type="hidden" name="action" value="save_relation_keys">
+          {% for source in structure.sources %}
+            {% if source.relative_path != structure.primary_source %}
+              {% set source_index = loop.index0 %}
+              {% set existing = structure.relation_mappings | selectattr('source_path', 'equalto', source.relative_path) | first %}
+              <fieldset>
+                <legend>Map {{ source.relative_path }}</legend>
+                <label for="primary-key-{{ source_index }}">Key in {{ primary.relative_path }}</label>
+                <select id="primary-key-{{ source_index }}" name="primary_key_{{ source_index }}" required>
+                  <option value="">Choose a primary-table key</option>
+                  {% for column in primary.columns %}<option value="{{ column }}" {% if existing and existing.primary_key == column %}selected{% endif %}>{{ column }}</option>{% endfor %}
+                </select>
+                <label for="source-key-{{ source_index }}">Matching key in {{ source.relative_path }}</label>
+                <select id="source-key-{{ source_index }}" name="source_key_{{ source_index }}" required>
+                  <option value="">Choose a source key</option>
+                  {% for column in source.columns %}<option value="{{ column }}" {% if existing and existing.source_key == column %}selected{% endif %}>{{ column }}</option>{% endfor %}
+                </select>
+              </fieldset>
+            {% endif %}
+          {% endfor %}
+          <button class="button" type="submit">Save join-key mappings</button>
+        </form>
+        <details class="mlwb-intake-change-primary">
+          <summary>Change reference table</summary>
+          <p class="tiny muted">Selecting a different reference table clears the current key mappings.</p>
+          <form method="post" class="mlwb-intake-primary-form">
+            <input type="hidden" name="action" value="choose_relation_primary">
+            <label for="mlwb-primary-source">Reference table</label>
+            <select id="mlwb-primary-source" name="primary_source" required>
+              {% for source in structure.sources %}<option value="{{ source.relative_path }}" {% if source.relative_path == structure.primary_source %}selected{% endif %}>{{ source.relative_path }}</option>{% endfor %}
+            </select>
+            <button class="button secondary" type="submit">Use this reference table</button>
+          </form>
+        </details>
+      {% else %}
+        <h2>Choose a reference table</h2>
+        <p>Every other selected file will be mapped directly to this table.</p>
+        <form method="post" class="mlwb-intake-primary-form">
+          <input type="hidden" name="action" value="choose_relation_primary">
+          <label for="mlwb-primary-source">Reference table</label>
+          <select id="mlwb-primary-source" name="primary_source" required>
+            <option value="">Choose a table</option>
+            {% for source in structure.sources %}<option value="{{ source.relative_path }}">{{ source.relative_path }}</option>{% endfor %}
+          </select>
+          <button class="button" type="submit">Choose reference table</button>
+        </form>
+      {% endif %}
+      <p class="tiny muted">Key mapping is recorded only. No join, row expansion, duplicate resolution, or output is performed in this step.</p>
+    </section>
+    {% else %}
+    <p class="mlwb-intake-scope-note">Save the header choices above before mapping the related tables.</p>
+    {% endif %}
   {% endif %}
   {% if mode == 'native_hierarchical' %}
   <p class="mlwb-intake-scope-note">Selecting a record candidate records a structural choice only. It does not extract rows or choose which parent values carry through.</p>

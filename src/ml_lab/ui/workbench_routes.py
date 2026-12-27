@@ -165,9 +165,9 @@ def install_workbench_routes(
 
         if step == "structure":
             from .data_intake_structure import (
-                get_intake_structure, inspect_structure_options,
+                choose_relation_primary, get_intake_structure, inspect_structure_options,
                 save_intake_structure, select_intake_structure,
-                verify_intake_structure,
+                select_relation_keys, verify_intake_structure,
             )
             if draft is None or draft.get("mode") != mode:
                 return redirect(url_for(request.blueprint + ".workbench_intake"))
@@ -180,9 +180,21 @@ def install_workbench_routes(
                 verify_intake_draft(project_root, draft)
                 options = inspect_structure_options(project_root, draft)
                 if request.method == "POST":
-                    structure = select_intake_structure(
-                        project_root, mode, draft, request.form.to_dict(),
-                    )
+                    action = request.form.get("action", "save_structure")
+                    if action in {"choose_relation_primary", "save_relation_keys"}:
+                        structure = verify_intake_structure(draft, saved, mode)
+                        if structure is None:
+                            raise ValueError("Save source structure choices before mapping related files.")
+                        if action == "choose_relation_primary":
+                            structure = choose_relation_primary(
+                                structure, request.form.get("primary_source", ""),
+                            )
+                        else:
+                            structure = select_relation_keys(structure, request.form.to_dict())
+                    else:
+                        structure = select_intake_structure(
+                            project_root, mode, draft, request.form.to_dict(),
+                        )
                     save_intake_structure(project_root, context["instance_id"], structure)
                     return redirect(url_for(request.blueprint + ".workbench_intake",
                                             step="structure", saved="1"))

@@ -517,6 +517,16 @@ body.mlwb-hia-popout .mlwb-shared-graph [data-graph-surface] { min-height: 65vh;
 .mlwb-intake-column-preview ul { max-height: 20rem; overflow: auto; padding-left: 1.5rem; }
 .mlwb-intake-column-preview li { margin: .2rem 0; overflow-wrap: anywhere; }
 .mlwb-intake-structure-card select { max-width: 100%; }
+.mlwb-intake-relation-setup { display: grid; gap: .75rem; }
+.mlwb-intake-join-form,
+.mlwb-intake-primary-form { display: grid; gap: .55rem; }
+.mlwb-intake-join-form fieldset { display: grid; gap: .45rem; }
+.mlwb-intake-join-form select,
+.mlwb-intake-primary-form select { max-width: 100%; }
+.mlwb-intake-saved-mappings { padding: .65rem .8rem; border-radius: .5rem; background: var(--pah-surface-2, #f5f8fc); }
+.mlwb-intake-saved-mappings ul { margin-bottom: .2rem; }
+.mlwb-intake-saved-mappings li { overflow-wrap: anywhere; }
+.mlwb-intake-change-primary { margin-top: .5rem; }
 .mlwb-intake-saved { margin-bottom: 1rem; }
 @media (max-width: 40rem) {
   .mlwb-intake-source-card-head { display: block; }
