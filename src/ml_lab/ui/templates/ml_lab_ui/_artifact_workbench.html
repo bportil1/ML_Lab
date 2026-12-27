@@ -1,32 +1,55 @@
 <aside class="mlwb-awb" aria-label="Artifact Workbench"
        data-awb-url="{{ url_for(request.blueprint + '.workbench_file_context') }}">
-  <details data-awb-disclosure>
-    <summary>Artifact Workbench</summary>
-    <div class="mlwb-awb-content">
-      <p data-awb-status role="status" aria-live="polite"></p>
-      <h2>Selected physical file</h2>
-      <label>Project file path <input type="text" data-awb-path data-project-file-picker data-picker-kind="file"></label>
-      <div class="button-row">
-        <button type="button" data-awb-action="select">Select file</button>
-        <button type="button" data-awb-action="clear">Clear selection</button>
-        <button type="button" data-awb-action="active">Select active dataset file</button>
+  <header class="mlwb-awb-header">
+    <h2>Artifact Workbench</h2>
+    <span>Project workspace</span>
+  </header>
+  <div class="mlwb-awb-content">
+    <p data-awb-status role="status" aria-live="polite"></p>
+    <section aria-labelledby="mlwb-awb-source-heading">
+      <h3 id="mlwb-awb-source-heading">Working space</h3>
+      <p class="mlwb-awb-root"><span>Project root</span><code data-awb-root>Loading…</code></p>
+      <label for="mlwb-awb-path">Selected file</label>
+      <input id="mlwb-awb-path" type="text" data-awb-path
+             data-project-file-picker data-picker-kind="file" autocomplete="off">
+      <div class="mlwb-awb-actions">
+        <button type="button" data-awb-action="select">Use selected file</button>
+        <button type="button" class="secondary" data-awb-action="active">Use active dataset</button>
+        <button type="button" class="quiet" data-awb-action="clear">Clear</button>
       </div>
-      <p><code data-awb-selected>No file selected</code></p>
-      <h2>Transform input</h2>
-      <p>Binding is explicit. Changing the selected file leaves this input unchanged.</p>
-      <p><code data-awb-input>No input bound</code></p>
-      <div class="button-row">
-        <button type="button" data-awb-action="bind">Bind selected CSV/TSV</button>
-        <button type="button" data-awb-action="unbind">Clear input</button>
-        <a data-awb-launch hidden>Open Transform and clean</a>
+      <p class="mlwb-awb-current"><strong>Current file</strong><code data-awb-selected>No file selected</code></p>
+    </section>
+
+    <section aria-labelledby="mlwb-awb-history-heading">
+      <h3 id="mlwb-awb-history-heading">Checkpoints and branches</h3>
+      <label for="mlwb-awb-checkpoint-select">Checkpoint</label>
+      <select id="mlwb-awb-checkpoint-select" data-awb-checkpoint-select>
+        <option value="">No checkpoint selected</option>
+      </select>
+      <label for="mlwb-awb-branch-select">Branch</label>
+      <select id="mlwb-awb-branch-select" data-awb-branch-select>
+        <option value="">Choose a branch</option>
+      </select>
+      <p class="mlwb-awb-note">Selecting a checkpoint sets the starting point for the next branch. Existing file selection and operation input remain separate.</p>
+      <label for="mlwb-awb-label">New checkpoint name</label>
+      <input id="mlwb-awb-label" data-awb-label type="text" maxlength="200">
+      <button type="button" data-awb-action="checkpoint">Save checkpoint and branch here</button>
+      <h4>Selected checkpoint history</h4>
+      <ol data-awb-history class="mlwb-awb-history">
+        <li>No checkpoint selected.</li>
+      </ol>
+    </section>
+
+    <details class="mlwb-awb-input">
+      <summary>Operation input</summary>
+      <p>Binding is explicit. Selecting a file or checkpoint does not change the operation input.</p>
+      <code data-awb-input>No input bound</code>
+      <div class="mlwb-awb-actions">
+        <button type="button" data-awb-action="bind">Bind current file</button>
+        <button type="button" class="secondary" data-awb-action="unbind">Clear input</button>
+        <a class="button secondary" data-awb-launch hidden>Open Transform and clean</a>
       </div>
-      <h2>Checkpoints and branches</h2>
-      <p>Save a verified copy of the selected file. Selecting a checkpoint allows a new branch from it.</p>
-      <label>Checkpoint label <input data-awb-label type="text"></label>
-      <button type="button" data-awb-action="checkpoint">Create checkpoint from selection</button>
-      <div data-awb-checkpoints></div>
-      <h2>Published artifacts</h2>
-      <a href="{{ url_for(request.blueprint + '.workbench_artifacts') }}">Browse verified publications and existing work</a>
-    </div>
-  </details>
+    </details>
+    <a class="mlwb-awb-publications" href="{{ url_for(request.blueprint + '.workbench_artifacts') }}">Browse verified publications</a>
+  </div>
 </aside>

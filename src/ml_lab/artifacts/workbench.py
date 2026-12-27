@@ -54,8 +54,41 @@ def state(project_root, instance_id):
     with store._connection() as db:
         row = db.execute("SELECT * FROM mlwb_file_context WHERE instance_id=?", (instance_id,)).fetchone()
         checkpoints = [dict(r) for r in db.execute(
-            "SELECT * FROM mlwb_checkpoints ORDER BY created_at DESC, id")]
-    return {"selection": dict(row) if row else {}, "checkpoints": checkpoints}
+            "SELECT * FROM mlwb_checkpoints ORDER BY created_at, id")]
+    by_id = {item["id"]: item for item in checkpoints}
+    children = {item["id"]: [] for item in checkpoints}
+    for item in checkpoints:
+        if item.get("parent_id") in children:
+            children[item["parent_id"]].append(item["id"])
+
+    def lineage(checkpoint_id):
+        chain, seen = [], set()
+        current = by_id.get(checkpoint_id)
+        while current is not None and current["id"] not in seen:
+            seen.add(current["id"])
+            chain.append(current)
+            current = by_id.get(current.get("parent_id"))
+        chain.reverse()
+        return chain
+
+    branches = []
+    for item in checkpoints:
+        if children[item["id"]]:
+            continue
+        chain = lineage(item["id"])
+        branches.append({
+            "tip_id": item["id"],
+            "label": " → ".join(node["label"] for node in chain),
+            "checkpoint_ids": [node["id"] for node in chain],
+        })
+    selection = dict(row) if row else {}
+    selected_checkpoint = selection.get("selected_checkpoint")
+    selected_history = lineage(selected_checkpoint) if selected_checkpoint else []
+    selected_branch = next((branch["tip_id"] for branch in branches
+                            if selected_checkpoint == branch["tip_id"]), None)
+    return {"selection": selection, "checkpoints": checkpoints,
+            "branches": branches, "history": selected_history,
+            "selected_branch": selected_branch}
 
 
 def update(project_root, instance_id, action, *, path=None, checkpoint_id=None, label=None):
@@ -77,6 +110,10 @@ def update(project_root, instance_id, action, *, path=None, checkpoint_id=None, 
                 selected_path=excluded.selected_path, selected_sha=excluded.selected_sha,
                 selected_checkpoint=excluded.selected_checkpoint""",
                 (instance_id, relative, digest, checkpoint_id or None))
+    elif action == "select_branch":
+        if not checkpoint_id:
+            raise ValueError("Choose a checkpoint branch.")
+        return update(root, instance_id, "select", checkpoint_id=checkpoint_id)
     elif action == "clear":
         with store._connection(write=True) as db:
             db.execute("""UPDATE mlwb_file_context SET selected_path=NULL,selected_sha=NULL,

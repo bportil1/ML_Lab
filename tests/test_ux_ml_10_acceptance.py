@@ -80,7 +80,7 @@ class InterfaceContractAcceptance(unittest.TestCase):
         self.assertIn("Remove feature", profile)
         self.assertIn("Restore", profile)
         base = (templates / "base.html").read_text()
-        self.assertIn("Artifact Workbench", base)
+        self.assertIn('{% include "ml_lab_ui/_artifact_workbench.html" %}', base)
         self.assertIn("ml_lab_operation_feedback.js", base)
 
 
