@@ -1,0 +1,48 @@
+.mlwb-workflow-switch {
+  width: min(34rem, calc(100vw - 2rem));
+  box-sizing: border-box;
+  border: 1px solid #9aabba;
+  border-radius: 5px;
+  padding: 1.1rem 1.2rem;
+  color: #17212b;
+  background: #fff;
+  box-shadow: 0 14px 48px #0004;
+}
+.mlwb-workflow-switch::backdrop { background: rgb(16 35 53 / .58); }
+.mlwb-workflow-switch h2 { margin: 0 0 .6rem; color: #102d4f; font-size: 1.15rem; }
+.mlwb-workflow-switch p { margin: 0; line-height: 1.55; font-size: .88rem; }
+.mlwb-workflow-switch-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: .5rem;
+  margin-top: 1.2rem;
+}
+.mlwb-workflow-switch-actions button {
+  border: 1px solid #173d67;
+  border-radius: 4px;
+  padding: .55rem .75rem;
+  background: #173d67;
+  color: #fff;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+.mlwb-workflow-switch-actions button.secondary { background: #fff; color: #173d67; }
+.mlwb-workflow-switch-actions button:disabled { cursor: wait; opacity: .65; }
+.mlwb-saved-workflow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding: .85rem 0;
+  border-bottom: 1px solid #d5dee6;
+}
+.mlwb-saved-workflow:last-child { border-bottom: 0; }
+.mlwb-saved-workflow.current { background: #f3f7fa; }
+.mlwb-saved-workflow h2 { margin: 0 0 .25rem; font-size: .9rem; }
+.mlwb-saved-workflow p { margin: .18rem 0; color: #536779; font-size: .75rem; }
+.mlwb-saved-workflow form { flex: none; }
+@media (max-width: 620px) {
+  .mlwb-saved-workflow { align-items: flex-start; flex-direction: column; }
+}

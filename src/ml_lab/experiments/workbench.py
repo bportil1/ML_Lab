@@ -94,6 +94,22 @@ def get_workbench_instance(store: ExperimentStore, instance_id: str) -> dict[str
     return response
 
 
+def list_workbench_instances(store: ExperimentStore) -> list[dict[str, Any]]:
+    """List saved instance metadata without re-reading any selected data files."""
+    with store._connection() as db:
+        rows = db.execute(
+            """SELECT instance_id, created_at, updated_at, experiment_id,
+                      experiment_revision
+               FROM workbench_instances
+               ORDER BY updated_at DESC, created_at DESC, instance_id"""
+        ).fetchall()
+    return [
+        {"instance_id": row["instance_id"], "created_at": row["created_at"],
+         "updated_at": row["updated_at"], "has_dataset": row["experiment_id"] is not None}
+        for row in rows
+    ]
+
+
 def _update_binding(
     store: ExperimentStore,
     instance_id: str,

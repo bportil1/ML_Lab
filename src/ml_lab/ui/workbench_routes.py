@@ -115,6 +115,50 @@ def install_workbench_routes(
             )
         return response
 
+    @blueprint.post("/workbench/new-workflow")
+    def workbench_new_workflow():
+        """Start a clean per-instance workflow without clearing saved state."""
+        from ml_lab.experiments import ExperimentStore, create_workbench_instance
+
+        store = ExperimentStore(project_root)
+        # Existing rows and per-instance intake state remain untouched. Avoid
+        # revalidating a potentially large active source while switching away.
+        new_context = create_workbench_instance(store)
+        g.ml_lab_workbench_instance_id = new_context["instance_id"]
+        return redirect(url_for(request.blueprint + ".workbench_data_path"))
+
+    @blueprint.get("/workbench/saved-workflows")
+    def workbench_saved_workflows():
+        from ml_lab import __version__
+        from ml_lab.experiments import ExperimentStore, list_workbench_instances
+
+        sessions = list_workbench_instances(ExperimentStore(project_root))
+        current_id = getattr(g, "ml_lab_workbench_instance_id", None) or request.cookies.get(cookie_name, "")
+        return render_template(
+            "ml_lab_ui/workbench_saved_workflows.html", version=__version__,
+            sessions=sessions, current_instance_id=current_id,
+            error=request.args.get("error"),
+        )
+
+    @blueprint.post("/workbench/resume-workflow")
+    def workbench_resume_workflow():
+        from ml_lab.experiments import (
+            ExperimentStore, WorkbenchInstanceError, get_workbench_instance,
+        )
+        from .data_path_modes import get_data_path_mode
+
+        identifier = request.form.get("instance_id", "")
+        store = ExperimentStore(project_root)
+        try:
+            get_workbench_instance(store, identifier)
+        except WorkbenchInstanceError as exc:
+            return redirect(url_for(request.blueprint + ".workbench_saved_workflows",
+                                    error=str(exc)))
+        g.ml_lab_workbench_instance_id = identifier
+        if get_data_path_mode(project_root, identifier):
+            return redirect(url_for(request.blueprint + ".workbench_intake", step="source"))
+        return redirect(url_for(request.blueprint + ".workbench_data_path"))
+
     @blueprint.route("/workbench/data-path", methods=["GET", "POST"])
     def workbench_data_path():
         from ml_lab import __version__

@@ -18,7 +18,9 @@
   <link rel="stylesheet" href="{{ url_for(request.blueprint + '.static', filename='ml_lab_operation_feedback.css') }}">
   <script defer src="{{ url_for(request.blueprint + '.static', filename='ml_lab_operation_feedback.js') }}"></script>
   <link rel="stylesheet" href="{{ url_for(request.blueprint + '.static', filename='ml_lab_artifact_workbench.css') }}">
+  <link rel="stylesheet" href="{{ url_for(request.blueprint + '.static', filename='ml_lab_workflow_switch.css') }}">
   <script defer src="{{ url_for(request.blueprint + '.static', filename='ml_lab_artifact_workbench.js') }}"></script>
+  <script defer src="{{ url_for(request.blueprint + '.static', filename='ml_lab_workflow_switch.js') }}"></script>
   <script defer src="{{ url_for(request.blueprint + '.static', filename='ml_lab_workbench_context.js') }}"></script>
   {% if xml_workflow_instance is defined %}
   <script defer src="{{ url_for(request.blueprint + '.static', filename='ml_lab_xml_workflow.js') }}"></script>
@@ -39,7 +41,7 @@
           data-mlwb-context-url="{{ url_for(request.blueprint + '.workbench_context_api') }}">
       Active dataset: loading…
     </span>
-    <a class="button mini secondary" href="{{ url_for(request.blueprint + '.data_lab') }}">Change dataset</a>
+    <button class="button mini secondary" type="button" data-workflow-switch-open>Change dataset</button>
     {% else %}<span class="mlwb-dataset-status">Dataset context unavailable in legacy UI</span>{% endif %}
 
     <a class="button mini secondary" href="{{ url_for(request.blueprint + '.workbench_jobs') }}">Jobs</a>
@@ -157,5 +159,19 @@
     {% include "ml_lab_ui/_artifact_workbench.html" %}
   </div>
   {% block scripts %}{% endblock %}
+  <dialog class="mlwb-workflow-switch" data-workflow-switch-dialog
+          aria-labelledby="mlwb-workflow-switch-title" aria-describedby="mlwb-workflow-switch-description">
+    <form method="post" action="{{ url_for(request.blueprint + '.workbench_new_workflow') }}">
+      <h2 id="mlwb-workflow-switch-title">Start a new workflow?</h2>
+      <p id="mlwb-workflow-switch-description">
+        Submitted intake choices, the active dataset selection, and checkpoint bindings remain saved with the current project workflow. A new empty workflow will open at data-path selection. Unsaved edits on this page will be discarded.
+      </p>
+      <p><a href="{{ url_for(request.blueprint + '.workbench_saved_workflows') }}">Return to a saved workflow</a></p>
+      <div class="mlwb-workflow-switch-actions">
+        <button type="button" class="secondary" data-workflow-switch-cancel>Stay here</button>
+        <button type="submit">Start new workflow</button>
+      </div>
+    </form>
+  </dialog>
 </body>
 </html>

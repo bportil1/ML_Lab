@@ -1,0 +1,31 @@
+{% extends "ml_lab_ui/base.html" %}
+{% block title %}Saved workflows · ML_Lab{% endblock %}
+{% block content %}
+<section class="workspace-head">
+  <p class="eyebrow">Workflow sessions</p>
+  <h1>Saved workflows</h1>
+  <p class="lede">Each workflow keeps its own intake progress and workbench selection in this project.</p>
+</section>
+{% if error %}<section class="alert data-alert" role="alert">{{ error }}</section>{% endif %}
+<section class="panel mlwb-saved-workflows" aria-label="Saved workflows">
+  {% if sessions %}
+    {% for session in sessions %}
+    <article class="mlwb-saved-workflow{% if session.instance_id == current_instance_id %} current{% endif %}">
+      <div>
+        <h2>{% if session.instance_id == current_instance_id %}Current workflow{% else %}Saved workflow{% endif %}</h2>
+        <p>Started {{ session.created_at }} · Last dataset update {{ session.updated_at }}</p>
+        <p>{% if session.has_dataset %}An active dataset selection is saved{% else %}No active dataset selection{% endif %}</p>
+      </div>
+      <form method="post" action="{{ url_for(request.blueprint + '.workbench_resume_workflow') }}">
+        <input type="hidden" name="instance_id" value="{{ session.instance_id }}">
+        <button class="button{% if session.instance_id == current_instance_id %} secondary{% endif %}" type="submit">
+          {% if session.instance_id == current_instance_id %}Open current workflow{% else %}Resume workflow{% endif %}
+        </button>
+      </form>
+    </article>
+    {% endfor %}
+  {% else %}
+    <p>No saved workflow sessions are available in this project.</p>
+  {% endif %}
+</section>
+{% endblock %}
