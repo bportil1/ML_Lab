@@ -2544,6 +2544,7 @@ def create_ui_blueprint(
             test_graph_url=url_for(request.blueprint + ".owned_matrix_test_graph", token=token, **binding, header_mode=header_mode),
             test_match_graph_url=url_for(request.blueprint + ".owned_matrix_test_match_graph", token=token, **binding, header_mode=header_mode),
             test_selection_graph_url=url_for(request.blueprint + ".owned_matrix_test_selection_graph", token=token, **binding, header_mode=header_mode),
+            test_checkpoint_url=url_for(request.blueprint + ".owned_matrix_test_checkpoint", token=token, **binding, header_mode=header_mode),
             hierarchy_publish_url=url_for(request.blueprint + ".owned_matrix_hierarchy_publish", token=token, **binding, header_mode=header_mode),
             hierarchy_inventory_url=url_for(request.blueprint + ".workbench_hierarchical_publications"),
             finalize_url=url_for(request.blueprint + ".owned_matrix_finalize", token=token, **binding, header_mode=header_mode),
@@ -2572,6 +2573,76 @@ def create_ui_blueprint(
             return jsonify({"error": str(exc)}), 400
         response = jsonify(result)
         response.headers["Cache-Control"] = "no-store"
+        return response
+
+    @blueprint.get("/workbench/structured-test-checkpoint/open")
+    def resume_test_checkpoint():
+        from ml_lab.artifacts.structured_test_checkpoints import (
+            _checkpoint_record, inspect_test_checkpoint, restore_test_checkpoint)
+        from ml_lab.artifacts.discovery import _project_file
+        try:
+            checkpoint_id = request.args.get("checkpoint_id")
+            if checkpoint_id:
+                _, doc, _ = _checkpoint_record(project_root, checkpoint_id)
+            else:
+                item, doc = inspect_test_checkpoint(project_root, request.args.get("primary_path"))
+                if (item.verification.status != "verified" or
+                        item.descriptor.artifact_id != request.args.get("artifact_id")):
+                    raise ValueError("Checkpoint identity changed; refresh the artifact inventory.")
+            restored = restore_test_checkpoint(project_root, doc["checkpoint_id"])
+            if restored != doc:
+                raise ValueError("Checkpoint record does not match the publication.")
+            source_path = _project_file(project_root, doc["source_path"])
+            binding = {}
+            if doc["collection_manifest"]:
+                binding["collection_token"] = sign_path(str(_project_file(project_root, doc["collection_manifest"])))
+            return redirect(url_for(request.blueprint + ".matrix_editor", token=sign_path(str(source_path)),
+                                    header_mode=doc["header_mode"], test_checkpoint=doc["checkpoint_id"], **binding))
+        except data.MatrixSourceChanged as exc:
+            return jsonify({"error": str(exc)}), 409
+        except (OSError, ValueError, TypeError, KeyError) as exc:
+            return jsonify({"error": str(exc)}), 400
+
+    @blueprint.post("/data/source/<token>/matrix/test-checkpoints")
+    def owned_matrix_test_checkpoint(token: str):
+        path = verify_path(token)
+        if path.resolve() != path:
+            abort(404)
+        try:
+            from ml_lab.artifacts.structured_test_checkpoints import (
+                list_test_checkpoints, publish_test_checkpoint, restore_test_checkpoint)
+            payload = request.get_json(silent=True)
+            if not isinstance(payload, dict) or not isinstance(payload.get("source"), dict):
+                raise ValueError("An exact source and checkpoint action are required.")
+            mode = payload.get("mode")
+            header = request.args.get("header_mode", "auto")
+            manifest = _bound_collection_manifest()
+            if mode == "list" and set(payload) == {"mode", "source", "column_id"}:
+                snapshot = data.resolve_matrix_source(path, expected_source=payload["source"],
+                    header_mode=header, collection_manifest=manifest)
+                if payload["column_id"] not in {c["id"] for c in snapshot["columns"]}:
+                    raise ValueError("Unknown source column.")
+                result = {"checkpoints": list_test_checkpoints(project_root, payload["source"], payload["column_id"])}
+            elif mode == "save" and set(payload) == {"mode", "source", "column_id", "rules", "parent_id", "label"}:
+                result = {"checkpoint": publish_test_checkpoint(project_root, path,
+                    source=payload["source"], column_id=payload["column_id"], rules=payload["rules"],
+                    parent_id=payload["parent_id"], label=payload["label"], header_mode=header,
+                    collection_manifest=manifest)}
+            elif mode == "restore" and set(payload) == {"mode", "source", "checkpoint_id"}:
+                doc = restore_test_checkpoint(project_root, payload["checkpoint_id"], expected_source=payload["source"])
+                from ml_lab.artifacts.structured_test_checkpoints import _relative
+                if _relative(project_root, path) != doc["source_path"]:
+                    raise ValueError("Checkpoint belongs to another source.")
+                result = {"checkpoint": doc}
+            else:
+                raise ValueError("Invalid checkpoint action.")
+            result["schema"] = "ml-lab.structured-test-checkpoint-response@1"
+        except data.MatrixSourceChanged as exc:
+            return jsonify({"error": str(exc)}), 409
+        except (OSError, ValueError, TypeError, KeyError, AttributeError, ImportError) as exc:
+            return jsonify({"error": str(exc)}), 400
+        response = jsonify(result)
+        response.headers["Cache-Control"] = "private, no-store"
         return response
 
     @blueprint.post("/data/source/<token>/matrix/test-selection-graph")

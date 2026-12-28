@@ -140,6 +140,11 @@ def _hia(root, relative):
     return inspect_analysis_publication(root, relative)[0]
 
 
+def _structured_test(root, relative):
+    from .structured_test_checkpoints import inspect_test_checkpoint
+    return inspect_test_checkpoint(root, relative)[0]
+
+
 def _under(relative, directory):
     return Path(relative).parts[:2] == tuple(directory.split('/'))
 
@@ -150,6 +155,7 @@ PRODUCER_ADAPTERS = (
     ProducerAdapter('xml_collection', lambda p: p.endswith(('.csv.collection.json', '.tsv.collection.json')), _collection),
     ProducerAdapter('typed_xml_preview', lambda p: _under(p, 'artifacts/xml_typed_previews') and p.endswith('.json'), lambda r, p: _typed(r, p, preview=True)),
     ProducerAdapter('typed_xml_records', lambda p: _under(p, 'artifacts/xml_typed_records') and p.endswith('.json'), lambda r, p: _typed(r, p, preview=False)),
+    ProducerAdapter('structured_test_network', lambda p: _under(p, 'artifacts/structured_test_network') and p.endswith('.stn.json'), _structured_test),
     ProducerAdapter('hia_analysis', lambda p: _under(p, 'artifacts/hia_analysis') and p.endswith('.analysis.json'), _hia),
     ProducerAdapter('derived_dataset', lambda p: p.endswith(('.csv.manifest.json', '.tsv.manifest.json')), inspect_derived),
     ProducerAdapter('profile_run', lambda p: Path(p).parts[:3] == ('analysis', 'data', 'profile_runs') and len(Path(p).parts) == 5 and Path(p).name == 'manifest.json', inspect_profile),

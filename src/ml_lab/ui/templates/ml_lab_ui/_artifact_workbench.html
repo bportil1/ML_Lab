@@ -1,5 +1,6 @@
 <aside class="mlwb-awb" aria-label="Artifact Workbench"
-       data-awb-url="{{ url_for(request.blueprint + '.workbench_file_context') }}">
+       data-awb-url="{{ url_for(request.blueprint + '.workbench_file_context') }}"
+       data-awb-test-open-url="{{ url_for(request.blueprint + '.resume_test_checkpoint') }}">
   <header class="mlwb-awb-header">
     <h2>Artifact Workbench</h2>
     <span>Project workspace</span>
@@ -34,6 +35,7 @@
       <label for="mlwb-awb-label">New checkpoint name</label>
       <input id="mlwb-awb-label" data-awb-label type="text" maxlength="200">
       <button type="button" data-awb-action="checkpoint">Save checkpoint and branch here</button>
+      <a class="button secondary" data-awb-test-open hidden>Open test network checkpoint</a>
       <h4>Selected checkpoint history</h4>
       <ol data-awb-history class="mlwb-awb-history">
         <li>No checkpoint selected.</li>

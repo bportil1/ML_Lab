@@ -33,7 +33,7 @@ def install_artifact_routes(blueprint: Blueprint, *, project_root: Path) -> None
 
     @blueprint.get('/workbench/artifacts')
     def workbench_artifacts():
-        report = selected = structure = analysis = lifecycle = saved_network = None
+        report = selected = structure = analysis = lifecycle = saved_network = test_checkpoint = None
         error = None
         status = 200
         path = request.args.get('primary_path')
@@ -52,6 +52,11 @@ def install_artifact_routes(blueprint: Blueprint, *, project_root: Path) -> None
                 if identity is not None and item.descriptor.artifact_id != identity:
                     raise ValueError('Publication identity changed; refresh the inventory.')
                 selected = item.to_dict()
+                if item.authority == 'structured_test_network' and item.verification.status == 'verified':
+                    from ml_lab.artifacts.structured_test_checkpoints import inspect_test_checkpoint
+                    checked, test_checkpoint = inspect_test_checkpoint(project_root, path)
+                    if checked.descriptor.artifact_id != identity or checked.verification.status != 'verified':
+                        raise ValueError('Checkpoint identity changed; refresh the inventory.')
                 if item.authority == 'hia_analysis_publication' and item.verification.status == 'verified':
                     from ml_lab.artifacts.analysis_publication import inspect_analysis_publication
                     checked, doc, lineage = inspect_analysis_publication(project_root, path)
@@ -85,7 +90,7 @@ def install_artifact_routes(blueprint: Blueprint, *, project_root: Path) -> None
         from .workbench_structured_routes import (_shared_graph_available, _shared_graph_asset_revision,
                                                     _structured_controller_revision)
         response = make_response(render_template('ml_lab_ui/artifacts.html', report=report,
-                                 selected=selected, structure=structure, analysis=analysis, lifecycle=lifecycle, error=error,
+                                 selected=selected, structure=structure, analysis=analysis, lifecycle=lifecycle, test_checkpoint=test_checkpoint, error=error,
                                  saved_network=saved_network, shared_graph_available=_shared_graph_available(),
                                  shared_graph_revision=_shared_graph_asset_revision(),
                                  shared_matrix_revision=_shared_graph_asset_revision('readonly_matrix.mjs'),

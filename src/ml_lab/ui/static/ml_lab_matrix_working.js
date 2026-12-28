@@ -114,7 +114,7 @@
       const field = rule.field == null ? 'source list' : `field ${JSON.stringify(rule.field)}`;
       return rule.kind === 'nested' ? `Parent to child in ${field}` : `Adjacent entries in ${field}`;
     }
-    async function chooseRelationships() {
+    async function chooseRelationships(initialRules = []) {
       const generation = ++relationshipGeneration;
       selectedRules = []; resetNetwork(); relationshipOptions.replaceChildren(); relationshipResults.replaceChildren();
       relationshipPreview.disabled = true; relationshipStatus.textContent = 'Finding available source rules…';
@@ -134,6 +134,7 @@
         for (const option of data.options) {
           const label = document.createElement('label'), check = document.createElement('input');
           check.type = 'checkbox';
+          check.checked = initialRules.some(rule => rule.kind === option.rule.kind && rule.field === option.rule.field);
           label.append(check, document.createTextNode(` ${relationshipLabel(option.rule)} · ${option.candidate_edges} candidates`));
           const line = document.createElement('div'); line.append(label); relationshipOptions.append(line);
           checks.push([check, option.rule]);
@@ -144,6 +145,9 @@
             relationshipPreview.disabled = !selectedRules.length;
           });
         }
+        selectedRules = checks.filter(([input]) => input.checked).map(([, rule]) => rule);
+        relationshipPreview.disabled = !selectedRules.length;
+        if (initialRules.length) relationshipStatus.textContent = 'Restored checkpoint relationship rules.';
       } catch (error) { if (generation === relationshipGeneration) relationshipStatus.textContent = error.message; }
     }
     async function previewRelationships(offset = 0) {
@@ -191,7 +195,7 @@
       testGraphObserver?.disconnect(); testGraphObserver = null;
       testGraphViewer?.destroy(); testGraphViewer = null;
     }
-    let networkGeneration = 0, networkRules = null, networkId = null;
+    let networkGeneration = 0, networkRules = null, networkId = null, activeTestCheckpoint = null;
     const networkBuild = button('Build dataset network'), networkStatus = document.createElement('p');
     networkStatus.setAttribute('role', 'status');
     const networkResults = document.createElement('div');
@@ -818,6 +822,7 @@
         const nav = document.createElement('div');
         nav.append(indexButtonFor('Network lists', () => loadNetwork('components')),
           indexButtonFor('Frequency statistics', () => loadStatistics()));
+        if (root.dataset.testCheckpointUrl) nav.append(indexButtonFor('Checkpoints', () => loadTestCheckpoints()));
         if (page > 0) nav.append(indexButtonFor('Previous graph page', () => loadTestGraph(page - 1, metric)));
         if (page + 1 < data.page_count) nav.append(indexButtonFor('Next graph page', () => loadTestGraph(page + 1, metric)));
         if (data.page_count > 1) {
@@ -906,6 +911,77 @@
         }
       }
     }
+    async function checkpointRequest(body) {
+      const data = await fetchJson(root.dataset.testCheckpointUrl, body);
+      if (data.schema !== 'ml-lab.structured-test-checkpoint-response@1') throw Error('Unexpected checkpoint response');
+      return data;
+    }
+    async function loadTestCheckpoints(message = '') {
+      leaveSourceRow(); destroyTestGraph();
+      const generation = ++networkGeneration;
+      const columnId = select.value, rules = networkRules;
+      networkResults.replaceChildren(); networkStatus.textContent = 'Reading checkpoints…';
+      try {
+        const data = await checkpointRequest({mode:'list', source:initial.source, column_id:columnId});
+        if (generation !== networkGeneration) return;
+        networkStatus.textContent = message || 'Choose a checkpoint to restore or use as the parent of a new checkpoint.';
+        const parent = document.createElement('select');
+        const rootOption = document.createElement('option'); rootOption.value = ''; rootOption.textContent = 'New root';
+        parent.append(rootOption);
+        for (const item of data.checkpoints) {
+          const option = document.createElement('option'); option.value = item.id;
+          option.textContent = item.label + ' · ' + item.id.slice(0, 8) +
+            (item.parent_id ? ' · parent ' + item.parent_id.slice(0, 8) : ' · root');
+          parent.append(option);
+        }
+        parent.value = data.checkpoints.some(item => item.id === activeTestCheckpoint) ? activeTestCheckpoint : '';
+        const parentLabel = document.createElement('label'); parentLabel.textContent = 'Checkpoint / branch parent '; parentLabel.append(parent);
+        const name = document.createElement('input'); name.type = 'text'; name.maxLength = 200;
+        name.placeholder = 'Checkpoint name';
+        const nameLabel = document.createElement('label'); nameLabel.textContent = 'New checkpoint name '; nameLabel.append(name);
+        const restore = indexButtonFor('Restore selected', () => { if (parent.value) restoreTestCheckpoint(parent.value); });
+        restore.disabled = !parent.value;
+        parent.addEventListener('change', () => { restore.disabled = !parent.value; });
+        const save = indexButtonFor('Save checkpoint', async () => {
+          if (!name.value.trim()) { networkStatus.textContent = 'Enter a checkpoint name.'; return; }
+          const parentId = parent.value || null;
+          save.disabled = true; networkStatus.textContent = 'Saving checkpoint…';
+          try {
+            const saved = await checkpointRequest({mode:'save', source:initial.source, column_id:columnId,
+              rules, parent_id:parentId, label:name.value.trim()});
+            if (generation !== networkGeneration) return;
+            activeTestCheckpoint = saved.checkpoint.id;
+            await loadTestCheckpoints('Checkpoint saved. The source matrix is unchanged.');
+          } catch (error) {
+            if (generation === networkGeneration) { networkStatus.textContent = error.message; save.disabled = false; }
+          }
+        });
+        const controls = document.createElement('div');
+        controls.append(parentLabel, restore, nameLabel, save,
+          indexButtonFor('Network graph', () => loadTestGraph()));
+        networkResults.append(controls);
+      } catch (error) { if (generation === networkGeneration) networkStatus.textContent = error.message; }
+    }
+    async function restoreTestCheckpoint(id) {
+      leaveSourceRow(); destroyTestGraph();
+      const generation = ++networkGeneration;
+      networkStatus.textContent = 'Verifying and restoring checkpoint…';
+      try {
+        const data = await checkpointRequest({mode:'restore', source:initial.source, checkpoint_id:id});
+        if (generation !== networkGeneration) return;
+        const doc = data.checkpoint;
+        if (![...select.options].some(option => option.value === doc.column_id)) throw Error('Checkpoint column is unavailable.');
+        select.value = doc.column_id; select.dispatchEvent(new Event('change'));
+        const choosing = chooseRelationships(doc.rules);
+        const restoreGeneration = networkGeneration;
+        await choosing;
+        if (restoreGeneration !== networkGeneration || select.value !== doc.column_id) return;
+        if (JSON.stringify(selectedRules.map(r => JSON.stringify(r)).sort()) !==
+            JSON.stringify(doc.rules.map(r => JSON.stringify(r)).sort())) throw Error('Checkpoint rules are no longer available.');
+        networkRules = doc.rules.map(rule => ({...rule})); networkId = doc.graph_id; activeTestCheckpoint = id;
+        await loadTestGraph();
+      } catch (error) { networkStatus.textContent = error.message; }
+    }
     networkBuild.addEventListener('click', () => {
       networkGeneration++; networkId = null; networkRules = selectedRules.map(rule => ({...rule}));
       if (root.dataset.testGraphUrl) loadTestGraph();
@@ -974,7 +1050,8 @@
       } finally { if (request === generation) controls(); }
     }
     select.addEventListener('change', () => {
-      generation++; indexGeneration++; report = null; results.replaceChildren(); status.textContent = '';
+      generation++; indexGeneration++; report = null; activeTestCheckpoint = null;
+      results.replaceChildren(); status.textContent = '';
       indexResults.replaceChildren(); indexStatus.textContent = '';
       relationshipGeneration++; selectedRules = []; resetNetwork(); relationshipOptions.replaceChildren();
       relationshipResults.replaceChildren(); relationshipStatus.textContent = ''; relationshipPreview.disabled = true;
@@ -984,6 +1061,7 @@
     previous.addEventListener('click', () => { if (report?.previous_offset != null) load(report.previous_offset); });
     next.addEventListener('click', () => { if (report?.next_offset != null) load(report.next_offset); });
     controls();
+    if (root.dataset.testRestoreId && root.dataset.testCheckpointUrl) restoreTestCheckpoint(root.dataset.testRestoreId);
   }
   const browserRoot = document.getElementById('hierarchical-matrix-browser');
   const viewerModule = browserRoot && root.dataset.sharedViewerUrl && root.dataset.hierarchyUrl

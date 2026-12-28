@@ -42,6 +42,15 @@
 {% if d.kind == 'xml_collection' and v.status == 'verified' %}<a class="button secondary" href="{{ url_for(request.blueprint + '.workbench_collection_populations', primary_path=d.primary_path, artifact_id=d.artifact_id) }}">Open related population matrices</a>{% for member in d.files if member.role == 'main_dataset' %}<a class="button" href="{{ url_for(request.blueprint + '.workbench_select_file', path=member.path) }}">Use collection as active dataset</a>{% endfor %}<a class="button secondary" href="{{ url_for(request.blueprint + '.workbench_artifacts', primary_path=d.primary_path, artifact_id=d.artifact_id, inspect='structure') }}">Inspect original XML structure</a><form method="post" action="{{ url_for(request.blueprint + '.workbench_structured') }}"><input type="hidden" name="section" value="profiling"><input type="hidden" name="path" value="{{ d.primary_path }}"><input type="hidden" name="artifact_id" value="{{ d.artifact_id }}"><button class="button" name="action" value="select_internal">Open in Structural Uncertainty</button></form>{% endif %}
 <p class="muted">File verification does not establish analysis readiness or row independence. Open a verified collection to inspect its original hierarchy and eligible aligned observations.</p></section>
 {% endif %}
+{% if test_checkpoint %}
+<section class="panel"><h2>Structured test network checkpoint</h2>
+<p>{{ test_checkpoint.label }} · {{ test_checkpoint.summary.types }} test types · {{ test_checkpoint.summary.directed_edges }} directed edges</p>
+<dl><dt>Source</dt><dd>{{ test_checkpoint.source_path }}</dd><dt>Column</dt><dd>{{ test_checkpoint.column_id }}</dd>
+<dt>Parent checkpoint</dt><dd>{{ test_checkpoint.parent.id if test_checkpoint.parent else 'Root' }}</dd></dl>
+<p>Opening verifies the source and replays the recorded relationship rules.</p>
+<a class="button" href="{{ url_for(request.blueprint + '.resume_test_checkpoint', primary_path=d.primary_path, artifact_id=d.artifact_id) }}">Open checkpoint in matrix</a>
+</section>
+{% endif %}
 {% if analysis %}<section class="panel" data-mlwb-fold="artifacts.panel.5"><h2>Saved analysis lineage</h2><p>Report schema: {{ analysis.report_schema }} · Recorded source: {{ analysis.lineage }}</p><p>File integrity is separate from scientific validity and source replay. This is a result, not an observation dataset.</p><a class="button secondary" href="{{ url_for(request.blueprint + '.workbench_artifacts', primary_path=selected.descriptor.primary_path, artifact_id=selected.descriptor.artifact_id, download='publication') }}">Download verified publication JSON</a><h3>Source fingerprints</h3><pre>{{ analysis.source|tojson(indent=2) }}</pre><h3>Estimator configuration</h3><pre>{{ analysis.configuration|tojson(indent=2) }}</pre><h3>Software versions</h3><pre>{{ analysis.software|tojson(indent=2) }}</pre><details data-mlwb-disclosure="artifacts.details.1"><summary>Saved report JSON</summary><pre>{{ analysis.report|tojson(indent=2) }}</pre></details></section>{% endif %}
 {% if saved_network %}
 <section class="panel mlwb-information-network" data-mlwb-information-network
