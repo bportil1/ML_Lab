@@ -374,6 +374,7 @@
           indexButtonFor('Rooted subtrees', () => loadPatterns('subtrees')));
         if (patternId) {
           const kind = mode.startsWith('sequence_') ? 'sequence' : 'subtree';
+          if (root.dataset.testMatchGraphUrl) nav.append(indexButtonFor('Highlight matches', () => loadMatchGraph(kind, patternId)));
           nav.append(indexButtonFor('Pattern members', () => loadPatterns(kind + '_members', 0, patternId)),
             indexButtonFor('Source occurrences', () => loadPatterns(kind + '_occurrences', 0, patternId)));
         }
@@ -385,7 +386,7 @@
           return;
         }
         const list = document.createElement('ul');
-        for (const item of data.items) {
+        for (const [itemIndex, item] of data.items.entries()) {
           const li = document.createElement('li');
           if (mode === 'sequences' || mode === 'subtrees') {
             const sequence = mode === 'sequences';
@@ -395,12 +396,16 @@
               : networkLabel(item.root_label, item.root_label_truncated) + ` · ${item.node_count} nodes · depth ${item.depth}`;
             li.append(indexButtonFor(label + ` · ${item.occurrence_count} occurrences · ${item.record_count} rows`,
               () => loadPatterns(sequence ? 'sequence_occurrences' : 'subtree_occurrences', 0, item.pattern_id)));
+            if (root.dataset.testMatchGraphUrl) li.append(indexButtonFor('Highlight',
+              () => loadMatchGraph(sequence ? 'sequence' : 'subtree', item.pattern_id)));
           } else if (mode.endsWith('_members')) {
             li.textContent = mode === 'sequence_members'
               ? `${item.position + 1}. ${networkLabel(item.id_text, item.id_text_truncated)}`
               : `${pointer(item.relative_path)} · ${networkLabel(item.id_text, item.id_text_truncated)} · depth ${item.depth}`;
           } else {
             const endpoints = mode === 'sequence_occurrences' ? [item.start, item.end] : [item.root];
+            if (root.dataset.testMatchGraphUrl) li.append(indexButtonFor('Highlight this match',
+              () => loadMatchGraph(mode.startsWith('sequence') ? 'sequence' : 'subtree', patternId, offset + itemIndex)));
             li.append(document.createTextNode(`Row ${endpoints[0].row_number} · ` +
               endpoints.map(n => pointer(n.path)).join(' → ') + ' '));
             for (const [i, endpoint] of endpoints.entries()) {
@@ -450,6 +455,7 @@
               0, null, minRows === 1 ? 2 : 1)));
         if (patternId) {
           const kind = mode.startsWith('path') ? 'path' : 'fork';
+          if (root.dataset.testMatchGraphUrl) nav.append(indexButtonFor('Highlight matches', () => loadMatchGraph(kind, patternId)));
           nav.append(indexButtonFor('Members', () => loadMotifs(kind + '_members', 0, patternId, minRows)),
             indexButtonFor('Source occurrences', () => loadMotifs(kind + '_occurrences', 0, patternId, minRows)));
         }
@@ -461,7 +467,7 @@
           return;
         }
         const list = document.createElement('ul');
-        for (const item of data.items) {
+        for (const [itemIndex, item] of data.items.entries()) {
           const li = document.createElement('li');
           if (mode === 'paths' || mode === 'forks') {
             const label = mode === 'paths'
@@ -471,11 +477,15 @@
                 item.children.map(n => networkLabel(n.id_text, n.id_text_truncated)).join(', ') + '}';
             li.append(indexButtonFor(label + ` · ${item.occurrence_count} occurrences · ${item.record_count} rows`,
               () => loadMotifs(mode === 'paths' ? 'path_occurrences' : 'fork_occurrences', 0, item.pattern_id, minRows)));
+            if (root.dataset.testMatchGraphUrl) li.append(indexButtonFor('Highlight',
+              () => loadMatchGraph(mode === 'paths' ? 'path' : 'fork', item.pattern_id)));
           } else if (mode.endsWith('_members')) {
             li.textContent = (item.field == null ? '' : item.field + ' · ') +
               networkLabel(item.id_text, item.id_text_truncated);
           } else {
             const endpoints = mode === 'path_occurrences' ? [item.start, item.end] : [item.root, ...item.children];
+            if (root.dataset.testMatchGraphUrl) li.append(indexButtonFor('Highlight this match',
+              () => loadMatchGraph(mode.startsWith('path') ? 'path' : 'fork', patternId, offset + itemIndex)));
             li.append(document.createTextNode(`Row ${item.row_number} · ` + endpoints.map(n => pointer(n.path)).join(' · ') + ' '));
             for (const endpoint of endpoints) {
               li.append(indexButtonFor('Inspect ' + networkLabel(endpoint.id_text, endpoint.id_text_truncated), async () => {
@@ -579,6 +589,107 @@
         if (data.next_offset != null) networkResults.append(indexButtonFor('Next profiles',
           () => loadAttributes(mode, data.next_offset, typeId, contextId, attribute)));
       } catch (error) { if (generation === networkGeneration) networkStatus.textContent = error.message; }
+    }
+    async function loadMatchGraph(kind, patternId, matchOffset = 0, page = 0) {
+      destroyTestGraph();
+      const generation = ++networkGeneration;
+      networkResults.replaceChildren(); networkStatus.textContent = 'Reading source match…';
+      try {
+        const data = await fetchJson(root.dataset.testMatchGraphUrl, {
+          source:initial.source, column_id:select.value, rules:networkRules,
+          kind, pattern_id:patternId, match_offset:matchOffset, page
+        });
+        if (generation !== networkGeneration) return;
+        if (data.schema !== 'ml-lab.structured-test-match-graph@1' || data.graph_id !== networkId)
+          throw Error('Network identity changed. Rebuild the network.');
+        networkStatus.textContent = `Match ${matchOffset + 1} of ${data.match_count} · source row ${data.row_number} · ` +
+          `${data.matched_nodes} matching instances · ${data.matched_edges} matching relationships`;
+        const nav = document.createElement('div');
+        nav.append(indexButtonFor('Network graph', () => loadTestGraph()),
+          indexButtonFor('Pattern members', () => (kind === 'subtree' || kind === 'sequence')
+            ? loadPatterns(kind + '_members', 0, patternId) : loadMotifs(kind + '_members', 0, patternId)));
+        if (matchOffset > 0) nav.append(indexButtonFor('Previous match', () => loadMatchGraph(kind, patternId, matchOffset - 1)));
+        if (matchOffset + 1 < data.match_count) nav.append(indexButtonFor('Next match', () => loadMatchGraph(kind, patternId, matchOffset + 1)));
+        if (data.match_count > 1) {
+          const label = document.createElement('label'); label.textContent = 'Match ';
+          const input = document.createElement('input'); input.type = 'number'; input.min = '1';
+          input.max = String(data.match_count); input.value = String(matchOffset + 1); label.append(input);
+          nav.append(label, indexButtonFor('Go to match', () => {
+            const n = Number(input.value);
+            if (Number.isInteger(n) && n >= 1 && n <= data.match_count) loadMatchGraph(kind, patternId, n - 1);
+            else networkStatus.textContent = `Choose a match from 1 to ${data.match_count}.`;
+          }));
+        }
+        if (data.page_count > 1) {
+          if (page > 0) nav.append(indexButtonFor('Previous row page', () => loadMatchGraph(kind, patternId, matchOffset, page - 1)));
+          if (page + 1 < data.page_count) nav.append(indexButtonFor('Next row page', () => loadMatchGraph(kind, patternId, matchOffset, page + 1)));
+          const label = document.createElement('label'); label.textContent = 'Row graph page ';
+          const input = document.createElement('input'); input.type = 'number'; input.min = '1';
+          input.max = String(data.page_count); input.value = String(page + 1); label.append(input);
+          nav.append(label, indexButtonFor('Go', () => {
+            const n = Number(input.value);
+            if (Number.isInteger(n) && n >= 1 && n <= data.page_count) loadMatchGraph(kind, patternId, matchOffset, n - 1);
+            else networkStatus.textContent = `Choose a page from 1 to ${data.page_count}.`;
+          }));
+        }
+        networkResults.append(nav);
+        const note = document.createElement('p');
+        note.textContent = 'Gold instances and orange links belong to this exact source match. Gray items are other selected relationships in the same row.' +
+          (data.page_count > 1 ? ` Row graph page ${page + 1} of ${data.page_count}; matching links are shown first.` : '');
+        const surface = document.createElement('div'); surface.className = 'ml-stn-match';
+        const inspector = document.createElement('div'); inspector.setAttribute('role', 'status');
+        inspector.textContent = 'Select an instance or relationship to inspect its source position.';
+        const controls = document.createElement('div');
+        controls.append(indexButtonFor('Fit graph', () => testGraphViewer?.fit()),
+          indexButtonFor('Zoom in', () => testGraphViewer?.zoom(1.25)),
+          indexButtonFor('Zoom out', () => testGraphViewer?.zoom(0.8)));
+        networkResults.append(note, controls, surface, inspector);
+        const paint = () => {
+          for (const el of surface.querySelectorAll('[data-node-id]')) {
+            const item = data.inspector.nodes[el.getAttribute('data-node-id')];
+            if (item) el.style.setProperty('--ml-stn-match-fill', item.matched ? '#f9c761' : '#e9edf2');
+          }
+          for (const el of surface.querySelectorAll('[data-edge-id]')) {
+            const item = data.inspector.edges[el.getAttribute('data-edge-id')];
+            if (item) {
+              el.style.setProperty('--ml-stn-match-stroke', item.matched ? '#c36512' : '#9aaabd');
+              el.style.setProperty('--ml-stn-match-width', item.matched ? '4px' : '1.5px');
+            }
+          }
+        };
+        const module = await import(root.dataset.sharedGraphUrl);
+        if (generation !== networkGeneration) return;
+        module.validateInteractiveGraphView(data.view);
+        let inspectRequest = 0;
+        testGraphViewer = module.mountInteractiveGraph(surface, data.view, {
+          onSelect: ({kind: selectedKind, id, source_revision}) => {
+            if (generation !== networkGeneration || source_revision !== networkId) return;
+            const item = data.inspector[selectedKind === 'node' ? 'nodes' : 'edges'][id];
+            if (!item) return;
+            const endpoints = selectedKind === 'node' ? [item] : [item.source, item.target];
+            inspector.replaceChildren(document.createTextNode((item.matched ? 'Match' : 'Context') + ' · ' +
+              endpoints.map(n => networkLabel(n.id_text, n.id_text_truncated) + ' ' + pointer(n.path)).join(' → ') + ' '));
+            for (const endpoint of endpoints) inspector.append(indexButtonFor('Inspect ' + networkLabel(endpoint.id_text, endpoint.id_text_truncated), async () => {
+              const request = ++inspectRequest;
+              try {
+                const detail = await fetchJson(root.dataset.testIdentityUrl, {
+                  source:initial.source, column_id:select.value, mode:'inspect',
+                  row_id:endpoint.row_id, path:endpoint.path, occurrence_id:endpoint.occurrence_id
+                });
+                if (generation !== networkGeneration || request !== inspectRequest) return;
+                const pre = document.createElement('pre'); pre.textContent = detail.instance_json; inspector.append(pre);
+              } catch (error) { if (generation === networkGeneration && request === inspectRequest) inspector.append(error.message); }
+            }));
+          }
+        });
+        testGraphObserver = new MutationObserver(paint);
+        testGraphObserver.observe(surface, {childList:true, subtree:true});
+        paint();
+      } catch (error) {
+        if (generation === networkGeneration) {
+          destroyTestGraph(); networkStatus.textContent = 'Match graph unavailable: ' + error.message;
+        }
+      }
     }
     async function loadTestGraph(page = 0, metric = 'occurrence_count') {
       destroyTestGraph();

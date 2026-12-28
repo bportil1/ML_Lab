@@ -8,3 +8,20 @@
 .ml-stn-graph .pah-interactive-graph [role="button"]:focus-visible .pah-ig-edge-line {
   stroke-width: 5px;
 }
+
+.ml-stn-match .pah-interactive-graph .pah-ig-node-bg {
+  fill: var(--ml-stn-match-fill, #e9edf2);
+}
+.ml-stn-match .pah-interactive-graph .pah-ig-edge-line {
+  stroke: var(--ml-stn-match-stroke, #9aaabd);
+  stroke-width: var(--ml-stn-match-width, 1.5px);
+}
+.ml-stn-match .pah-interactive-graph .is-selected .pah-ig-edge-line,
+.ml-stn-match .pah-interactive-graph [role="button"]:focus-visible .pah-ig-edge-line {
+  stroke: #168ccb;
+  stroke-width: 5px;
+}
+
+.ml-stn-match .pah-interactive-graph .pah-ig-arrow-head {
+  fill: var(--ml-stn-match-stroke, #9aaabd);
+}
