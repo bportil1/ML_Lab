@@ -220,6 +220,7 @@
         nav.append(indexButtonFor('Components', () => loadNetwork('components')),
           indexButtonFor('All types', () => loadNetwork('nodes')),
           indexButtonFor('All edges', () => loadNetwork('edges')));
+        if (root.dataset.testStatisticsUrl) nav.append(indexButtonFor('Frequency statistics', () => loadStatistics()));
         if (componentId) nav.append(indexButtonFor('Component types', () => loadNetwork('nodes', 0, componentId)),
           indexButtonFor('Component edges', () => loadNetwork('edges', 0, componentId)));
         networkResults.append(nav);
@@ -272,6 +273,72 @@
           () => loadNetwork(mode, data.previous_offset, componentId, edgeId)));
         if (data.next_offset != null) networkResults.append(indexButtonFor('Next network results',
           () => loadNetwork(mode, data.next_offset, componentId, edgeId)));
+      } catch (error) { if (generation === networkGeneration) networkStatus.textContent = error.message; }
+    }
+    const metricLabels = {nodes:'Identified instances', edges:'Relationship occurrences',
+      components:'Weak components', depth:'Directed depth', roots:'Roots', leaves:'Leaves',
+      branching_nodes:'Branching nodes', unidentified:'Unidentified instances'};
+    const percent = value => value == null ? '—' : (100 * value).toFixed(2) + '%';
+    const number = value => value == null ? '—' : Number(value).toLocaleString(undefined, {maximumFractionDigits:3});
+    async function loadStatistics(mode = 'summary', offset = 0, metric = null) {
+      const generation = ++networkGeneration;
+      networkResults.replaceChildren(); networkStatus.textContent = 'Calculating frequency statistics…';
+      try {
+        const body = {source:initial.source, column_id:select.value, rules:networkRules, mode, offset, limit:20};
+        if (mode === 'distribution') body.metric = metric;
+        const data = await fetchJson(root.dataset.testStatisticsUrl, body);
+        if (generation !== networkGeneration) return;
+        if (data.schema !== 'ml-lab.structured-test-statistics@1' || data.graph_id !== networkId)
+          throw Error('Network identity changed. Rebuild the network.');
+        const s = data.summary;
+        networkStatus.textContent = `Frequency statistics · ${s.source_rows} source rows · ` +
+          `${s.valid_list_rows} valid lists · ${s.excluded_cell_rows} excluded cells`;
+        const nav = document.createElement('div');
+        nav.append(indexButtonFor('Network', () => loadNetwork('components')),
+          indexButtonFor('Summary', () => loadStatistics()),
+          indexButtonFor('Type frequencies', () => loadStatistics('types')),
+          indexButtonFor('Edge frequencies', () => loadStatistics('edges')),
+          indexButtonFor('Source records', () => loadStatistics('records')));
+        networkResults.append(nav);
+        if (mode === 'summary') {
+          const note = document.createElement('p');
+          note.textContent = `Identified occurrences: ${s.identified_occurrences} · Rows with identified tests: ` +
+            `${s.rows_with_identified_tests} · Rows with relationships: ${s.rows_with_relationships} · ` +
+            `Cyclic rows: ${s.cyclic_rows}. Depth is measured in edges within each source row.`;
+          networkResults.append(note);
+          const list = document.createElement('ul');
+          for (const [key, values] of Object.entries(s.metrics)) {
+            const li = document.createElement('li');
+            li.append(indexButtonFor(metricLabels[key] || key, () => loadStatistics('distribution', 0, key)),
+              document.createTextNode(` · n=${values.count} · min ${number(values.min)} · median ` +
+                `${number(values.median)} · mean ${number(values.mean)} · max ${number(values.max)}`));
+            list.append(li);
+          }
+          networkResults.append(list);
+          return;
+        }
+        const list = document.createElement('ul');
+        for (const item of data.items) {
+          const li = document.createElement('li');
+          if (mode === 'types' || mode === 'edges') {
+            const label = mode === 'types' ? networkLabel(item.id_text, item.id_text_truncated)
+              : `${networkLabel(item.source_label, item.source_label_truncated)} → ` +
+                networkLabel(item.target_label, item.target_label_truncated);
+            li.append(document.createTextNode(`${label} · ${item.occurrence_count} occurrences · ` +
+              `${item.record_count} rows · ${percent(item.record_prevalence)} of all rows · ` +
+              `${percent(item.valid_list_prevalence)} of valid lists · ${percent(item.occurrence_share)} of occurrences `));
+            if (mode === 'edges') li.append(indexButtonFor('Trace', () => loadNetwork('edge_occurrences', 0, null, item.edge_id)));
+          } else if (mode === 'records') {
+            li.textContent = `Row ${item.row_number} · ${item.nodes} nodes · ${item.edges} edges · ` +
+              `${item.components} components · depth ${item.depth == null ? item.depth_status : item.depth}`;
+          } else li.textContent = `${metricLabels[metric]} = ${item.value} · ${item.rows} rows`;
+          list.append(li);
+        }
+        networkResults.append(list);
+        if (data.previous_offset != null) networkResults.append(indexButtonFor('Previous statistics',
+          () => loadStatistics(mode, data.previous_offset, metric)));
+        if (data.next_offset != null) networkResults.append(indexButtonFor('Next statistics',
+          () => loadStatistics(mode, data.next_offset, metric)));
       } catch (error) { if (generation === networkGeneration) networkStatus.textContent = error.message; }
     }
     networkBuild.addEventListener('click', () => {

@@ -96,6 +96,7 @@ class TestIndex:
     diagnostics: dict
     diagnostic_examples: list
     occurrence_count: int
+    list_rows: tuple
 
 
 def _column(snapshot, column_id):
@@ -111,6 +112,7 @@ def build_test_index(snapshot, column_id):
     source = snapshot["source"]
     types, by_type, diagnostics, examples = {}, {}, Counter(), []
     count = 0
+    list_rows = []
 
     def issue(status, row_id, row_number, path=None):
         diagnostics[status] += 1
@@ -136,6 +138,7 @@ def build_test_index(snapshot, column_id):
         if not isinstance(items, list):
             issue("not_list", row_id, row_number)
             continue
+        list_rows.append((row_id, row_number))
         # Scan nested containers for objects with @ID. Direct list objects
         # without an ID remain inspectable as unidentified occurrences.
         stack = [((i,), item) for i, item in reversed(list(enumerate(items)))]
@@ -178,7 +181,8 @@ def build_test_index(snapshot, column_id):
                 issue(status, row_id, row_number, path)
     for entry in types.values():
         del entry["_last_row"]
-    return TestIndex(source, column, len(snapshot["rows"]), types, by_type, dict(diagnostics), examples, count)
+    return TestIndex(source, column, len(snapshot["rows"]), types, by_type, dict(diagnostics),
+                     examples, count, tuple(list_rows))
 
 
 def _page(items, offset, limit):

@@ -2537,6 +2537,7 @@ def create_ui_blueprint(
             test_identity_url=url_for(request.blueprint + ".owned_matrix_test_identity", token=token, **binding, header_mode=header_mode),
             test_relationships_url=url_for(request.blueprint + ".owned_matrix_test_relationships", token=token, **binding, header_mode=header_mode),
             test_network_url=url_for(request.blueprint + ".owned_matrix_test_network", token=token, **binding, header_mode=header_mode),
+            test_statistics_url=url_for(request.blueprint + ".owned_matrix_test_statistics", token=token, **binding, header_mode=header_mode),
             hierarchy_publish_url=url_for(request.blueprint + ".owned_matrix_hierarchy_publish", token=token, **binding, header_mode=header_mode),
             hierarchy_inventory_url=url_for(request.blueprint + ".workbench_hierarchical_publications"),
             finalize_url=url_for(request.blueprint + ".owned_matrix_finalize", token=token, **binding, header_mode=header_mode),
@@ -2565,6 +2566,25 @@ def create_ui_blueprint(
             return jsonify({"error": str(exc)}), 400
         response = jsonify(result)
         response.headers["Cache-Control"] = "no-store"
+        return response
+
+    @blueprint.post("/data/source/<token>/matrix/test-statistics")
+    def owned_matrix_test_statistics(token: str):
+        """STN-05: frequency and source-record statistics for the selected network."""
+        path = verify_path(token)
+        if path.resolve() != path:
+            abort(404)
+        try:
+            from ml_lab.data.structured_test_statistics import request_test_statistics
+            result = request_test_statistics(
+                path, request.get_json(silent=True), header_mode=request.args.get("header_mode", "auto"),
+                collection_manifest=_bound_collection_manifest())
+        except data.MatrixSourceChanged as exc:
+            return jsonify({"error": str(exc)}), 409
+        except (OSError, ValueError, TypeError, KeyError, ImportError) as exc:
+            return jsonify({"error": str(exc)}), 400
+        response = jsonify(result)
+        response.headers["Cache-Control"] = "private, no-store"
         return response
 
     @blueprint.post("/data/source/<token>/matrix/test-network")
