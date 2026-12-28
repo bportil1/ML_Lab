@@ -20,7 +20,7 @@
     const panel = document.createElement('section'); panel.className = 'panel';
     const heading = document.createElement('h3'); heading.textContent = 'Embedded test records';
     const note = document.createElement('p'); note.className = 'muted';
-    note.textContent = 'Choose a column from the original source to preview its JSON lists and @ID values.';
+    note.textContent = 'Choose a source column to preview JSON lists or index test objects carrying @ID, including nested objects.';
     const label = document.createElement('label'); label.textContent = 'Test-list column ';
     const select = document.createElement('select');
     const placeholder = document.createElement('option'); placeholder.value = '';
@@ -37,11 +37,77 @@
     status.setAttribute('aria-live', 'polite');
     const results = document.createElement('div');
     const navigation = document.createElement('div'); navigation.append(previous, next);
-    panel.append(heading, note, label, preview, status, results, navigation);
+    const indexButton = button('Index test types');
+    const indexStatus = document.createElement('p'); indexStatus.setAttribute('role', 'status');
+    const indexResults = document.createElement('div');
+    if (root.dataset.testIdentityUrl) panel.append(heading, note, label, preview, indexButton,
+      status, results, navigation, indexStatus, indexResults);
+    else panel.append(heading, note, label, preview, status, results, navigation);
+    let indexGeneration = 0;
+    const pointer = path => '/' + path.map(part => String(part).replace(/~/g, '~0').replace(/\//g, '~1')).join('/');
+    function indexButtonFor(text, action) {
+      const b = button(text); b.addEventListener('click', action); return b;
+    }
+    async function loadIndex(mode = 'types', offset = 0, typeId = null) {
+      const generation = ++indexGeneration;
+      indexResults.replaceChildren(); indexStatus.textContent = 'Reading test occurrences…';
+      try {
+        const body = {source:initial.source, column_id:select.value, mode, offset, limit:20};
+        if (mode === 'occurrences') body.type_id = typeId;
+        const data = await fetchJson(root.dataset.testIdentityUrl, body);
+        if (generation !== indexGeneration) return;
+        if (data.schema !== 'ml-lab.structured-test-identity@1') throw Error('Unexpected identity response');
+        const summary = data.summary;
+        indexStatus.textContent = `${summary.types} test types · ${summary.occurrences} occurrences · ${summary.rows} source rows`;
+        if (mode === 'occurrences') indexResults.append(indexButtonFor('All test types', () => loadIndex()));
+        else if (summary.unidentified_occurrences) indexResults.append(indexButtonFor(
+          `Unidentified occurrences (${summary.unidentified_occurrences})`, () => loadIndex('occurrences', 0, null)));
+        if (Object.keys(summary.diagnostics).length) {
+          const diagnostics = document.createElement('p');
+          diagnostics.textContent = 'Source diagnostics · ' + Object.entries(summary.diagnostics)
+            .map(([key, count]) => `${key.replaceAll('_', ' ')}: ${count}`).join(' · ');
+          indexResults.append(diagnostics);
+        }
+        const list = document.createElement('ul');
+        for (const item of data.items) {
+          const li = document.createElement('li');
+          if (mode === 'types') {
+            li.append(indexButtonFor(`${item.id_text}${item.id_text_truncated ? '…' : ''} · ${item.occurrence_count} occurrences · ${item.record_count} rows`,
+              () => loadIndex('occurrences', 0, item.type_id)));
+          } else {
+            li.append(indexButtonFor(`Row ${item.row_number} · ${pointer(item.path)} · ${item.identity_status}`, async () => {
+              const detailGeneration = ++indexGeneration;
+              indexStatus.textContent = 'Reading source occurrence…';
+              try {
+                const detail = await fetchJson(root.dataset.testIdentityUrl, {
+                  source:initial.source, column_id:select.value, mode:'inspect',
+                  row_id:item.row_id, path:item.path, occurrence_id:item.occurrence_id
+                });
+                if (detailGeneration !== indexGeneration) return;
+                const pre = document.createElement('pre'); pre.textContent = detail.instance_json;
+                const old = indexResults.querySelector('[data-test-detail]');
+                if (old) old.remove();
+                const block = document.createElement('div'); block.dataset.testDetail = 'true';
+                block.append(pre); indexResults.append(block);
+                indexStatus.textContent = `Source row ${item.row_number} · ${pointer(item.path)}`;
+              } catch (error) { if (detailGeneration === indexGeneration) indexStatus.textContent = error.message; }
+            }));
+          }
+          list.append(li);
+        }
+        indexResults.append(list);
+        if (data.previous_offset != null) indexResults.append(indexButtonFor('Previous results',
+          () => loadIndex(mode, data.previous_offset, typeId)));
+        if (data.next_offset != null) indexResults.append(indexButtonFor('Next results',
+          () => loadIndex(mode, data.next_offset, typeId)));
+      } catch (error) { if (generation === indexGeneration) indexStatus.textContent = error.message; }
+    }
+    indexButton.addEventListener('click', () => { if (select.value) loadIndex(); });
     root.before(panel);
     let generation = 0, report = null;
     function controls(busy = false) {
       preview.disabled = busy || !select.value;
+      indexButton.disabled = !select.value;
       previous.disabled = busy || report?.previous_offset == null;
       next.disabled = busy || report?.next_offset == null;
     }
@@ -96,7 +162,8 @@
       } finally { if (request === generation) controls(); }
     }
     select.addEventListener('change', () => {
-      generation++; report = null; results.replaceChildren(); status.textContent = ''; controls();
+      generation++; indexGeneration++; report = null; results.replaceChildren(); status.textContent = '';
+      indexResults.replaceChildren(); indexStatus.textContent = ''; controls();
     });
     preview.addEventListener('click', () => load(0));
     previous.addEventListener('click', () => { if (report?.previous_offset != null) load(report.previous_offset); });
