@@ -2541,6 +2541,7 @@ def create_ui_blueprint(
             test_patterns_url=url_for(request.blueprint + ".owned_matrix_test_patterns", token=token, **binding, header_mode=header_mode),
             test_motifs_url=url_for(request.blueprint + ".owned_matrix_test_motifs", token=token, **binding, header_mode=header_mode),
             test_attributes_url=url_for(request.blueprint + ".owned_matrix_test_attributes", token=token, **binding, header_mode=header_mode),
+            test_graph_url=url_for(request.blueprint + ".owned_matrix_test_graph", token=token, **binding, header_mode=header_mode),
             hierarchy_publish_url=url_for(request.blueprint + ".owned_matrix_hierarchy_publish", token=token, **binding, header_mode=header_mode),
             hierarchy_inventory_url=url_for(request.blueprint + ".workbench_hierarchical_publications"),
             finalize_url=url_for(request.blueprint + ".owned_matrix_finalize", token=token, **binding, header_mode=header_mode),
@@ -2569,6 +2570,25 @@ def create_ui_blueprint(
             return jsonify({"error": str(exc)}), 400
         response = jsonify(result)
         response.headers["Cache-Control"] = "no-store"
+        return response
+
+    @blueprint.post("/data/source/<token>/matrix/test-graph")
+    def owned_matrix_test_graph(token: str):
+        """STN-09: frequency-aware shared graph projection."""
+        path = verify_path(token)
+        if path.resolve() != path:
+            abort(404)
+        try:
+            from ml_lab.data.structured_test_graph_view import request_test_graph_view
+            result = request_test_graph_view(
+                path, request.get_json(silent=True), header_mode=request.args.get("header_mode", "auto"),
+                collection_manifest=_bound_collection_manifest())
+        except data.MatrixSourceChanged as exc:
+            return jsonify({"error": str(exc)}), 409
+        except (OSError, ValueError, TypeError, KeyError, ImportError) as exc:
+            return jsonify({"error": str(exc)}), 400
+        response = jsonify(result)
+        response.headers["Cache-Control"] = "private, no-store"
         return response
 
     @blueprint.post("/data/source/<token>/matrix/test-attributes")

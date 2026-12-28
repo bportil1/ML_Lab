@@ -186,6 +186,11 @@
           () => previewRelationships(data.next_offset)));
       } catch (error) { if (generation === relationshipGeneration) relationshipStatus.textContent = error.message; }
     }
+    let testGraphViewer = null, testGraphObserver = null;
+    function destroyTestGraph() {
+      testGraphObserver?.disconnect(); testGraphObserver = null;
+      testGraphViewer?.destroy(); testGraphViewer = null;
+    }
     let networkGeneration = 0, networkRules = null, networkId = null;
     const networkBuild = button('Build dataset network'), networkStatus = document.createElement('p');
     networkStatus.setAttribute('role', 'status');
@@ -193,11 +198,13 @@
     networkBuild.disabled = true;
     if (root.dataset.testNetworkUrl) panel.append(networkBuild, networkStatus, networkResults);
     function resetNetwork() {
+      destroyTestGraph();
       networkGeneration++; networkRules = null; networkId = null;
       networkResults.replaceChildren(); networkStatus.textContent = ''; networkBuild.disabled = true;
     }
     function networkLabel(text, truncated) { return text + (truncated ? '…' : ''); }
     async function loadNetwork(mode = 'components', offset = 0, componentId = null, edgeId = null) {
+      destroyTestGraph();
       const generation = ++networkGeneration;
       networkResults.replaceChildren(); networkStatus.textContent = 'Reading dataset network…';
       try {
@@ -220,6 +227,7 @@
         nav.append(indexButtonFor('Components', () => loadNetwork('components')),
           indexButtonFor('All types', () => loadNetwork('nodes')),
           indexButtonFor('All edges', () => loadNetwork('edges')));
+        if (root.dataset.testGraphUrl) nav.append(indexButtonFor('Network graph', () => loadTestGraph()));
         if (root.dataset.testStatisticsUrl) nav.append(indexButtonFor('Frequency statistics', () => loadStatistics()));
         if (root.dataset.testPatternsUrl) nav.append(indexButtonFor('Sequences and subtrees', () => loadPatterns()));
         if (root.dataset.testMotifsUrl) nav.append(indexButtonFor('Partial paths and forks', () => loadMotifs()));
@@ -284,6 +292,7 @@
     const percent = value => value == null ? '—' : (100 * value).toFixed(2) + '%';
     const number = value => value == null ? '—' : Number(value).toLocaleString(undefined, {maximumFractionDigits:3});
     async function loadStatistics(mode = 'summary', offset = 0, metric = null) {
+      destroyTestGraph();
       const generation = ++networkGeneration;
       networkResults.replaceChildren(); networkStatus.textContent = 'Calculating frequency statistics…';
       try {
@@ -345,6 +354,7 @@
       } catch (error) { if (generation === networkGeneration) networkStatus.textContent = error.message; }
     }
     async function loadPatterns(mode = 'summary', offset = 0, patternId = null) {
+      destroyTestGraph();
       const generation = ++networkGeneration;
       networkResults.replaceChildren(); networkStatus.textContent = 'Reading observed patterns…';
       try {
@@ -417,6 +427,7 @@
       } catch (error) { if (generation === networkGeneration) networkStatus.textContent = error.message; }
     }
     async function loadMotifs(mode = 'summary', offset = 0, patternId = null, minRows = 2) {
+      destroyTestGraph();
       const generation = ++networkGeneration;
       networkResults.replaceChildren(); networkStatus.textContent = 'Reading partial patterns…';
       try {
@@ -490,6 +501,7 @@
       } catch (error) { if (generation === networkGeneration) networkStatus.textContent = error.message; }
     }
     async function loadAttributes(mode = 'types', offset = 0, typeId = null, contextId = null, attribute = null) {
+      destroyTestGraph();
       const generation = ++networkGeneration;
       networkResults.replaceChildren(); networkStatus.textContent = 'Reading attribute profiles…';
       try {
@@ -568,9 +580,114 @@
           () => loadAttributes(mode, data.next_offset, typeId, contextId, attribute)));
       } catch (error) { if (generation === networkGeneration) networkStatus.textContent = error.message; }
     }
+    async function loadTestGraph(page = 0, metric = 'occurrence_count') {
+      destroyTestGraph();
+      const generation = ++networkGeneration;
+      networkResults.replaceChildren(); networkStatus.textContent = 'Reading network graph…';
+      try {
+        const data = await fetchJson(root.dataset.testGraphUrl, {
+          source:initial.source, column_id:select.value, rules:networkRules, page
+        });
+        if (generation !== networkGeneration) return;
+        if (data.schema !== 'ml-lab.structured-test-graph-view@1' || (networkId && data.graph_id !== networkId))
+          throw Error('Network identity changed. Rebuild the network.');
+        networkId = data.graph_id;
+        const s = data.summary;
+        networkStatus.textContent = `${s.types} types · ${s.directed_edges} directed edges · ` +
+          `${s.edge_occurrences} edge occurrences · ${s.weak_components} components`;
+        const nav = document.createElement('div');
+        nav.append(indexButtonFor('Network lists', () => loadNetwork('components')),
+          indexButtonFor('Frequency statistics', () => loadStatistics()));
+        if (page > 0) nav.append(indexButtonFor('Previous graph page', () => loadTestGraph(page - 1, metric)));
+        if (page + 1 < data.page_count) nav.append(indexButtonFor('Next graph page', () => loadTestGraph(page + 1, metric)));
+        if (data.page_count > 1) {
+          const pageLabel = document.createElement('label'); pageLabel.textContent = 'Graph page ';
+          const pageInput = document.createElement('input'); pageInput.type = 'number';
+          pageInput.min = '1'; pageInput.max = String(data.page_count); pageInput.value = String(page + 1);
+          pageLabel.append(pageInput);
+          nav.append(pageLabel, indexButtonFor('Go', () => {
+            const requested = Number(pageInput.value);
+            if (Number.isInteger(requested) && requested >= 1 && requested <= data.page_count)
+              loadTestGraph(requested - 1, metric);
+            else networkStatus.textContent = `Choose a page from 1 to ${data.page_count}.`;
+          }));
+        }
+        networkResults.append(nav);
+        const coverage = document.createElement('p');
+        coverage.textContent = data.exhaustive ? 'Complete network'
+          : `Graph page ${page + 1} of ${data.page_count} · ${data.view.nodes.length} types and ` +
+            `${data.view.edges.length} edges on this page. Edges appear once across pages; types can repeat.`;
+        networkResults.append(coverage);
+        const controls = document.createElement('div');
+        const metricSelect = document.createElement('select');
+        for (const [value, text] of [['occurrence_count', 'Occurrence count'], ['record_count', 'Source row count']]) {
+          const option = document.createElement('option'); option.value = value; option.textContent = text;
+          metricSelect.append(option);
+        }
+        metricSelect.value = metric;
+        const label = document.createElement('label'); label.textContent = 'Frequency indicator '; label.append(metricSelect);
+        const legend = document.createElement('p');
+        controls.append(label, indexButtonFor('Fit graph', () => testGraphViewer?.fit()),
+          indexButtonFor('Zoom in', () => testGraphViewer?.zoom(1.25)),
+          indexButtonFor('Zoom out', () => testGraphViewer?.zoom(0.8)));
+        const surface = document.createElement('div'); surface.className = 'ml-stn-graph';
+        const inspector = document.createElement('div'); inspector.setAttribute('role', 'status');
+        inspector.textContent = 'Select a type or edge to inspect its counts.';
+        networkResults.append(controls, legend, surface, inspector);
+        const paint = () => {
+          for (const el of surface.querySelectorAll('[data-node-id]')) {
+            const item = data.inspector.nodes[el.getAttribute('data-node-id')];
+            if (!item) continue;
+            const ratio = Math.sqrt(item[metric] / (data.maxima.nodes[metric] || 1));
+            const light = [239, 246, 255], dark = [64, 145, 215];
+            const color = light.map((v, i) => Math.round(v + (dark[i] - v) * ratio));
+            el.style.setProperty('--ml-stn-frequency-fill', `rgb(${color.join(',')})`);
+          }
+          for (const el of surface.querySelectorAll('[data-edge-id]')) {
+            const item = data.inspector.edges[el.getAttribute('data-edge-id')];
+            if (!item) continue;
+            const ratio = Math.sqrt(item[metric] / (data.maxima.edges[metric] || 1));
+            el.style.setProperty('--ml-stn-frequency-width', (1.5 + 5 * ratio) + 'px');
+          }
+          legend.textContent = `Darker types and thicker edges indicate higher ${metric === 'occurrence_count' ? 'occurrence counts' : 'source row counts'}. ` +
+            `Scale uses whole-network maxima: types ${data.maxima.nodes[metric]}, edges ${data.maxima.edges[metric]}.`;
+        };
+        metricSelect.addEventListener('change', () => { metric = metricSelect.value; paint(); });
+        paint();
+        const module = await import(root.dataset.sharedGraphUrl);
+        if (generation !== networkGeneration) return;
+        module.validateInteractiveGraphView(data.view);
+        testGraphViewer = module.mountInteractiveGraph(surface, data.view, {
+          onSelect: ({kind, id, source_revision}) => {
+            if (source_revision !== networkId || generation !== networkGeneration) return;
+            const item = data.inspector[kind === 'node' ? 'nodes' : 'edges'][id];
+            if (!item) return;
+            const name = kind === 'node' ? networkLabel(item.id_text, item.id_text_truncated)
+              : networkLabel(item.source_label, item.source_label_truncated) + ' → ' +
+                networkLabel(item.target_label, item.target_label_truncated) + ' · ' + relationshipLabel(item);
+            inspector.replaceChildren(document.createTextNode(
+              name + ` · ${item.occurrence_count} occurrences · ${item.record_count} source rows `));
+            inspector.append(kind === 'node'
+              ? indexButtonFor('Attribute profile', () => loadAttributes('attributes', 0, id))
+              : indexButtonFor('Trace edge occurrences', () => loadNetwork('edge_occurrences', 0, null, id)));
+          }
+        });
+        // The shared viewer redraws SVG on navigation. Reapply presentation
+        // variables to the new elements without observing attribute changes.
+        testGraphObserver = new MutationObserver(paint);
+        testGraphObserver.observe(surface, {childList:true, subtree:true});
+        paint();
+      } catch (error) {
+        if (generation === networkGeneration) {
+          destroyTestGraph();
+          networkStatus.textContent = 'Graph unavailable: ' + error.message;
+        }
+      }
+    }
     networkBuild.addEventListener('click', () => {
       networkGeneration++; networkId = null; networkRules = selectedRules.map(rule => ({...rule}));
-      loadNetwork();
+      if (root.dataset.testGraphUrl) loadTestGraph();
+      else loadNetwork();
     });
     relationshipButton.addEventListener('click', () => { if (select.value) chooseRelationships(); });
     relationshipPreview.addEventListener('click', () => { if (selectedRules.length) previewRelationships(); });

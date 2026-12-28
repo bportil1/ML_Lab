@@ -1,0 +1,10 @@
+.ml-stn-graph .pah-interactive-graph .pah-ig-node-bg {
+  fill: var(--ml-stn-frequency-fill, #fff);
+}
+.ml-stn-graph .pah-interactive-graph .pah-ig-edge-line {
+  stroke-width: var(--ml-stn-frequency-width, 2px);
+}
+.ml-stn-graph .pah-interactive-graph .is-selected .pah-ig-edge-line,
+.ml-stn-graph .pah-interactive-graph [role="button"]:focus-visible .pah-ig-edge-line {
+  stroke-width: 5px;
+}
