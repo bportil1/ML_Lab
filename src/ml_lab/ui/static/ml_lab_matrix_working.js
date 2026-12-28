@@ -116,7 +116,7 @@
     }
     async function chooseRelationships() {
       const generation = ++relationshipGeneration;
-      selectedRules = []; relationshipOptions.replaceChildren(); relationshipResults.replaceChildren();
+      selectedRules = []; resetNetwork(); relationshipOptions.replaceChildren(); relationshipResults.replaceChildren();
       relationshipPreview.disabled = true; relationshipStatus.textContent = 'Finding available source rules…';
       try {
         const data = await fetchJson(root.dataset.testRelationshipsUrl, {
@@ -129,6 +129,7 @@
           : 'No supported adjacent or nested relationships were found.';
         if (data.unidentified_occurrences) relationshipStatus.textContent +=
           ` ${data.unidentified_occurrences} unidentified occurrences are excluded from links.`;
+        if (root.dataset.testNetworkUrl) networkBuild.disabled = false;
         const checks = [];
         for (const option of data.options) {
           const label = document.createElement('label'), check = document.createElement('input');
@@ -137,7 +138,8 @@
           const line = document.createElement('div'); line.append(label); relationshipOptions.append(line);
           checks.push([check, option.rule]);
           check.addEventListener('change', () => {
-            relationshipGeneration++; relationshipResults.replaceChildren();
+            relationshipGeneration++; resetNetwork(); networkBuild.disabled = !root.dataset.testNetworkUrl;
+            relationshipResults.replaceChildren();
             selectedRules = checks.filter(([input]) => input.checked).map(([, rule]) => rule);
             relationshipPreview.disabled = !selectedRules.length;
           });
@@ -184,6 +186,98 @@
           () => previewRelationships(data.next_offset)));
       } catch (error) { if (generation === relationshipGeneration) relationshipStatus.textContent = error.message; }
     }
+    let networkGeneration = 0, networkRules = null, networkId = null;
+    const networkBuild = button('Build dataset network'), networkStatus = document.createElement('p');
+    networkStatus.setAttribute('role', 'status');
+    const networkResults = document.createElement('div');
+    networkBuild.disabled = true;
+    if (root.dataset.testNetworkUrl) panel.append(networkBuild, networkStatus, networkResults);
+    function resetNetwork() {
+      networkGeneration++; networkRules = null; networkId = null;
+      networkResults.replaceChildren(); networkStatus.textContent = ''; networkBuild.disabled = true;
+    }
+    function networkLabel(text, truncated) { return text + (truncated ? '…' : ''); }
+    async function loadNetwork(mode = 'components', offset = 0, componentId = null, edgeId = null) {
+      const generation = ++networkGeneration;
+      networkResults.replaceChildren(); networkStatus.textContent = 'Reading dataset network…';
+      try {
+        const body = {source:initial.source, column_id:select.value, rules:networkRules, mode, offset, limit:20};
+        if (mode === 'nodes' || mode === 'edges') body.component_id = componentId;
+        if (mode === 'edge_occurrences') body.edge_id = edgeId;
+        const data = await fetchJson(root.dataset.testNetworkUrl, body);
+        if (generation !== networkGeneration) return;
+        if (data.schema !== 'ml-lab.structured-test-network@1' || (networkId && data.graph_id !== networkId))
+          throw Error('Network identity changed. Rebuild the network.');
+        networkId = data.graph_id;
+        const summary = data.summary;
+        networkStatus.textContent = `${summary.types} types · ${summary.directed_edges} directed edges · ` +
+          `${summary.edge_occurrences} edge occurrences · ${summary.weak_components} components · ` +
+          `${summary.isolated_types} isolated types`;
+        if (Object.keys(summary.diagnostics).length) networkStatus.textContent +=
+          ' · Source diagnostics: ' + Object.entries(summary.diagnostics)
+            .map(([key, count]) => `${key.replaceAll('_', ' ')}: ${count}`).join(', ');
+        const nav = document.createElement('div');
+        nav.append(indexButtonFor('Components', () => loadNetwork('components')),
+          indexButtonFor('All types', () => loadNetwork('nodes')),
+          indexButtonFor('All edges', () => loadNetwork('edges')));
+        if (componentId) nav.append(indexButtonFor('Component types', () => loadNetwork('nodes', 0, componentId)),
+          indexButtonFor('Component edges', () => loadNetwork('edges', 0, componentId)));
+        networkResults.append(nav);
+        const list = document.createElement('ul');
+        for (const item of data.items) {
+          const li = document.createElement('li');
+          if (mode === 'components') {
+            li.append(indexButtonFor(`${item.type_count} types · ${item.edge_count} edges · ${item.occurrence_count} occurrences`,
+              () => loadNetwork('nodes', 0, item.component_id)));
+          } else if (mode === 'nodes') {
+            li.textContent = `${networkLabel(item.id_text, item.id_text_truncated)} · ${item.occurrence_count} occurrences · ` +
+              `${item.record_count} rows${item.isolated ? ' · isolated' : ''}`;
+          } else if (mode === 'edges') {
+            li.append(indexButtonFor(`${networkLabel(item.source_label, item.source_label_truncated)} → ` +
+              `${networkLabel(item.target_label, item.target_label_truncated)} · ${relationshipLabel(item)} · ` +
+              `${item.occurrence_count} occurrences · ${item.record_count} rows`,
+              () => loadNetwork('edge_occurrences', 0, null, item.edge_id)));
+          } else {
+            li.append(document.createTextNode(`Row ${item.source.row_number} · ${pointer(item.source.path)} → ` +
+              `${pointer(item.target.path)} `));
+            li.append(indexButtonFor('Inspect source', async () => {
+              const detailGeneration = ++networkGeneration;
+              try {
+                const endpoint = item.source;
+                const detail = await fetchJson(root.dataset.testIdentityUrl, {
+                  source:initial.source, column_id:select.value, mode:'inspect',
+                  row_id:endpoint.row_id, path:endpoint.path, occurrence_id:endpoint.occurrence_id
+                });
+                if (detailGeneration !== networkGeneration) return;
+                const pre = document.createElement('pre'); pre.textContent = detail.instance_json; li.append(pre);
+              } catch (error) { if (detailGeneration === networkGeneration) networkStatus.textContent = error.message; }
+            }));
+            li.append(indexButtonFor('Inspect target', async () => {
+              const detailGeneration = ++networkGeneration;
+              try {
+                const endpoint = item.target;
+                const detail = await fetchJson(root.dataset.testIdentityUrl, {
+                  source:initial.source, column_id:select.value, mode:'inspect',
+                  row_id:endpoint.row_id, path:endpoint.path, occurrence_id:endpoint.occurrence_id
+                });
+                if (detailGeneration !== networkGeneration) return;
+                const pre = document.createElement('pre'); pre.textContent = detail.instance_json; li.append(pre);
+              } catch (error) { if (detailGeneration === networkGeneration) networkStatus.textContent = error.message; }
+            }));
+          }
+          list.append(li);
+        }
+        networkResults.append(list);
+        if (data.previous_offset != null) networkResults.append(indexButtonFor('Previous network results',
+          () => loadNetwork(mode, data.previous_offset, componentId, edgeId)));
+        if (data.next_offset != null) networkResults.append(indexButtonFor('Next network results',
+          () => loadNetwork(mode, data.next_offset, componentId, edgeId)));
+      } catch (error) { if (generation === networkGeneration) networkStatus.textContent = error.message; }
+    }
+    networkBuild.addEventListener('click', () => {
+      networkGeneration++; networkId = null; networkRules = selectedRules.map(rule => ({...rule}));
+      loadNetwork();
+    });
     relationshipButton.addEventListener('click', () => { if (select.value) chooseRelationships(); });
     relationshipPreview.addEventListener('click', () => { if (selectedRules.length) previewRelationships(); });
     relationshipPreview.disabled = true;
@@ -249,7 +343,7 @@
     select.addEventListener('change', () => {
       generation++; indexGeneration++; report = null; results.replaceChildren(); status.textContent = '';
       indexResults.replaceChildren(); indexStatus.textContent = '';
-      relationshipGeneration++; selectedRules = []; relationshipOptions.replaceChildren();
+      relationshipGeneration++; selectedRules = []; resetNetwork(); relationshipOptions.replaceChildren();
       relationshipResults.replaceChildren(); relationshipStatus.textContent = ''; relationshipPreview.disabled = true;
       controls();
     });
