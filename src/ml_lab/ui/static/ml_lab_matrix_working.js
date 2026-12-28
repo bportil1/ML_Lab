@@ -222,6 +222,7 @@
           indexButtonFor('All edges', () => loadNetwork('edges')));
         if (root.dataset.testStatisticsUrl) nav.append(indexButtonFor('Frequency statistics', () => loadStatistics()));
         if (root.dataset.testPatternsUrl) nav.append(indexButtonFor('Sequences and subtrees', () => loadPatterns()));
+        if (root.dataset.testMotifsUrl) nav.append(indexButtonFor('Partial paths and forks', () => loadMotifs()));
         if (componentId) nav.append(indexButtonFor('Component types', () => loadNetwork('nodes', 0, componentId)),
           indexButtonFor('Component edges', () => loadNetwork('edges', 0, componentId)));
         networkResults.append(nav);
@@ -412,6 +413,79 @@
           () => loadPatterns(mode, data.previous_offset, patternId)));
         if (data.next_offset != null) networkResults.append(indexButtonFor('Next patterns',
           () => loadPatterns(mode, data.next_offset, patternId)));
+      } catch (error) { if (generation === networkGeneration) networkStatus.textContent = error.message; }
+    }
+    async function loadMotifs(mode = 'summary', offset = 0, patternId = null, minRows = 2) {
+      const generation = ++networkGeneration;
+      networkResults.replaceChildren(); networkStatus.textContent = 'Reading partial patterns…';
+      try {
+        const body = {source:initial.source, column_id:select.value, rules:networkRules,
+          mode, offset, limit:20, min_rows:minRows};
+        if (patternId) body.pattern_id = patternId;
+        const data = await fetchJson(root.dataset.testMotifsUrl, body);
+        if (generation !== networkGeneration) return;
+        if (data.schema !== 'ml-lab.structured-test-motifs@1' || data.graph_id !== networkId)
+          throw Error('Network identity changed. Rebuild the network.');
+        const s = data.summary;
+        networkStatus.textContent = `${s.recurring_paths} recurring paths · ${s.recurring_forks} recurring forks`;
+        const nav = document.createElement('div');
+        nav.append(indexButtonFor('Network', () => loadNetwork('components')),
+          indexButtonFor('Partial pattern summary', () => loadMotifs()),
+          indexButtonFor('Paths', () => loadMotifs('paths', 0, null, minRows)),
+          indexButtonFor('Forks', () => loadMotifs('forks', 0, null, minRows)),
+          indexButtonFor(minRows === 1 ? 'Show recurring only' : 'Show all patterns',
+            () => loadMotifs(mode.startsWith('path') ? 'paths' : mode.startsWith('fork') ? 'forks' : 'summary',
+              0, null, minRows === 1 ? 2 : 1)));
+        if (patternId) {
+          const kind = mode.startsWith('path') ? 'path' : 'fork';
+          nav.append(indexButtonFor('Members', () => loadMotifs(kind + '_members', 0, patternId, minRows)),
+            indexButtonFor('Source occurrences', () => loadMotifs(kind + '_occurrences', 0, patternId, minRows)));
+        }
+        networkResults.append(nav);
+        if (mode === 'summary') {
+          const note = document.createElement('p');
+          note.textContent = 'Paths follow at least two nested edges. Forks contain a parent and two distinct direct children. Recurring means present in at least two source rows.';
+          networkResults.append(note);
+          return;
+        }
+        const list = document.createElement('ul');
+        for (const item of data.items) {
+          const li = document.createElement('li');
+          if (mode === 'paths' || mode === 'forks') {
+            const label = mode === 'paths'
+              ? networkLabel(item.start.id_text, item.start.id_text_truncated) + ' → … → ' +
+                networkLabel(item.end.id_text, item.end.id_text_truncated) + ` · ${item.node_count} nodes`
+              : networkLabel(item.root.id_text, item.root.id_text_truncated) + ' → {' +
+                item.children.map(n => networkLabel(n.id_text, n.id_text_truncated)).join(', ') + '}';
+            li.append(indexButtonFor(label + ` · ${item.occurrence_count} occurrences · ${item.record_count} rows`,
+              () => loadMotifs(mode === 'paths' ? 'path_occurrences' : 'fork_occurrences', 0, item.pattern_id, minRows)));
+          } else if (mode.endsWith('_members')) {
+            li.textContent = (item.field == null ? '' : item.field + ' · ') +
+              networkLabel(item.id_text, item.id_text_truncated);
+          } else {
+            const endpoints = mode === 'path_occurrences' ? [item.start, item.end] : [item.root, ...item.children];
+            li.append(document.createTextNode(`Row ${item.row_number} · ` + endpoints.map(n => pointer(n.path)).join(' · ') + ' '));
+            for (const endpoint of endpoints) {
+              li.append(indexButtonFor('Inspect ' + networkLabel(endpoint.id_text, endpoint.id_text_truncated), async () => {
+                const detailGeneration = ++networkGeneration;
+                try {
+                  const detail = await fetchJson(root.dataset.testIdentityUrl, {
+                    source:initial.source, column_id:select.value, mode:'inspect',
+                    row_id:endpoint.row_id, path:endpoint.path, occurrence_id:endpoint.occurrence_id
+                  });
+                  if (detailGeneration !== networkGeneration) return;
+                  const pre = document.createElement('pre'); pre.textContent = detail.instance_json; li.append(pre);
+                } catch (error) { if (detailGeneration === networkGeneration) networkStatus.textContent = error.message; }
+              }));
+            }
+          }
+          list.append(li);
+        }
+        networkResults.append(list);
+        if (data.previous_offset != null) networkResults.append(indexButtonFor('Previous motifs',
+          () => loadMotifs(mode, data.previous_offset, patternId, minRows)));
+        if (data.next_offset != null) networkResults.append(indexButtonFor('Next motifs',
+          () => loadMotifs(mode, data.next_offset, patternId, minRows)));
       } catch (error) { if (generation === networkGeneration) networkStatus.textContent = error.message; }
     }
     networkBuild.addEventListener('click', () => {
