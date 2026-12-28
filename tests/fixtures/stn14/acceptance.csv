@@ -1,0 +1,10 @@
+record_id,test_instances
+r1,"[{""@ID"":""A"",""voltage"":10,""children"":[{""@ID"":""B"",""children"":[{""@ID"":""C"",""result"":""pass""}]}]}]"
+r2,"[{""@ID"":""A"",""voltage"":20,""children"":[{""@ID"":""B"",""children"":[{""@ID"":""C"",""result"":""fail""}]},{""@ID"":""D""}]}]"
+r3,"[{""@ID"":""X"",""children"":[{""@ID"":""B"",""children"":[{""@ID"":""E""}]}]}]"
+r4,"[{""@ID"":""C"",""children"":[{""@ID"":""A"",""voltage"":30}]}]"
+r5,"[{""@ID"":""Z""}]"
+r6,"[{""@ID"":""A"",""voltage"":10,""children"":[{""@ID"":""B"",""children"":[{""@ID"":""C"",""result"":""pass""}]}]}]"
+r7,{broken
+r8,[]
+r9,"[{""@ID"":1},{""@ID"":""1""},{}]"

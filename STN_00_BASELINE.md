@@ -93,3 +93,10 @@ PYTHONPATH=src python -m unittest discover -s tests -p 'test_stn00*.py' -v
 
 STN-00 is complete for this baseline. Later patches remain pending. No
 production behavior changes in this patch.
+
+## Follow-up status
+
+STN-01 through STN-14 are delivered as incremental patches. See
+`STN_13_PERFORMANCE_MEASUREMENT.md` for measured limitations and
+`STN_14_ACCEPTANCE.md` for controlled tests and remaining live acceptance
+checks. Installed Shared and browser acceptance require the target environment.
