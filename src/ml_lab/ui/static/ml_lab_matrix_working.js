@@ -221,6 +221,7 @@
           indexButtonFor('All types', () => loadNetwork('nodes')),
           indexButtonFor('All edges', () => loadNetwork('edges')));
         if (root.dataset.testStatisticsUrl) nav.append(indexButtonFor('Frequency statistics', () => loadStatistics()));
+        if (root.dataset.testPatternsUrl) nav.append(indexButtonFor('Sequences and subtrees', () => loadPatterns()));
         if (componentId) nav.append(indexButtonFor('Component types', () => loadNetwork('nodes', 0, componentId)),
           indexButtonFor('Component edges', () => loadNetwork('edges', 0, componentId)));
         networkResults.append(nav);
@@ -339,6 +340,78 @@
           () => loadStatistics(mode, data.previous_offset, metric)));
         if (data.next_offset != null) networkResults.append(indexButtonFor('Next statistics',
           () => loadStatistics(mode, data.next_offset, metric)));
+      } catch (error) { if (generation === networkGeneration) networkStatus.textContent = error.message; }
+    }
+    async function loadPatterns(mode = 'summary', offset = 0, patternId = null) {
+      const generation = ++networkGeneration;
+      networkResults.replaceChildren(); networkStatus.textContent = 'Reading observed patterns…';
+      try {
+        const body = {source:initial.source, column_id:select.value, rules:networkRules, mode, offset, limit:20};
+        if (patternId) body.pattern_id = patternId;
+        const data = await fetchJson(root.dataset.testPatternsUrl, body);
+        if (generation !== networkGeneration) return;
+        if (data.schema !== 'ml-lab.structured-test-patterns@1' || data.graph_id !== networkId)
+          throw Error('Network identity changed. Rebuild the network.');
+        const s = data.summary;
+        networkStatus.textContent = `${s.sequence_patterns} ordered runs · ${s.subtree_patterns} rooted subtrees · ` +
+          `${s.nonleaf_subtree_patterns} non-leaf subtree patterns`;
+        const nav = document.createElement('div');
+        nav.append(indexButtonFor('Network', () => loadNetwork('components')),
+          indexButtonFor('Pattern summary', () => loadPatterns()),
+          indexButtonFor('Ordered runs', () => loadPatterns('sequences')),
+          indexButtonFor('Rooted subtrees', () => loadPatterns('subtrees')));
+        if (patternId) {
+          const kind = mode.startsWith('sequence_') ? 'sequence' : 'subtree';
+          nav.append(indexButtonFor('Pattern members', () => loadPatterns(kind + '_members', 0, patternId)),
+            indexButtonFor('Source occurrences', () => loadPatterns(kind + '_occurrences', 0, patternId)));
+        }
+        networkResults.append(nav);
+        if (mode === 'summary') {
+          const note = document.createElement('p');
+          note.textContent = 'Ordered runs are maximal adjacent sequences within a source list. Rooted subtrees include all identified descendants through selected nested rules, including leaves. Merged network paths are not counted as observations.';
+          networkResults.append(note);
+          return;
+        }
+        const list = document.createElement('ul');
+        for (const item of data.items) {
+          const li = document.createElement('li');
+          if (mode === 'sequences' || mode === 'subtrees') {
+            const sequence = mode === 'sequences';
+            const label = sequence
+              ? item.preview.map(n => networkLabel(n.id_text, n.id_text_truncated)).join(' → ') +
+                (item.preview_truncated ? ' → …' : '')
+              : networkLabel(item.root_label, item.root_label_truncated) + ` · ${item.node_count} nodes · depth ${item.depth}`;
+            li.append(indexButtonFor(label + ` · ${item.occurrence_count} occurrences · ${item.record_count} rows`,
+              () => loadPatterns(sequence ? 'sequence_occurrences' : 'subtree_occurrences', 0, item.pattern_id)));
+          } else if (mode.endsWith('_members')) {
+            li.textContent = mode === 'sequence_members'
+              ? `${item.position + 1}. ${networkLabel(item.id_text, item.id_text_truncated)}`
+              : `${pointer(item.relative_path)} · ${networkLabel(item.id_text, item.id_text_truncated)} · depth ${item.depth}`;
+          } else {
+            const endpoints = mode === 'sequence_occurrences' ? [item.start, item.end] : [item.root];
+            li.append(document.createTextNode(`Row ${endpoints[0].row_number} · ` +
+              endpoints.map(n => pointer(n.path)).join(' → ') + ' '));
+            for (const [i, endpoint] of endpoints.entries()) {
+              li.append(indexButtonFor(endpoints.length === 1 ? 'Inspect root' : i ? 'Inspect end' : 'Inspect start', async () => {
+                const detailGeneration = ++networkGeneration;
+                try {
+                  const detail = await fetchJson(root.dataset.testIdentityUrl, {
+                    source:initial.source, column_id:select.value, mode:'inspect',
+                    row_id:endpoint.row_id, path:endpoint.path, occurrence_id:endpoint.occurrence_id
+                  });
+                  if (detailGeneration !== networkGeneration) return;
+                  const pre = document.createElement('pre'); pre.textContent = detail.instance_json; li.append(pre);
+                } catch (error) { if (detailGeneration === networkGeneration) networkStatus.textContent = error.message; }
+              }));
+            }
+          }
+          list.append(li);
+        }
+        networkResults.append(list);
+        if (data.previous_offset != null) networkResults.append(indexButtonFor('Previous patterns',
+          () => loadPatterns(mode, data.previous_offset, patternId)));
+        if (data.next_offset != null) networkResults.append(indexButtonFor('Next patterns',
+          () => loadPatterns(mode, data.next_offset, patternId)));
       } catch (error) { if (generation === networkGeneration) networkStatus.textContent = error.message; }
     }
     networkBuild.addEventListener('click', () => {
