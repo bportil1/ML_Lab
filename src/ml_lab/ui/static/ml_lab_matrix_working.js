@@ -103,11 +103,96 @@
       } catch (error) { if (generation === indexGeneration) indexStatus.textContent = error.message; }
     }
     indexButton.addEventListener('click', () => { if (select.value) loadIndex(); });
+    let relationshipGeneration = 0, selectedRules = [];
+    const relationshipButton = button('Choose relationship rules');
+    const relationshipPreview = button('Preview relationships');
+    const relationshipStatus = document.createElement('p'); relationshipStatus.setAttribute('role', 'status');
+    const relationshipOptions = document.createElement('div'), relationshipResults = document.createElement('div');
+    if (root.dataset.testRelationshipsUrl) panel.append(relationshipButton, relationshipOptions,
+      relationshipPreview, relationshipStatus, relationshipResults);
+    function relationshipLabel(rule) {
+      const field = rule.field == null ? 'source list' : `field ${JSON.stringify(rule.field)}`;
+      return rule.kind === 'nested' ? `Parent to child in ${field}` : `Adjacent entries in ${field}`;
+    }
+    async function chooseRelationships() {
+      const generation = ++relationshipGeneration;
+      selectedRules = []; relationshipOptions.replaceChildren(); relationshipResults.replaceChildren();
+      relationshipPreview.disabled = true; relationshipStatus.textContent = 'Finding available source rules…';
+      try {
+        const data = await fetchJson(root.dataset.testRelationshipsUrl, {
+          source:initial.source, column_id:select.value, mode:'options'
+        });
+        if (generation !== relationshipGeneration) return;
+        if (data.schema !== 'ml-lab.structured-test-relationships@1') throw Error('Unexpected relationship response');
+        relationshipStatus.textContent = data.options.length
+          ? 'Select the rules that describe your source. No rules are selected automatically.'
+          : 'No supported adjacent or nested relationships were found.';
+        if (data.unidentified_occurrences) relationshipStatus.textContent +=
+          ` ${data.unidentified_occurrences} unidentified occurrences are excluded from links.`;
+        const checks = [];
+        for (const option of data.options) {
+          const label = document.createElement('label'), check = document.createElement('input');
+          check.type = 'checkbox';
+          label.append(check, document.createTextNode(` ${relationshipLabel(option.rule)} · ${option.candidate_edges} candidates`));
+          const line = document.createElement('div'); line.append(label); relationshipOptions.append(line);
+          checks.push([check, option.rule]);
+          check.addEventListener('change', () => {
+            relationshipGeneration++; relationshipResults.replaceChildren();
+            selectedRules = checks.filter(([input]) => input.checked).map(([, rule]) => rule);
+            relationshipPreview.disabled = !selectedRules.length;
+          });
+        }
+      } catch (error) { if (generation === relationshipGeneration) relationshipStatus.textContent = error.message; }
+    }
+    async function previewRelationships(offset = 0) {
+      const generation = ++relationshipGeneration;
+      relationshipResults.replaceChildren(); relationshipStatus.textContent = 'Reading selected relationships…';
+      try {
+        const data = await fetchJson(root.dataset.testRelationshipsUrl, {
+          source:initial.source, column_id:select.value, mode:'preview', rules:selectedRules, offset, limit:20
+        });
+        if (generation !== relationshipGeneration) return;
+        if (data.schema !== 'ml-lab.structured-test-relationships@1') throw Error('Unexpected relationship response');
+        relationshipStatus.textContent = `${data.total_edges} directed relationships · ${data.record_count} source rows`;
+        const list = document.createElement('ul');
+        const typeLabel = endpoint => endpoint.id_text + (endpoint.id_text_truncated ? '…' : '');
+        for (const edge of data.edges) {
+          const li = document.createElement('li');
+          li.append(document.createTextNode(`Row ${edge.source.row_number} · ${relationshipLabel(edge)} · `));
+          for (const [index, endpoint] of [edge.source, edge.target].entries()) {
+            if (index) li.append(document.createTextNode(' → '));
+            li.append(indexButtonFor(`${typeLabel(endpoint)} (${pointer(endpoint.path)})`, async () => {
+              const detailGeneration = ++relationshipGeneration;
+              try {
+                const detail = await fetchJson(root.dataset.testIdentityUrl, {
+                  source:initial.source, column_id:select.value, mode:'inspect',
+                  row_id:endpoint.row_id, path:endpoint.path, occurrence_id:endpoint.occurrence_id
+                });
+                if (detailGeneration !== relationshipGeneration) return;
+                const pre = document.createElement('pre'); pre.textContent = detail.instance_json;
+                const old = relationshipResults.querySelector('[data-edge-detail]'); if (old) old.remove();
+                pre.dataset.edgeDetail = 'true'; relationshipResults.append(pre);
+              } catch (error) { if (detailGeneration === relationshipGeneration) relationshipStatus.textContent = error.message; }
+            }));
+          }
+          list.append(li);
+        }
+        relationshipResults.append(list);
+        if (data.previous_offset != null) relationshipResults.append(indexButtonFor('Previous relationships',
+          () => previewRelationships(data.previous_offset)));
+        if (data.next_offset != null) relationshipResults.append(indexButtonFor('Next relationships',
+          () => previewRelationships(data.next_offset)));
+      } catch (error) { if (generation === relationshipGeneration) relationshipStatus.textContent = error.message; }
+    }
+    relationshipButton.addEventListener('click', () => { if (select.value) chooseRelationships(); });
+    relationshipPreview.addEventListener('click', () => { if (selectedRules.length) previewRelationships(); });
+    relationshipPreview.disabled = true;
     root.before(panel);
     let generation = 0, report = null;
     function controls(busy = false) {
       preview.disabled = busy || !select.value;
       indexButton.disabled = !select.value;
+      relationshipButton.disabled = !select.value;
       previous.disabled = busy || report?.previous_offset == null;
       next.disabled = busy || report?.next_offset == null;
     }
@@ -163,7 +248,10 @@
     }
     select.addEventListener('change', () => {
       generation++; indexGeneration++; report = null; results.replaceChildren(); status.textContent = '';
-      indexResults.replaceChildren(); indexStatus.textContent = ''; controls();
+      indexResults.replaceChildren(); indexStatus.textContent = '';
+      relationshipGeneration++; selectedRules = []; relationshipOptions.replaceChildren();
+      relationshipResults.replaceChildren(); relationshipStatus.textContent = ''; relationshipPreview.disabled = true;
+      controls();
     });
     preview.addEventListener('click', () => load(0));
     previous.addEventListener('click', () => { if (report?.previous_offset != null) load(report.previous_offset); });
