@@ -2533,6 +2533,7 @@ def create_ui_blueprint(
             source_dtypes=(data.describe_dataset(path)["dtypes"] if legacy else []),
             workbench_url=url_for(request.blueprint + ".owned_matrix_workbench", token=token, **binding, sha256=record.sha256, header_mode=header_mode),
             hierarchy_url=url_for(request.blueprint + ".owned_matrix_hierarchy", token=token, **binding, header_mode=header_mode),
+            test_column_url=url_for(request.blueprint + ".owned_matrix_test_column_preview", token=token, **binding, header_mode=header_mode),
             hierarchy_publish_url=url_for(request.blueprint + ".owned_matrix_hierarchy_publish", token=token, **binding, header_mode=header_mode),
             hierarchy_inventory_url=url_for(request.blueprint + ".workbench_hierarchical_publications"),
             finalize_url=url_for(request.blueprint + ".owned_matrix_finalize", token=token, **binding, header_mode=header_mode),
@@ -2561,6 +2562,25 @@ def create_ui_blueprint(
             return jsonify({"error": str(exc)}), 400
         response = jsonify(result)
         response.headers["Cache-Control"] = "no-store"
+        return response
+
+    @blueprint.post("/data/source/<token>/matrix/test-column-preview")
+    def owned_matrix_test_column_preview(token: str):
+        """STN-01: preview a selected source column without changing the matrix."""
+        path = verify_path(token)
+        if path.resolve() != path:
+            abort(404)
+        try:
+            from ml_lab.data.structured_test_preview import preview_structured_test_column
+            result = preview_structured_test_column(
+                path, request.get_json(silent=True), header_mode=request.args.get("header_mode", "auto"),
+                collection_manifest=_bound_collection_manifest())
+        except data.MatrixSourceChanged as exc:
+            return jsonify({"error": str(exc)}), 409
+        except (OSError, ValueError, TypeError, KeyError, ImportError) as exc:
+            return jsonify({"error": str(exc)}), 400
+        response = jsonify(result)
+        response.headers["Cache-Control"] = "private, no-store"
         return response
 
     @blueprint.post("/data/source/<token>/matrix/hierarchy")

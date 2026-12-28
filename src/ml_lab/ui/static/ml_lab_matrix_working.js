@@ -13,6 +13,96 @@
     if (!response.ok) throw Error(payload.error || `Request failed (${response.status})`);
     return payload;
   };
+  // The test-column preview always reads the original source revision, even
+  // when the working matrix has pending edits or a different column order.
+  function mountTestColumnPreview(initial, viewer) {
+    if (!root.dataset.testColumnUrl || !Array.isArray(initial.columns)) return;
+    const panel = document.createElement('section'); panel.className = 'panel';
+    const heading = document.createElement('h3'); heading.textContent = 'Embedded test records';
+    const note = document.createElement('p'); note.className = 'muted';
+    note.textContent = 'Choose a column from the original source to preview its JSON lists and @ID values.';
+    const label = document.createElement('label'); label.textContent = 'Test-list column ';
+    const select = document.createElement('select');
+    const placeholder = document.createElement('option'); placeholder.value = '';
+    placeholder.textContent = 'Choose a source column'; select.append(placeholder);
+    for (const column of initial.columns) {
+      const option = document.createElement('option'); option.value = column.id;
+      option.textContent = column.title; select.append(option);
+    }
+    label.append(select);
+    const button = text => { const b = document.createElement('button'); b.type = 'button';
+      b.className = 'button secondary'; b.textContent = text; return b; };
+    const preview = button('Preview column'), previous = button('Previous'), next = button('Next');
+    const status = document.createElement('p'); status.setAttribute('role', 'status');
+    status.setAttribute('aria-live', 'polite');
+    const results = document.createElement('div');
+    const navigation = document.createElement('div'); navigation.append(previous, next);
+    panel.append(heading, note, label, preview, status, results, navigation);
+    root.before(panel);
+    let generation = 0, report = null;
+    function controls(busy = false) {
+      preview.disabled = busy || !select.value;
+      previous.disabled = busy || report?.previous_offset == null;
+      next.disabled = busy || report?.next_offset == null;
+    }
+    const names = {empty_list:'Empty list', list_of_objects:'List of objects',
+      mixed_list:'Mixed list', not_list:'JSON is not a list', invalid_json:'Invalid JSON',
+      parse_resource_error:'Parser resource limit', empty_cell:'Empty cell', source_null:'Null source cell',
+      unsupported_value:'Unsupported cell value', absent_cell:'Absent cell'};
+    function render(data) {
+      results.replaceChildren();
+      const table = document.createElement('table'); table.className = 'matrix-table';
+      const head = document.createElement('thead'), header = document.createElement('tr');
+      for (const title of ['Source row','Cell status','Entries','With @ID','@ID preview','Inspect']) {
+        const th = document.createElement('th'); th.textContent = title; header.append(th);
+      }
+      head.append(header); table.append(head);
+      const body = document.createElement('tbody');
+      for (const row of data.rows) {
+        const tr = document.createElement('tr');
+        for (const value of [row.row_number, names[row.status] || row.status, row.entry_count ?? '—',
+          row.identified_count ?? '—', row.ids.map(id => id.text + (id.truncated ? '…' : '')).join(', ')
+            + (row.ids_truncated ? ' (first 8 entries)' : '')]) {
+          const td = document.createElement('td'); td.textContent = String(value); tr.append(td);
+        }
+        const td = document.createElement('td');
+        if (viewer && ['list_of_objects','mixed_list','empty_list'].includes(row.status)) {
+          const inspect = button('Inspect cell');
+          inspect.addEventListener('click', () => viewer.inspect({
+            source:data.source, row_id:row.row_id, column_id:data.column.id
+          }));
+          td.append(inspect);
+        }
+        tr.append(td); body.append(tr);
+      }
+      table.append(body); results.append(table);
+    }
+    async function load(offset) {
+      const request = ++generation;
+      controls(true); status.textContent = 'Reading source column…';
+      try {
+        const data = await fetchJson(root.dataset.testColumnUrl, {
+          source:initial.source, column_id:select.value, offset, limit:10
+        });
+        if (request !== generation) return;
+        if (data.schema !== 'ml-lab.structured-test-column-preview@1') throw Error('Unexpected preview response');
+        report = data; render(data);
+        status.textContent = data.total_rows
+          ? `Rows ${data.offset + 1}–${data.offset + data.rows.length} of ${data.total_rows}`
+          : 'The source has no rows.';
+      } catch (error) {
+        if (request !== generation) return;
+        report = null; results.replaceChildren(); status.textContent = error.message;
+      } finally { if (request === generation) controls(); }
+    }
+    select.addEventListener('change', () => {
+      generation++; report = null; results.replaceChildren(); status.textContent = ''; controls();
+    });
+    preview.addEventListener('click', () => load(0));
+    previous.addEventListener('click', () => { if (report?.previous_offset != null) load(report.previous_offset); });
+    next.addEventListener('click', () => { if (report?.next_offset != null) load(report.next_offset); });
+    controls();
+  }
   const browserRoot = document.getElementById('hierarchical-matrix-browser');
   const viewerModule = browserRoot && root.dataset.sharedViewerUrl && root.dataset.hierarchyUrl
     ? import(root.dataset.sharedViewerUrl) : Promise.resolve(null);
@@ -268,6 +358,7 @@
         extractSelection: request => fetchJson(root.dataset.hierarchyUrl, request),
         onExtracted: openDetachedArtifact,
       }) : null;
+      mountTestColumnPreview(initial, viewer);
       return shared.mountMatrixWorkbench(root, {
       source:initial.source, initialPreview:initial,
       preview:request=>fetchJson(root.dataset.workbenchUrl, request),
