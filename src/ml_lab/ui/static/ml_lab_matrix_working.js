@@ -223,6 +223,7 @@
         if (root.dataset.testStatisticsUrl) nav.append(indexButtonFor('Frequency statistics', () => loadStatistics()));
         if (root.dataset.testPatternsUrl) nav.append(indexButtonFor('Sequences and subtrees', () => loadPatterns()));
         if (root.dataset.testMotifsUrl) nav.append(indexButtonFor('Partial paths and forks', () => loadMotifs()));
+        if (root.dataset.testAttributesUrl) nav.append(indexButtonFor('Attribute profiles', () => loadAttributes()));
         if (componentId) nav.append(indexButtonFor('Component types', () => loadNetwork('nodes', 0, componentId)),
           indexButtonFor('Component edges', () => loadNetwork('edges', 0, componentId)));
         networkResults.append(nav);
@@ -486,6 +487,85 @@
           () => loadMotifs(mode, data.previous_offset, patternId, minRows)));
         if (data.next_offset != null) networkResults.append(indexButtonFor('Next motifs',
           () => loadMotifs(mode, data.next_offset, patternId, minRows)));
+      } catch (error) { if (generation === networkGeneration) networkStatus.textContent = error.message; }
+    }
+    async function loadAttributes(mode = 'types', offset = 0, typeId = null, contextId = null, attribute = null) {
+      const generation = ++networkGeneration;
+      networkResults.replaceChildren(); networkStatus.textContent = 'Reading attribute profiles…';
+      try {
+        const body = {source:initial.source, column_id:select.value, rules:networkRules, mode, offset, limit:20};
+        if (!['summary', 'types'].includes(mode)) body.type_id = typeId;
+        if (['attributes', 'values', 'occurrences'].includes(mode)) body.context_id = contextId;
+        if (mode === 'values') body.attribute = attribute;
+        const data = await fetchJson(root.dataset.testAttributesUrl, body);
+        if (generation !== networkGeneration) return;
+        if (data.schema !== 'ml-lab.structured-test-attributes@1' || data.graph_id !== networkId)
+          throw Error('Network identity changed. Rebuild the network.');
+        networkStatus.textContent = `Attribute profiles · ${data.summary.types} test types · ` +
+          `${data.summary.identified_occurrences} identified occurrences` +
+          (typeId ? ` · ${networkLabel(data.selected_type.id_text, data.selected_type.id_text_truncated)} · ` +
+            `${data.summary.selected_occurrences} selected` : '') +
+          (data.selected_context ? ` · ${data.selected_context.kind} context` : '') +
+          (attribute != null ? ` · ${JSON.stringify(attribute)}` : '');
+        const nav = document.createElement('div');
+        nav.append(indexButtonFor('Network', () => loadNetwork('components')),
+          indexButtonFor('All test types', () => loadAttributes()));
+        if (typeId) nav.append(indexButtonFor('Incoming contexts', () => loadAttributes('contexts', 0, typeId)),
+          indexButtonFor('All attributes for type', () => loadAttributes('attributes', 0, typeId)),
+          indexButtonFor('Selected source occurrences', () => loadAttributes('occurrences', 0, typeId, contextId)));
+        if (contextId) nav.append(indexButtonFor('Context attributes',
+          () => loadAttributes('attributes', 0, typeId, contextId)));
+        if (attribute != null) nav.append(indexButtonFor('Attribute values',
+          () => loadAttributes('values', 0, typeId, contextId, attribute)));
+        networkResults.append(nav);
+        const list = document.createElement('ul');
+        for (const item of data.items) {
+          const li = document.createElement('li');
+          if (mode === 'types') {
+            li.append(indexButtonFor(networkLabel(item.id_text, item.id_text_truncated) +
+              ` · ${item.occurrence_count} occurrences · ${item.record_count} rows`,
+              () => loadAttributes('attributes', 0, item.type_id)));
+          } else if (mode === 'contexts') {
+            const label = item.kind === 'entry' ? 'No selected incoming relationship'
+              : `${item.kind} · ${JSON.stringify(item.field)} · from ` +
+                networkLabel(item.source_label, item.source_label_truncated);
+            li.append(indexButtonFor(label + ` · ${item.occurrence_count} occurrences · ${item.record_count} rows`,
+              () => loadAttributes('attributes', 0, typeId, item.context_id)));
+          } else if (mode === 'attributes') {
+            const kinds = Object.entries(item.kind_counts).map(([kind, count]) => kind + ': ' + count).join(' · ');
+            li.append(indexButtonFor(JSON.stringify(item.attribute) + ` · ${item.present_count} present · ` +
+              `${item.missing_count} missing · ${item.distinct_scalar_values} distinct non-null scalars`,
+              () => loadAttributes('values', 0, typeId, contextId, item.attribute)));
+            li.append(document.createTextNode(' · ' + kinds +
+              (item.numeric_min == null ? '' : ` · numeric range ${item.numeric_min} to ${item.numeric_max}`)));
+          } else if (mode === 'values') {
+            li.textContent = networkLabel(item.text, item.text_truncated) +
+              ` · ${item.kind} · ${item.occurrence_count} occurrences · ${item.record_count} rows`;
+          } else if (mode === 'occurrences') {
+            li.append(indexButtonFor(`Row ${item.row_number} · ${pointer(item.path)}`, async () => {
+              const detailGeneration = ++networkGeneration;
+              try {
+                const detail = await fetchJson(root.dataset.testIdentityUrl, {
+                  source:initial.source, column_id:select.value, mode:'inspect',
+                  row_id:item.row_id, path:item.path, occurrence_id:item.occurrence_id
+                });
+                if (detailGeneration !== networkGeneration) return;
+                const pre = document.createElement('pre'); pre.textContent = detail.instance_json; li.append(pre);
+              } catch (error) { if (detailGeneration === networkGeneration) networkStatus.textContent = error.message; }
+            }));
+          }
+          list.append(li);
+        }
+        if (mode === 'contexts') {
+          const note = document.createElement('p');
+          note.textContent = 'An occurrence can have multiple selected incoming contexts. Context counts may overlap.';
+          networkResults.append(note);
+        }
+        networkResults.append(list);
+        if (data.previous_offset != null) networkResults.append(indexButtonFor('Previous profiles',
+          () => loadAttributes(mode, data.previous_offset, typeId, contextId, attribute)));
+        if (data.next_offset != null) networkResults.append(indexButtonFor('Next profiles',
+          () => loadAttributes(mode, data.next_offset, typeId, contextId, attribute)));
       } catch (error) { if (generation === networkGeneration) networkStatus.textContent = error.message; }
     }
     networkBuild.addEventListener('click', () => {
