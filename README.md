@@ -127,3 +127,33 @@ ML_Lab includes established machine-learning methods alongside implementation an
 ### Hierarchical DataMatrix intake (HDM-02)
 
 Structured JSON-like values in CSV/TSV cells remain **unchanged scalar source text** until explicitly inspected. The optional read-only owner-bound API `ml_lab.data.inspect_owned_structured_cell` (or `inspect_selected_structured_cell` for a verified project selection) returns strict JSON diagnostics, source revision binding, and a `pah-shared.hierarchical-datamatrix@1` reference. It requires PAH_Shared HDM-01. See [HDM_02_INTAKE.md](HDM_02_INTAKE.md) for usage, policy and limitations; recursive UI navigation and extraction are subsequent sprints.
+
+### Local test comment links
+
+Open **Tools → Test comment links**. Verify a Code Analyzer structured ZIP,
+download its verified copy, or export retained comments as JSON. Historical or
+partial ZIPs require explicit permission. The ZIP contains private source text.
+Verification checks archive and snapshot consistency; it does not authenticate
+the producer or recheck live source files.
+
+To link comments, select the comments file and a test CSV or explicitly choose
+the verified active CSV. Enter the JSON-list column name. Optionally enter the
+nested child-list field (for example, `children`) to count parent–child edges.
+A reference such as `T0510` is a candidate match to an `@ID` or `ID` value.
+Numeric IDs are padded to four digits and prefixed with T. Explicit phrases such
+as `T0300 test group 1` assign candidate groups on the same line. Multiple
+assignments remain ambiguous. Group edges count selected child-field
+relationships across those assignments. Source-list order alone is never
+treated as execution order. Download the full report for occurrences, evidence,
+counts, group co-occurrences and graph views.
+
+The standalone standard-library script is also available as
+`src/ml_lab/test_comment_links.py` or as `atlas_test_comment_links.py`.
+
+```bash
+python src/ml_lab/test_comment_links.py export-comments analysis.zip --output comments.json
+python src/ml_lab/test_comment_links.py link comments.json tests.csv --column test_instances --children-field children --output links.json
+```
+
+Add `--allow-historical` to the export-comments command only when intentionally
+using historical or partial evidence. Output files must not already exist.

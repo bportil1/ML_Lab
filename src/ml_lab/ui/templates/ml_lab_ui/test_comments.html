@@ -1,0 +1,82 @@
+{% extends "ml_lab_ui/base.html" %}
+{% block title %}Test comment links · ML Lab{% endblock %}
+{% block styles %}
+{% if report %}<link rel="stylesheet" href="{{ url_for(request.blueprint + '.pah_shared_asset', asset='interactive_graph_view.css') }}">{% endif %}
+{% endblock %}
+{% block content %}
+<section class="workspace-head">
+  <div><p class="eyebrow">Local analysis</p><h1>Test comment links</h1>
+  <p class="lede">Link ATLAS comment mentions and explicit test-group phrases to an embedded test column.</p></div>
+</section>
+{% if error %}<p class="alert" role="alert">{{ error }}</p>{% endif %}
+<section class="panel">
+  <h2>1. Open a Code Analyzer export</h2>
+  <p>The ZIP contains private source text. Files are processed by this local ML Lab instance. Download only to a trusted location.</p>
+  <form method="post" enctype="multipart/form-data">
+    <label>Structured analysis ZIP <input type="file" name="archive" accept=".zip" required></label>
+    <label><input type="checkbox" name="allow_historical" value="yes"> Allow historical or partial evidence</label>
+    <button class="button secondary" name="action" value="verify">Verify archive</button>
+    <button class="button secondary" name="action" value="download">Download verified ZIP</button>
+    <button class="button" name="action" value="export_comments">Download retained comments JSON</button>
+  </form>
+  {% if provenance %}<p role="status">Verified snapshot {{ provenance.snapshot_id }} · {{ provenance.producer_status.state }}. Live source freshness was not rechecked.</p>{% endif %}
+</section>
+<section class="panel">
+  <h2>2. Link local files</h2>
+  <p>Use the exported comments JSON or a JSONL, CSV or text file. CSV and JSON records need a text or comment field. The test CSV must contain JSON lists in the selected column.</p>
+  <form method="post" enctype="multipart/form-data">
+    <label>Comments file <input type="file" name="comments" accept=".json,.jsonl,.csv,.txt" required></label>
+    {% if active %}
+    <label><input type="checkbox" name="use_active" value="yes"> Use verified active CSV · {{ active.path }}</label>
+    {% endif %}
+    <label>Test CSV <input type="file" name="tests" accept=".csv"></label>
+    <label>Test-list column <input name="column" value="test_instances" required></label>
+    <label>Child-list field (optional) <input name="children_field" placeholder="children"></label>
+    <p>Choose the child field only if it represents a parent–child relationship. Multiple group assignments remain candidates.</p>
+    <button class="button" name="action" value="link">Show links</button>
+    <button class="button secondary" name="action" value="download_links">Download full link report</button>
+  </form>
+  <p>To download a report, choose the files again and select Download full link report.</p>
+</section>
+{% if report %}
+<section class="panel">
+  <h2>Link results</h2>
+  {% if report.comment_metadata.issues %}
+  <p class="warning">The comments export reports {{ report.comment_metadata.issues|length }} source coverage issues.</p>
+  {% endif %}
+  {% if report.comment_metadata.producer_status %}
+  <p>Comment snapshot status · {{ report.comment_metadata.producer_status.state }}</p>
+  {% endif %}
+  <p>{{ report.occurrences|length }} test occurrences · {{ report.candidate_links|length }} comment/test matches · {{ report.explicit_groups|length }} explicit group phrases</p>
+  <p>Mentions are candidate links. Group phrases are matched on the same line. Row numbers count CSV data rows from 1.</p>
+  {% for note in report.notes %}<p>{{ note }}</p>{% endfor %}
+  <section data-comment-graph data-viewer-url="{{ url_for(request.blueprint + '.pah_shared_asset', asset='interactive_graph_view.mjs') }}">
+    <h3>Network view</h3>
+    <label>Display <select data-comment-graph-kind><option value="tests">Test types</option><option value="groups">Candidate groups</option></select></label>
+    <p data-comment-graph-status role="status">Loading shared graph viewer…</p>
+    <div data-comment-graph-surface></div>
+    <p data-comment-graph-selection>Select a node or edge to inspect its count.</p>
+    <script type="application/json" data-comment-graph-data>{{ report.graph_views|tojson }}</script>
+  </section>
+  <h3>Test groups</h3>
+  <table><thead><tr><th>Test ID</th><th>Groups</th></tr></thead><tbody>
+  {% for item in report.group_assignments %}<tr><td>{{ item.test_id }}</td><td>{{ item.groups|join(', ') }}</td></tr>{% endfor %}
+  </tbody></table>
+  <h3>Group connections from selected child field</h3>
+  <table><thead><tr><th>From</th><th>To</th><th>Occurrences</th></tr></thead><tbody>
+  {% for item in report.group_edges %}<tr><td>{{ item.source }}</td><td>{{ item.target }}</td><td>{{ item.occurrence_count }}</td></tr>{% endfor %}
+  </tbody></table>
+  <h3>Matched comments</h3>
+  <table><thead><tr><th>Test</th><th>Source</th><th>Comment</th><th>Occurrences</th></tr></thead><tbody>
+  {% for item in report.candidate_links %}{% set c = report.comments[item.comment_index] %}
+  <tr><td>{{ item.test_id }}</td><td>{{ c.source_path|default('Manual file') }} · {{ c.line|default('') }}</td>
+  <td><pre>{{ c.text }}</pre></td><td>{{ item.occurrences|length }}</td></tr>{% endfor %}
+  </tbody></table>
+  {% if report.test_parse_issues %}<h3>Test parsing issues</h3><pre>{{ report.test_parse_issues|tojson(indent=2) }}</pre>{% endif %}
+</section>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+{% if report %}<script type="module" src="{{ url_for(request.blueprint + '.static', filename='ml_lab_test_comments.mjs') }}"></script>{% endif %}
+{% endblock %}

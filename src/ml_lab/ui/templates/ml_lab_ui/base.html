@@ -64,6 +64,9 @@
       </section>
       {% endif %}
       <div class="mlwb-sidebar-title">Tools</div>
+      <nav class="mlwb-secondary-nav" aria-label="Test comments">
+        <a href="{{ url_for(request.blueprint + '.test_comment_workbench') }}">Test comment links</a>
+      </nav>
       <nav class="mlwb-primary-nav pah-tool-nav" data-pah-tool-nav data-mlwb-fold-nav="tools" aria-label="Research workflow">
         {% if mlwb_navigation is defined %}
           {% set initial_stage_summaries = {

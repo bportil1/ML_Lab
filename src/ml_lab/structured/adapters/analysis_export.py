@@ -31,6 +31,8 @@ FORMATS = {**dict.fromkeys(('snapshot.json', 'source_manifest.json', 'metrics.js
                             'relationship_facets.jsonl', 'diagnostics.jsonl'), 'jsonl'),
            'file_metrics.csv': 'csv', 'graph_metrics.csv': 'csv'}
 
+OPTIONAL_FORMATS = {'comments.jsonl': 'jsonl'}
+
 
 def _require(condition, message):
     if not condition:
@@ -120,6 +122,17 @@ def _expected_lines(group, name):
     elif name == 'relationship_facets.jsonl':
         yield from ({'relationship_id': r['id'], 'facet': f}
                     for r in records for f in sorted(set(r['facets'])))
+    elif name == 'comments.jsonl':
+        for row in group['files']:
+            if not row['path'].lower().endswith('.as'):
+                continue
+            artifact = row.get('analysis', {}).get('snapshot', {}).get('provider_artifact', {})
+            view = artifact.get('comment_export_records', artifact.get('standard_comment_records', artifact.get('comment_candidates')))
+            if not isinstance(view, dict) or not isinstance(view.get('records'), list):
+                continue
+            for i, record in enumerate(view['records']):
+                yield {'source_id': row['source_id'], 'path': row['path'],
+                       'source_sha256': row.get('source_sha256'), 'ordinal': i, 'comment': record}
     elif name == 'diagnostics.jsonl':
         for row in group['files']:
             artifact = row.get('analysis', {}).get('snapshot', {}).get('provider_artifact', {})
@@ -165,7 +178,8 @@ class AnalysisExport:
             raw = source if isinstance(source, bytes) else Path(source).read_bytes()
             with zipfile.ZipFile(io.BytesIO(raw)) as archive:
                 names = archive.namelist()
-                _require(len(names) == len(set(names)) and set(names) == {'manifest.json', *FORMATS},
+                formats = {**FORMATS, **{k: v for k, v in OPTIONAL_FORMATS.items() if k in names}}
+                _require(len(names) == len(set(names)) and set(names) == {'manifest.json', *formats},
                          'unexpected, duplicate or missing ZIP member')
                 manifest = _strict(archive.read('manifest.json'))
                 _require(manifest['schema'] == SCHEMA, 'unsupported structured export schema')
@@ -178,17 +192,29 @@ class AnalysisExport:
                 _require(allow_historical or (manifest['complete'] and manifest['status']['state'] == 'current'),
                          'historical or partial export requires explicit permission')
                 entries = {e['path']: e for e in manifest['entries']}
-                _require(len(entries) == len(manifest['entries']) and set(entries) == set(FORMATS), 'manifest entry inventory mismatch')
+                _require(len(entries) == len(manifest['entries']) and set(entries) == set(formats), 'manifest entry inventory mismatch')
                 def read(name):
                     entry = entries[name]
                     value = archive.read(name)
-                    _require(entry['format'] == FORMATS[name] and type(entry['bytes']) is int
+                    _require(entry['format'] == formats[name] and type(entry['bytes']) is int
                              and entry['bytes'] == len(value) and entry['sha256'] == hashlib.sha256(value).hexdigest(),
                              'member checksum, size or format mismatch: ' + name)
                     return value
                 group = _strict(read('snapshot.json'))
                 _verify_snapshot(group, manifest)
                 _require(_digest(_strict(read('source_manifest.json'))) == _digest(group['manifest']), 'source manifest mismatch')
+                if 'comments.jsonl' in formats:
+                    coverage = []
+                    for row in group['files']:
+                        if not row['path'].lower().endswith('.as'):
+                            continue
+                        artifact = row.get('analysis', {}).get('snapshot', {}).get('provider_artifact', {})
+                        view = artifact.get('comment_export_records', artifact.get('standard_comment_records', artifact.get('comment_candidates')))
+                        records = view.get('records') if isinstance(view, dict) else None
+                        coverage.append({'source_id': row['source_id'], 'path': row['path'],
+                                         'status': 'available' if isinstance(records, list) else 'unavailable',
+                                         'count': len(records) if isinstance(records, list) else None})
+                    _require(manifest.get('comment_coverage') == coverage, 'comment coverage differs from snapshot')
                 metrics = _strict(read('metrics.json'))
                 graphs = _graphs(group)
                 relationships = group['relationship_evidence']['records']
@@ -204,7 +230,7 @@ class AnalysisExport:
                                       'edge_kinds': dict(Counter(e['kind'] for e in g['graph_view']['edges']))}
                                for lens, g in graphs.items()}}
                 _require(_digest(metrics) == _digest(expected_metrics), 'aggregate metrics differ from snapshot')
-                for name, fmt in FORMATS.items():
+                for name, fmt in formats.items():
                     if fmt == 'jsonl':
                         expected = _expected_lines(group, name)
                         count = 0
@@ -251,7 +277,7 @@ class AnalysisExport:
 
     def records(self, table):
         """Iterate independent copies of the validated typed records."""
-        _require(FORMATS.get(table) == 'jsonl', 'unknown typed record table')
+        _require({**FORMATS, **OPTIONAL_FORMATS}.get(table) == 'jsonl', 'unknown typed record table')
         for row in _expected_lines(self._group, table):
             yield json.loads(json.dumps(row, ensure_ascii=True, allow_nan=False))
 
