@@ -15,7 +15,7 @@
   };
   // The test-column preview always reads the original source revision, even
   // when the working matrix has pending edits or a different column order.
-  function mountTestColumnPreview(initial, viewer) {
+  function mountTestColumnPreview(initial, viewer, bridge) {
     if (!root.dataset.testColumnUrl || !Array.isArray(initial.columns)) return;
     const panel = document.createElement('section'); panel.className = 'panel';
     const heading = document.createElement('h3'); heading.textContent = 'Embedded test records';
@@ -195,15 +195,30 @@
     const networkBuild = button('Build dataset network'), networkStatus = document.createElement('p');
     networkStatus.setAttribute('role', 'status');
     const networkResults = document.createElement('div');
+    const syncLabel = document.createElement('label'), syncToggle = document.createElement('input');
+    syncToggle.type = 'checkbox'; syncToggle.checked = true;
+    syncLabel.append(syncToggle, document.createTextNode(' Sync matrix and source network'));
+    const syncStatus = document.createElement('p'); syncStatus.setAttribute('role', 'status');
+    syncStatus.textContent = 'Build the dataset network, then select a cell in the test column.';
+    bridge.onNotice = text => { syncStatus.textContent = text; };
+    async function revealSource(endpoint, scroll = true) {
+      try {
+        await bridge.reveal({rowId:endpoint.row_id, rowNumber:endpoint.row_number,
+          columnId:select.value, scroll});
+      } catch (error) { syncStatus.textContent = error.message; }
+    }
+
     networkBuild.disabled = true;
-    if (root.dataset.testNetworkUrl) panel.append(networkBuild, networkStatus, networkResults);
+    if (root.dataset.testNetworkUrl) panel.append(networkBuild, syncLabel, syncStatus, networkStatus, networkResults);
     function resetNetwork() {
+      clearTimeout(syncTimer); lastSourceRow = null;
       destroyTestGraph();
       networkGeneration++; networkRules = null; networkId = null;
       networkResults.replaceChildren(); networkStatus.textContent = ''; networkBuild.disabled = true;
     }
     function networkLabel(text, truncated) { return text + (truncated ? '…' : ''); }
     async function loadNetwork(mode = 'components', offset = 0, componentId = null, edgeId = null) {
+      leaveSourceRow();
       destroyTestGraph();
       const generation = ++networkGeneration;
       networkResults.replaceChildren(); networkStatus.textContent = 'Reading dataset network…';
@@ -252,6 +267,9 @@
           } else {
             li.append(document.createTextNode(`Row ${item.source.row_number} · ${pointer(item.source.path)} → ` +
               `${pointer(item.target.path)} `));
+            if (root.dataset.testSelectionGraphUrl) li.append(indexButtonFor('Select in matrix', () => revealSource(item.source)));
+            if (root.dataset.testSelectionGraphUrl) li.append(indexButtonFor('Open source row',
+              () => loadSourceRow(item.source.row_id, item.source.occurrence_id)));
             li.append(indexButtonFor('Inspect source', async () => {
               const detailGeneration = ++networkGeneration;
               try {
@@ -292,6 +310,7 @@
     const percent = value => value == null ? '—' : (100 * value).toFixed(2) + '%';
     const number = value => value == null ? '—' : Number(value).toLocaleString(undefined, {maximumFractionDigits:3});
     async function loadStatistics(mode = 'summary', offset = 0, metric = null) {
+      leaveSourceRow();
       destroyTestGraph();
       const generation = ++networkGeneration;
       networkResults.replaceChildren(); networkStatus.textContent = 'Calculating frequency statistics…';
@@ -354,6 +373,7 @@
       } catch (error) { if (generation === networkGeneration) networkStatus.textContent = error.message; }
     }
     async function loadPatterns(mode = 'summary', offset = 0, patternId = null) {
+      leaveSourceRow();
       destroyTestGraph();
       const generation = ++networkGeneration;
       networkResults.replaceChildren(); networkStatus.textContent = 'Reading observed patterns…';
@@ -432,6 +452,7 @@
       } catch (error) { if (generation === networkGeneration) networkStatus.textContent = error.message; }
     }
     async function loadMotifs(mode = 'summary', offset = 0, patternId = null, minRows = 2) {
+      leaveSourceRow();
       destroyTestGraph();
       const generation = ++networkGeneration;
       networkResults.replaceChildren(); networkStatus.textContent = 'Reading partial patterns…';
@@ -511,6 +532,7 @@
       } catch (error) { if (generation === networkGeneration) networkStatus.textContent = error.message; }
     }
     async function loadAttributes(mode = 'types', offset = 0, typeId = null, contextId = null, attribute = null) {
+      leaveSourceRow();
       destroyTestGraph();
       const generation = ++networkGeneration;
       networkResults.replaceChildren(); networkStatus.textContent = 'Reading attribute profiles…';
@@ -564,6 +586,9 @@
             li.textContent = networkLabel(item.text, item.text_truncated) +
               ` · ${item.kind} · ${item.occurrence_count} occurrences · ${item.record_count} rows`;
           } else if (mode === 'occurrences') {
+            if (root.dataset.testSelectionGraphUrl) li.append(indexButtonFor('Select in matrix', () => revealSource(item)));
+            if (root.dataset.testSelectionGraphUrl) li.append(indexButtonFor('Open source row',
+              () => loadSourceRow(item.row_id, item.occurrence_id)));
             li.append(indexButtonFor(`Row ${item.row_number} · ${pointer(item.path)}`, async () => {
               const detailGeneration = ++networkGeneration;
               try {
@@ -590,7 +615,86 @@
           () => loadAttributes(mode, data.next_offset, typeId, contextId, attribute)));
       } catch (error) { if (generation === networkGeneration) networkStatus.textContent = error.message; }
     }
+    let syncTimer = null, lastSourceRow = null;
+    function leaveSourceRow() { clearTimeout(syncTimer); lastSourceRow = null; }
+    syncToggle.addEventListener('change', () => {
+      clearTimeout(syncTimer);
+      syncStatus.textContent = syncToggle.checked ? 'Selection sync enabled.' : 'Selection sync paused.';
+    });
+    bridge.onSelection = selection => {
+      clearTimeout(syncTimer);
+      if (!syncToggle.checked || !networkId || selection.columnId !== select.value) return;
+      if (selection.edited) {
+        networkGeneration++; lastSourceRow = null;
+        syncStatus.textContent = 'Working cell has edits. The network uses the original source.';
+        syncStatus.append(indexButtonFor('Show original source row', () => loadSourceRow(selection.rowId)));
+        return;
+      }
+      if (lastSourceRow === selection.rowId) return;
+      // Invalidate any in-flight network view before the debounced request.
+      networkGeneration++;
+      syncStatus.textContent = `Matrix row ${selection.rowNumber} selected.`;
+      syncTimer = setTimeout(() => loadSourceRow(selection.rowId), 180);
+    };
+    async function loadSourceRow(rowId, occurrenceId = null, page = 0) {
+      clearTimeout(syncTimer);
+      destroyTestGraph();
+      const generation = ++networkGeneration;
+      networkResults.replaceChildren(); networkStatus.textContent = 'Reading source row graph…';
+      try {
+        const data = await fetchJson(root.dataset.testSelectionGraphUrl, {
+          source:initial.source, column_id:select.value, rules:networkRules,
+          row_id:rowId, occurrence_id:occurrenceId, page
+        });
+        if (generation !== networkGeneration) return;
+        if (data.schema !== 'ml-lab.structured-test-selection-graph@1' || data.graph_id !== networkId)
+          throw Error('Network identity changed. Rebuild the network.');
+        lastSourceRow = rowId;
+        networkStatus.textContent = `Source row ${data.row_number} · ${data.row_nodes} instances · ${data.row_edges} relationships`;
+        const nav = document.createElement('div');
+        nav.append(indexButtonFor('Dataset network', () => { lastSourceRow = null; loadTestGraph(); }),
+          indexButtonFor('Select matrix cell', () => revealSource({row_id:rowId, row_number:data.row_number})));
+        if (page > 0) nav.append(indexButtonFor('Previous row page', () => loadSourceRow(rowId, occurrenceId, page - 1)));
+        if (page + 1 < data.page_count) nav.append(indexButtonFor('Next row page', () => loadSourceRow(rowId, occurrenceId, page + 1)));
+        const note = document.createElement('p');
+        note.textContent = `Original source cell · row graph page ${page + 1} of ${data.page_count}. Select an instance to inspect it.`;
+        const surface = document.createElement('div'); surface.className = 'ml-stn-match';
+        const inspector = document.createElement('div'); inspector.setAttribute('role', 'status');
+        networkResults.append(nav, note, surface, inspector);
+        if (!data.row_nodes) { inspector.textContent = 'No identified test instances in this source cell.'; return; }
+        const paint = () => {
+          for (const el of surface.querySelectorAll('[data-node-id]')) {
+            const item = data.inspector.nodes[el.getAttribute('data-node-id')];
+            if (item) el.style.setProperty('--ml-stn-match-fill', item.matched ? '#f9c761' : '#e9edf2');
+          }
+        };
+        const module = await import(root.dataset.sharedGraphUrl);
+        if (generation !== networkGeneration) return;
+        module.validateInteractiveGraphView(data.view);
+        testGraphViewer = module.mountInteractiveGraph(surface, data.view, {
+          onSelect: ({kind, id, source_revision}) => {
+            if (generation !== networkGeneration || source_revision !== networkId) return;
+            const item = data.inspector[kind === 'node' ? 'nodes' : 'edges'][id];
+            if (!item) return;
+            const endpoint = kind === 'node' ? item : item.source;
+            inspector.replaceChildren(document.createTextNode(
+              `Row ${endpoint.row_number} · ${networkLabel(endpoint.id_text, endpoint.id_text_truncated)} · ${pointer(endpoint.path)} `));
+            inspector.append(indexButtonFor('Select in matrix', () => revealSource(endpoint)));
+            if (kind === 'node') inspector.append(indexButtonFor('Highlight instance',
+              () => loadSourceRow(rowId, endpoint.occurrence_id)));
+            if (syncToggle.checked) revealSource(endpoint, false);
+          }
+        });
+        testGraphObserver = new MutationObserver(paint);
+        testGraphObserver.observe(surface, {childList:true, subtree:true}); paint();
+      } catch (error) {
+        if (generation === networkGeneration) {
+          destroyTestGraph(); networkStatus.textContent = 'Source row graph unavailable: ' + error.message;
+        }
+      }
+    }
     async function loadMatchGraph(kind, patternId, matchOffset = 0, page = 0) {
+      leaveSourceRow();
       destroyTestGraph();
       const generation = ++networkGeneration;
       networkResults.replaceChildren(); networkStatus.textContent = 'Reading source match…';
@@ -605,6 +709,8 @@
         networkStatus.textContent = `Match ${matchOffset + 1} of ${data.match_count} · source row ${data.row_number} · ` +
           `${data.matched_nodes} matching instances · ${data.matched_edges} matching relationships`;
         const nav = document.createElement('div');
+        nav.append(indexButtonFor('Select matrix cell', () => revealSource({
+          row_id:data.row_id, row_number:data.row_number})));
         nav.append(indexButtonFor('Network graph', () => loadTestGraph()),
           indexButtonFor('Pattern members', () => (kind === 'subtree' || kind === 'sequence')
             ? loadPatterns(kind + '_members', 0, patternId) : loadMotifs(kind + '_members', 0, patternId)));
@@ -667,8 +773,10 @@
             const item = data.inspector[selectedKind === 'node' ? 'nodes' : 'edges'][id];
             if (!item) return;
             const endpoints = selectedKind === 'node' ? [item] : [item.source, item.target];
+            if (syncToggle.checked) revealSource(endpoints[0], false);
             inspector.replaceChildren(document.createTextNode((item.matched ? 'Match' : 'Context') + ' · ' +
               endpoints.map(n => networkLabel(n.id_text, n.id_text_truncated) + ' ' + pointer(n.path)).join(' → ') + ' '));
+            inspector.append(indexButtonFor('Select in matrix', () => revealSource(endpoints[0])));
             for (const endpoint of endpoints) inspector.append(indexButtonFor('Inspect ' + networkLabel(endpoint.id_text, endpoint.id_text_truncated), async () => {
               const request = ++inspectRequest;
               try {
@@ -692,6 +800,7 @@
       }
     }
     async function loadTestGraph(page = 0, metric = 'occurrence_count') {
+      leaveSourceRow();
       destroyTestGraph();
       const generation = ++networkGeneration;
       networkResults.replaceChildren(); networkStatus.textContent = 'Reading network graph…';
@@ -781,6 +890,8 @@
             inspector.append(kind === 'node'
               ? indexButtonFor('Attribute profile', () => loadAttributes('attributes', 0, id))
               : indexButtonFor('Trace edge occurrences', () => loadNetwork('edge_occurrences', 0, null, id)));
+            if (kind === 'node') inspector.append(indexButtonFor('Source occurrences',
+              () => loadAttributes('occurrences', 0, id)));
           }
         });
         // The shared viewer redraws SVG on navigation. Reapply presentation
@@ -882,8 +993,10 @@
   const projectionModule = browserRoot && root.dataset.sharedProjectionViewerUrl && root.dataset.hierarchyUrl
     ? import(root.dataset.sharedProjectionViewerUrl) : Promise.resolve(null);
   Promise.all([import(root.dataset.sharedWorkbenchUrl), viewerModule, childModule, projectionModule,
-               fetchJson(root.dataset.workbenchUrl)])
-    .then(([shared, browser, childBrowser, projectionBrowser, initial]) => {
+               fetchJson(root.dataset.workbenchUrl), import(root.dataset.selectionBridgeUrl)])
+    .then(([shared, browser, childBrowser, projectionBrowser, initial, selectionModule]) => {
+      const bridge = selectionModule.createTestSelectionBridge(root, initial,
+        request => fetchJson(root.dataset.workbenchUrl, request));
       let detachedViewer = null;
       let detachedPanel = null;
       let childViewer = null;
@@ -1129,10 +1242,10 @@
         extractSelection: request => fetchJson(root.dataset.hierarchyUrl, request),
         onExtracted: openDetachedArtifact,
       }) : null;
-      mountTestColumnPreview(initial, viewer);
-      return shared.mountMatrixWorkbench(root, {
+      mountTestColumnPreview(initial, viewer, bridge);
+      const matrixWorkbench = shared.mountMatrixWorkbench(root, {
       source:initial.source, initialPreview:initial,
-      preview:request=>fetchJson(root.dataset.workbenchUrl, request),
+      preview:request=>bridge.preview(request),
       finalize:request=>fetchJson(root.dataset.finalizeUrl, request),
       register:root.dataset.registerUrl ? async request=>{
         const result=await fetchJson(root.dataset.registerUrl, request);
@@ -1146,5 +1259,7 @@
       allowDuration:true,
       onInspect:viewer ? selection=>viewer.inspect(selection) : undefined,
     });
+      bridge.attach(matrixWorkbench);
+      return matrixWorkbench;
     }).catch(error=>{ root.textContent = `Shared working matrix unavailable: ${error.message}`; });
 })();

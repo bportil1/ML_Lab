@@ -89,6 +89,13 @@ def build_match_graph(index, rules, *, kind, pattern_id, match_offset=0, page=0)
              if t is not None for n in group if n.row_id == row_id}
     edges = [e for e in iter_test_relationships(index, rules) if e["source"]["row_id"] == row_id]
     marked_nodes, marked_edges = _highlight(kind, match, edges)
+    projection = _project_row(index, row_id, nodes, edges, marked_nodes, marked_edges, result["graph_id"], page)
+    return {"schema": SCHEMA, "graph_id": result["graph_id"], "source": index.source,
+            "column": index.column, "rules": rules, "kind": kind, "pattern": result["pattern"],
+            "match_offset": match_offset, "match_count": result["total"], **projection}
+
+
+def _project_row(index, row_id, nodes, edges, marked_nodes, marked_edges, revision, page):
     # Page by actual edges, prioritizing the match. Include isolated nodes on
     # their own pages. Cross-page endpoints may repeat, and no edge is omitted.
     full = len(nodes) <= FULL_NODES and len(edges) <= FULL_EDGES
@@ -131,15 +138,13 @@ def build_match_graph(index, rules, *, kind, pattern_id, match_offset=0, page=0)
                    "kind": e["kind"], "label": (e["kind"] + " · " + json.dumps(e["field"]))[:240]}
                   for e in visible_edges]
     view = {"schema": "pah-shared.graph-view@1", "view_id": "ml-lab-test-match",
-            "source_revision": result["graph_id"], "graph_role": "source_test_occurrences",
+            "source_revision": revision, "graph_role": "source_test_occurrences",
             "title": "Source row pattern match", "nodes": view_nodes, "edges": view_edges,
             "display": {"layout": "recorded", "coverage": {"scope": "exhaustive" if full else "page",
                        "total_nodes": len(nodes), "total_edges": len(edges)}},
             "overlays": {"nodes": {}, "edges": {}}}
-    return {"schema": SCHEMA, "graph_id": result["graph_id"], "source": index.source,
-            "column": index.column, "rules": rules, "kind": kind, "pattern": result["pattern"],
-            "match_offset": match_offset, "match_count": result["total"], "row_id": row_id,
-            "row_number": next(iter(nodes.values()))["row_number"], "page": page, "page_count": page_count,
+    return {"row_id": row_id,
+            "row_number": next(number for rid, number in index.list_rows if rid == row_id), "page": page, "page_count": page_count,
             "row_nodes": len(nodes), "row_edges": len(edges), "matched_nodes": len(marked_nodes),
             "matched_edges": len(marked_edges), "view": view,
             "inspector": {"nodes": {uid: {**nodes[uid], "matched": uid in marked_nodes} for uid in visible_nodes},
